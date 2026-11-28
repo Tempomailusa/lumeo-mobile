@@ -116,6 +116,25 @@ export const createProviderSource = (rawInput: string): ProviderSource => {
     };
   }
 
+  // Official Lumeo shorthand aliases ("lumeo", "lumeo-org", "lumeo-providers", "lumeo-plugins")
+  const normalizedAlias = trimmed.toLowerCase();
+  if (
+    normalizedAlias === 'lumeo' ||
+    normalizedAlias === 'lumeo-org' ||
+    normalizedAlias === 'lumeo-providers'
+  ) {
+    return {
+      author: 'Tempomailusa/lumeo-providers',
+      url: buildRawUrl('github', 'Tempomailusa', 'lumeo-providers'),
+    };
+  }
+  if (normalizedAlias === 'lumeo-plugins') {
+    return {
+      author: 'Tempomailusa/lumeo-plugins',
+      url: buildRawUrl('github', 'Tempomailusa', 'lumeo-plugins'),
+    };
+  }
+
   // Plain GitHub username (e.g. Tempomailusa or vega-org or Zenda-Cross)
   // Default repository check uses vega-providers for standard Vega compatibility;
   // ExtensionManager also falls back to lumeo-providers when manifest is absent.

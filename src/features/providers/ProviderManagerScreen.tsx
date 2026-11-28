@@ -284,7 +284,7 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
             No Provider Source Yet
           </Text>
           <Text style={{color: theme.muted, fontSize: 14, textAlign: 'center', marginTop: 8, marginBottom: 20}}>
-            Tap "+ Add Source" and enter a GitHub username (or full repository URL) to fetch and install providers.
+            Tap "+ Add Source" and type "lumeo" (or any GitHub username / repository URL) to fetch and install providers.
           </Text>
           <AmberButton label="Add Provider Source" onPress={() => setShowAdd(true)} />
         </View>
@@ -436,14 +436,38 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
               </Pressable>
             </View>
             <Text style={{color: theme.muted, fontSize: 13}}>
-              Enter a GitHub username, repo URL, or direct manifest.json URL (e.g. Tempomailusa/lumeo-providers or author@cb).
+              Type "lumeo" (or "lumeo-plugins") to fetch all official providers, or enter any GitHub username, repo URL, or manifest.json link.
             </Text>
+            <View style={{flexDirection: 'row', gap: 8}}>
+              {(['lumeo', 'lumeo-plugins'] as const).map(preset => (
+                <Pressable
+                  key={preset}
+                  onPress={() => setSourceInput(preset)}
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 7,
+                    borderRadius: 14,
+                    backgroundColor: sourceInput.trim().toLowerCase() === preset ? theme.amberEnd : theme.glassStrong,
+                    borderWidth: 1,
+                    borderColor: theme.border,
+                  }}>
+                  <Text
+                    style={{
+                      color: sourceInput.trim().toLowerCase() === preset ? theme.amberInk : theme.text,
+                      fontWeight: '700',
+                      fontSize: 12.5,
+                    }}>
+                    {preset}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
             <TextInput
               value={sourceInput}
               onChangeText={setSourceInput}
               autoCapitalize="none"
               autoCorrect={false}
-              placeholder="Username or repository URL"
+              placeholder="lumeo, username, or repository URL"
               placeholderTextColor={theme.muted}
               style={{
                 height: 48,
