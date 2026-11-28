@@ -1,0 +1,18 @@
+Lumeo Mobile
+Copyright (c) 2026 Tempomailusa / Omedvasi (https://github.com/Tempomailusa/lumeo-mobile)
+
+Licensed under the Apache License, Version 2.0.
+
+This software includes native Android bridge modules and build plugin foundations
+originally released under the Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+by the Vega contributors (up to commit 9ccc0c8, 2026-10-02), adapted and extended
+for the Lumeo clean-room architecture.
+
+Third-party libraries included under their respective licenses:
+- React Native / Expo / Hermes (MIT)
+- FFmpeg / FFmpegKit (LGPL / GPL as configured)
+- libtorrent4j (MIT)
+- ByeDPI / ciadpi (MIT)
+- usque / Cloudflare MASQUE (MIT)
+- ExoPlayer / AndroidX Media3 (Apache 2.0)
+- Lucide Icons (ISC)

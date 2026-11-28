@@ -1,0 +1,149 @@
+import React, {useEffect, useMemo, useState} from 'react';
+import {ActivityIndicator, FlatList, Pressable, ScrollView, Text, View} from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {ArrowLeft} from 'lucide-react-native';
+import {AmbientCanvas} from '../../design-system/components/AmbientCanvas';
+import {GlassChip} from '../../design-system/components/GlassChip';
+import {PosterCard} from '../../design-system/components/PosterCard';
+import {useLumeoTheme} from '../../design-system/ThemeProvider';
+import {useLibraryStore} from '../../engine/library/libraryStore';
+import {providerManager} from '../../engine/providers/providerManager';
+import type {Post} from '../../engine/providers/types';
+
+const FILTERS = ['All', 'Movies', 'Series', '4K', 'Top Rated'] as const;
+
+interface CatalogGridScreenProps {
+  title: string;
+  filter: string;
+  provider: string;
+  initialPosts?: Post[];
+  onBack: () => void;
+  onOpenTitle: (params: {link: string; provider: string; poster?: string; title?: string}) => void;
+}
+
+export const CatalogGridScreen: React.FC<CatalogGridScreenProps> = ({
+  title,
+  filter,
+  provider,
+  initialPosts = [],
+  onBack,
+  onOpenTitle,
+}) => {
+  const theme = useLumeoTheme();
+  const insets = useSafeAreaInsets();
+  const isWatched = useLibraryStore(s => s.isWatched);
+
+  const [posts, setPosts] = useState<Post[]>(initialPosts);
+  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [activeFilter, setActiveFilter] = useState<string>('All');
+
+  useEffect(() => {
+    if (initialPosts.length > 0 && page === 1) return;
+    if (!provider) return;
+    setLoading(true);
+    providerManager
+      .getPosts({providerValue: provider, filter, page})
+      .then(next => {
+        setPosts(prev => (page === 1 ? next : [...prev, ...next]));
+      })
+      .finally(() => setLoading(false));
+  }, [provider, filter, page, initialPosts.length]);
+
+  const filteredPosts = useMemo(() => {
+    let list = [...posts];
+    if (activeFilter === 'Top Rated') {
+      list.sort((a, b) => (parseFloat(b.rating || '0') || 0) - (parseFloat(a.rating || '0') || 0));
+    } else if (activeFilter === '4K') {
+      list = list.filter(p => /4k|2160|uhd/i.test(`${p.title} ${p.tag || ''}`));
+    } else if (activeFilter === 'Series') {
+      list = list.filter(p => /season|series|s0|episode/i.test(`${p.title} ${p.tag || ''}`));
+    } else if (activeFilter === 'Movies') {
+      list = list.filter(p => !/season|s01|episode/i.test(`${p.title} ${p.tag || ''}`));
+    }
+    return list;
+  }, [posts, activeFilter]);
+
+  return (
+    <AmbientCanvas>
+      <View
+        style={{
+          paddingTop: insets.top + 12,
+          paddingHorizontal: 18,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 14,
+          marginBottom: 14,
+        }}>
+        <Pressable
+          onPress={onBack}
+          style={{
+            width: 42,
+            height: 42,
+            borderRadius: 21,
+            backgroundColor: theme.glass,
+            borderWidth: 1,
+            borderColor: theme.border,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}>
+          <ArrowLeft size={20} color={theme.text} />
+        </Pressable>
+        <Text numberOfLines={1} style={{color: theme.text, fontSize: 28, fontWeight: '800', flex: 1}}>
+          {title}
+        </Text>
+      </View>
+
+      <View style={{height: 44, marginBottom: 14}}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{paddingHorizontal: 18, gap: 9}}>
+          {FILTERS.map(f => (
+            <GlassChip
+              key={f}
+              label={f}
+              active={activeFilter === f}
+              onPress={() => setActiveFilter(f)}
+            />
+          ))}
+        </ScrollView>
+      </View>
+
+      <FlatList
+        data={filteredPosts}
+        numColumns={3}
+        keyExtractor={(item, i) => `${item.link}_${i}`}
+        contentContainerStyle={{paddingHorizontal: 18, paddingBottom: 110, gap: 16}}
+        columnWrapperStyle={{gap: 12}}
+        onEndReached={() => {
+          if (!loading && posts.length >= 10) setPage(p => p + 1);
+        }}
+        onEndReachedThreshold={0.5}
+        ListFooterComponent={
+          loading ? <ActivityIndicator size="small" color={theme.amberEnd} style={{marginTop: 14}} /> : null
+        }
+        renderItem={({item}) => (
+          <View style={{flex: 1 / 3}}>
+            <PosterCard
+              width={108}
+              title={item.title}
+              image={item.image}
+              rating={item.rating}
+              subtitle={item.year}
+              watched={isWatched(item.link)}
+              onPress={() =>
+                onOpenTitle({
+                  link: item.link,
+                  provider: item.provider || provider,
+                  poster: item.image,
+                  title: item.title,
+                })
+              }
+            />
+          </View>
+        )}
+      />
+    </AmbientCanvas>
+  );
+};

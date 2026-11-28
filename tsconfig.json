@@ -1,0 +1,26 @@
+{
+  "extends": "@react-native/typescript-config",
+  "compilerOptions": {
+    "jsx": "react-native",
+    "module": "es2020",
+    "strict": true,
+    "paths": {
+      "@/*": ["./src/*"],
+      "@app/*": ["./src/app/*"],
+      "@design/*": ["./src/design-system/*"],
+      "@engine/*": ["./src/engine/*"],
+      "@features/*": ["./src/features/*"]
+    },
+    "types": ["jest", "node", "react"],
+    "skipLibCheck": true
+  },
+  "exclude": [
+    "src/engine/sandbox/runtime",
+    "scripts",
+    "__tests__",
+    "node_modules",
+    "android",
+    "ios",
+    ".expo"
+  ]
+}

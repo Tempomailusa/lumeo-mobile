@@ -1,0 +1,282 @@
+import React, {useEffect, useState} from 'react';
+import {StatusBar} from 'react-native';
+import {SafeAreaProvider} from 'react-native-safe-area-context';
+import {GestureHandlerRootView} from 'react-native-gesture-handler';
+import {NavigationContainer, createNavigationContainerRef} from '@react-navigation/native';
+import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
+import {createNativeStackNavigator} from '@react-navigation/native-stack';
+import BootSplash from 'react-native-bootsplash';
+import mobileAds from 'react-native-google-mobile-ads';
+import '../global.css';
+
+import {LumeoThemeProvider, useLumeoTheme} from '../design-system/ThemeProvider';
+import {FloatingPillNav} from '../design-system/components/FloatingPillNav';
+import {ToastHost} from '../design-system/components/ToastHost';
+import {useDownloadStore} from '../engine/downloader/downloadStore';
+import {syncByeDpiSettings} from '../engine/network/byeDpiService';
+import {syncDohSettings} from '../engine/network/dohService';
+import {syncWarpSettings} from '../engine/network/warpService';
+import {useMiniPlayerStore} from '../engine/player/playbackPrefsStore';
+import {extensionManager} from '../engine/providers/extensionManager';
+import type {EpisodeLink, Post} from '../engine/providers/types';
+import {SandboxHost} from '../engine/sandbox/SandboxHost';
+import {WafModal} from '../engine/sandbox/WafModal';
+import {settingsStorage} from '../engine/storage/settingsStore';
+
+import {TitleDetailScreen} from '../features/details/TitleDetailScreen';
+import {DownloadsScreen} from '../features/downloads/DownloadsScreen';
+import {DownloadSettingsScreen} from '../features/downloads/DownloadSettingsScreen';
+import {CatalogGridScreen} from '../features/home/CatalogGridScreen';
+import {HomeScreen} from '../features/home/HomeScreen';
+import {LibraryScreen} from '../features/library/LibraryScreen';
+import {WelcomeScreen} from '../features/onboarding/WelcomeScreen';
+import {MiniPlayerBar} from '../features/player/MiniPlayerBar';
+import {PlayerScreen} from '../features/player/PlayerScreen';
+import {ProfileLockModal} from '../features/profiles/ProfileLockModal';
+import {ProviderManagerScreen} from '../features/providers/ProviderManagerScreen';
+import {SourceSwitcherSheet} from '../features/providers/SourceSwitcherSheet';
+import {SearchScreen} from '../features/search/SearchScreen';
+import {SettingsScreen} from '../features/settings/SettingsScreen';
+
+type RootStackParamList = {
+  Welcome: undefined;
+  Tabs: undefined;
+  CatalogGrid: {title: string; filter: string; provider: string; posts?: Post[]};
+  TitleDetail: {link: string; provider: string; poster?: string; title?: string};
+  ProviderManager: undefined;
+  DownloadSettings: undefined;
+  Player: {
+    infoLink: string;
+    episodeLink: string;
+    provider: string;
+    title: string;
+    episodeTitle?: string;
+    poster?: string;
+    type: string;
+    allEpisodes?: EpisodeLink[];
+    initialPosition?: number;
+  };
+};
+
+const RootStack = createNativeStackNavigator<RootStackParamList>();
+const Tab = createBottomTabNavigator();
+const navRef = createNavigationContainerRef<RootStackParamList>();
+
+const LumeoShell: React.FC = () => {
+  const theme = useLumeoTheme();
+  const [showSources, setShowSources] = useState(false);
+  const [showProfiles, setShowProfiles] = useState(false);
+  const [searchSeed, setSearchSeed] = useState('');
+
+  const openTitle = (params: {
+    link: string;
+    provider: string;
+    poster?: string;
+    title?: string;
+  }) => {
+    navRef.navigate('TitleDetail', params);
+  };
+
+  const openSearchWith = (query: string) => {
+    setSearchSeed(query);
+    (navRef as any).navigate('Tabs', {screen: 'SearchTab'});
+  };
+
+  const TabsNavigator = () => (
+    <>
+      <Tab.Navigator
+        tabBar={props => <FloatingPillNav {...props} />}
+        screenOptions={{headerShown: false, animation: 'fade'}}>
+        <Tab.Screen name="HomeTab">
+          {() => (
+            <HomeScreen
+              onOpenTitle={openTitle}
+              onOpenGrid={params => navRef.navigate('CatalogGrid', params)}
+              onOpenSources={() => setShowSources(true)}
+              onOpenProfiles={() => setShowProfiles(true)}
+              onOpenProviders={() => navRef.navigate('ProviderManager')}
+              onSearchTitle={openSearchWith}
+            />
+          )}
+        </Tab.Screen>
+        <Tab.Screen name="SearchTab">
+          {() => <SearchScreen initialQuery={searchSeed} onOpenTitle={openTitle} />}
+        </Tab.Screen>
+        <Tab.Screen name="LibraryTab">
+          {() => (
+            <LibraryScreen
+              onOpenTitle={openTitle}
+              onBrowseHome={() => (navRef as any).navigate('Tabs', {screen: 'HomeTab'})}
+            />
+          )}
+        </Tab.Screen>
+        <Tab.Screen name="DownloadsTab">
+          {() => (
+            <DownloadsScreen
+              onOpenSettings={() => navRef.navigate('DownloadSettings')}
+              onPlayOffline={item =>
+                navRef.navigate('Player', {
+                  infoLink: item.link,
+                  episodeLink: item.link,
+                  provider: item.provider,
+                  title: item.title,
+                  poster: item.poster,
+                  type: item.kind,
+                })
+              }
+            />
+          )}
+        </Tab.Screen>
+        <Tab.Screen name="SettingsTab">
+          {() => (
+            <SettingsScreen
+              onOpenProviders={() => navRef.navigate('ProviderManager')}
+              onOpenDownloadSettings={() => navRef.navigate('DownloadSettings')}
+              onOpenProfiles={() => setShowProfiles(true)}
+            />
+          )}
+        </Tab.Screen>
+      </Tab.Navigator>
+
+      <MiniPlayerBar
+        onExpand={() => {
+          const m = useMiniPlayerStore.getState().active;
+          if (!m) return;
+          useMiniPlayerStore.getState().dismiss();
+          navRef.navigate('Player', {
+            infoLink: m.infoLink,
+            episodeLink: m.episodeLink || m.infoLink,
+            provider: m.providerValue,
+            title: m.title,
+            episodeTitle: m.subtitle,
+            poster: m.poster,
+            type: 'movie',
+            initialPosition: m.position,
+          });
+        }}
+      />
+    </>
+  );
+
+  const initialRoute: keyof RootStackParamList =
+    settingsStorage.hasCompletedOnboarding() ? 'Tabs' : 'Welcome';
+
+  return (
+    <>
+      <StatusBar
+        barStyle={theme.mode === 'dark' ? 'light-content' : 'dark-content'}
+        translucent
+        backgroundColor="transparent"
+      />
+      <NavigationContainer
+        ref={navRef}
+        onReady={() => {
+          BootSplash.hide({fade: true}).catch(() => {});
+        }}>
+        <RootStack.Navigator
+          initialRouteName={initialRoute}
+          screenOptions={{headerShown: false, animation: 'ios_from_right'}}>
+          <RootStack.Screen name="Welcome">
+            {({navigation}) => (
+              <WelcomeScreen
+                onComplete={openSetup => {
+                  navigation.replace('Tabs');
+                  if (openSetup) {
+                    setTimeout(() => navRef.navigate('ProviderManager'), 150);
+                  }
+                }}
+              />
+            )}
+          </RootStack.Screen>
+          <RootStack.Screen name="Tabs" component={TabsNavigator} />
+          <RootStack.Screen name="CatalogGrid">
+            {({route, navigation}) => (
+              <CatalogGridScreen
+                title={route.params.title}
+                filter={route.params.filter}
+                provider={route.params.provider}
+                initialPosts={route.params.posts}
+                onBack={() => navigation.goBack()}
+                onOpenTitle={openTitle}
+              />
+            )}
+          </RootStack.Screen>
+          <RootStack.Screen name="TitleDetail">
+            {({route, navigation}) => (
+              <TitleDetailScreen
+                link={route.params.link}
+                provider={route.params.provider}
+                poster={route.params.poster}
+                fallbackTitle={route.params.title}
+                onBack={() => navigation.goBack()}
+                onOpenOtherTitle={params => navigation.replace('TitleDetail', params)}
+                onPlay={p => navigation.navigate('Player', p)}
+              />
+            )}
+          </RootStack.Screen>
+          <RootStack.Screen name="ProviderManager">
+            {({navigation}) => <ProviderManagerScreen onBack={() => navigation.goBack()} />}
+          </RootStack.Screen>
+          <RootStack.Screen name="DownloadSettings">
+            {({navigation}) => <DownloadSettingsScreen onBack={() => navigation.goBack()} />}
+          </RootStack.Screen>
+          <RootStack.Screen name="Player">
+            {({route, navigation}) => (
+              <PlayerScreen
+                {...route.params}
+                onMinimize={() => navigation.goBack()}
+                onBack={() => {
+                  useMiniPlayerStore.getState().dismiss();
+                  navigation.goBack();
+                }}
+                onSwitchEpisode={ep =>
+                  navigation.replace('Player', {
+                    ...route.params,
+                    episodeLink: ep.link,
+                    episodeTitle: ep.title,
+                    initialPosition: 0,
+                  })
+                }
+              />
+            )}
+          </RootStack.Screen>
+        </RootStack.Navigator>
+      </NavigationContainer>
+
+      <SourceSwitcherSheet
+        visible={showSources}
+        onClose={() => setShowSources(false)}
+        onOpenManager={() => navRef.navigate('ProviderManager')}
+      />
+      <ProfileLockModal visible={showProfiles} onClose={() => setShowProfiles(false)} />
+      <WafModal />
+      <SandboxHost />
+      <ToastHost />
+    </>
+  );
+};
+
+export default function LumeoApp() {
+  useEffect(() => {
+    void syncDohSettings();
+    void syncWarpSettings();
+    void syncByeDpiSettings();
+    extensionManager.startAutoUpdateLoop();
+    const unsubNet = useDownloadStore.getState().initNetworkWatcher();
+    mobileAds().initialize().catch(() => {});
+    return () => {
+      extensionManager.stopAutoUpdateLoop();
+      unsubNet();
+    };
+  }, []);
+
+  return (
+    <SafeAreaProvider>
+      <GestureHandlerRootView style={{flex: 1}}>
+        <LumeoThemeProvider>
+          <LumeoShell />
+        </LumeoThemeProvider>
+      </GestureHandlerRootView>
+    </SafeAreaProvider>
+  );
+}
