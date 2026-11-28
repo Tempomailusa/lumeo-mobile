@@ -1,45 +1,63 @@
 import React, {useState} from 'react';
 import {
   Image,
+  Linking,
+  Modal,
   Pressable,
   ScrollView,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import Animated, {FadeInDown} from 'react-native-reanimated';
+import Animated, {FadeIn, FadeInDown, ZoomIn} from 'react-native-reanimated';
 import LinearGradient from 'react-native-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {
+  ArrowLeft,
   ChevronRight,
   Cloud,
   Database,
   Download,
+  ExternalLink,
+  EyeOff,
   Globe,
+  Info,
   Layers,
   Palette,
   Play,
   RefreshCw,
   Search,
   Shield,
+  SlidersHorizontal,
   Smartphone,
   Sparkles,
+  Subtitles,
+  Trash2,
   UserCheck,
+  X,
 } from 'lucide-react-native';
 import {AmbientCanvas} from '../../design-system/components/AmbientCanvas';
+import {AmberButton} from '../../design-system/components/AmberButton';
 import {AnimatedPressable} from '../../design-system/components/AnimatedPressable';
+import {GlassSheet} from '../../design-system/components/GlassSheet';
 import {GlassSurface} from '../../design-system/components/GlassSurface';
 import {GlassToggle} from '../../design-system/components/GlassToggle';
+import {RadioPickerSheet} from '../../design-system/components/RadioPickerSheet';
 import {showToast} from '../../design-system/components/ToastHost';
 import {useLumeoTheme, useThemeStore} from '../../design-system/ThemeProvider';
 import {ACCENT_PRESETS, type AccentName} from '../../design-system/tokens';
+import {useLibraryStore} from '../../engine/library/libraryStore';
 import {toggleByeDpi} from '../../engine/network/byeDpiService';
 import {DOH_PRESETS, setDohPreset} from '../../engine/network/dohService';
 import {toggleWarp} from '../../engine/network/warpService';
 import {useProviderStore} from '../../engine/providers/activeProviderStore';
-import {cacheStorage} from '../../engine/storage/mmkv';
+import {appStorage, cacheStorage} from '../../engine/storage/mmkv';
 import {useProfilesStore} from '../../engine/storage/profilesStore';
-import {settingsStorage, type DohPreset} from '../../engine/storage/settingsStore';
+import {
+  settingsStorage,
+  type DohPreset,
+  type SubtitleStyleConfig,
+} from '../../engine/storage/settingsStore';
 
 interface SettingsScreenProps {
   onOpenProviders: () => void;
@@ -47,8 +65,56 @@ interface SettingsScreenProps {
   onOpenProfiles: () => void;
 }
 
-const DOH_ORDER: DohPreset[] = ['cloudflare', 'google', 'quad9', 'adguard', 'off'];
-const LANG_OPTIONS = ['auto', 'en', 'hi', 'ta', 'te', 'ja'] as const;
+type SettingsSubPage =
+  | 'root'
+  | 'appearance'
+  | 'player'
+  | 'subtitles'
+  | 'preferences'
+  | 'data'
+  | 'about';
+
+const AUDIO_OPTIONS = [
+  {label: 'Auto (Provider default)', value: 'auto'},
+  {label: 'English', value: 'en'},
+  {label: 'Hindi', value: 'hi'},
+  {label: 'Tamil', value: 'ta'},
+  {label: 'Telugu', value: 'te'},
+  {label: 'Japanese', value: 'ja'},
+  {label: 'Korean', value: 'ko'},
+  {label: 'Spanish', value: 'es'},
+];
+
+const SUB_OPTIONS = [
+  {label: 'Off', value: 'off'},
+  {label: 'English', value: 'en'},
+  {label: 'Hindi', value: 'hi'},
+  {label: 'Tamil', value: 'ta'},
+  {label: 'Telugu', value: 'te'},
+  {label: 'Japanese', value: 'ja'},
+  {label: 'Spanish', value: 'es'},
+];
+
+const DOH_OPTIONS = (Object.keys(DOH_PRESETS) as DohPreset[]).map(k => ({
+  label: DOH_PRESETS[k].label,
+  value: k,
+  description: DOH_PRESETS[k].url || 'Use system DNS resolver',
+}));
+
+const FIT_OPTIONS = [
+  {label: 'Contain', value: 'contain', description: 'Preserve full video aspect ratio'},
+  {label: 'Cover', value: 'cover', description: 'Crop edges to fill screen'},
+  {label: 'Stretch', value: 'stretch', description: 'Stretch to fill screen bounds'},
+];
+
+const SEEK_OPTIONS = [
+  {label: '5 seconds', value: 5},
+  {label: '10 seconds', value: 10},
+  {label: '15 seconds', value: 15},
+  {label: '30 seconds', value: 30},
+  {label: '60 seconds', value: 60},
+];
+
 const ACCENT_LIST = Object.values(ACCENT_PRESETS);
 
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({
@@ -63,22 +129,52 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const activeProfile = useProfilesStore(s =>
     s.profiles.find(p => p.id === s.activeProfileId) || s.profiles[0],
   );
+  const clearHistory = useLibraryStore(s => s.clearHistory);
   const visibleProviders = getVisibleProviders();
 
+  const [subPage, setSubPage] = useState<SettingsSubPage>('root');
   const [query, setQuery] = useState('');
+
+  // Network states
   const [warp, setWarp] = useState(() => settingsStorage.isWarpEnabled());
   const [byedpi, setByedpi] = useState(() => settingsStorage.isByeDpiEnabled());
   const [doh, setDoh] = useState<DohPreset>(() => settingsStorage.getDohPreset());
+
+  // Appearance & UI prefs
+  const [showCw, setShowCw] = useState(() => settingsStorage.isShowContinueWatching());
+  const [showHeroAdd, setShowHeroAdd] = useState(() => settingsStorage.isShowHeroBookmark());
+
+  // Provider & experience prefs
   const [hideAdult, setHideAdult] = useState(() => settingsStorage.isHideAdultProviders());
   const [autoUpd, setAutoUpd] = useState(() => settingsStorage.isAutoUpdateProviders());
   const [haptic, setHaptic] = useState(() => settingsStorage.isHapticEnabled());
   const [holdPrev, setHoldPrev] = useState(() => settingsStorage.isHoldPreviewEnabled());
-  const [autoNext, setAutoNext] = useState(() => settingsStorage.isAutoNextEnabled());
+  const [skipWebview, setSkipWebview] = useState(() => settingsStorage.isSkipWebView());
+  const [extDownloader, setExtDownloader] = useState(() => settingsStorage.isExternalDownloader());
+
+  // Player states
   const [audioLang, setAudioLang] = useState(() => settingsStorage.getPreferredAudioLang());
   const [subLang, setSubLang] = useState(() => settingsStorage.getPreferredSubLang());
+  const [defaultFit, setDefaultFit] = useState(() => settingsStorage.getDefaultFitMode());
+  const [seekInt, setSeekInt] = useState(() => settingsStorage.getSeekInterval());
+  const [autoNext, setAutoNext] = useState(() => settingsStorage.isAutoNextEnabled());
+  const [autoRotate, setAutoRotate] = useState(() => settingsStorage.isAutoRotatePlayer());
+  const [showRemain, setShowRemain] = useState(() => settingsStorage.isShowRemainingTime());
+  const [hideSeek, setHideSeek] = useState(() => settingsStorage.isHideSeekButtons());
+  const [volumeBoost, setVolumeBoost] = useState(() => settingsStorage.isVolumeBoostEnabled());
+  const [swipeGestures, setSwipeGestures] = useState(() => settingsStorage.isSwipeGesturesEnabled());
+  const [ambientGlow, setAmbientGlow] = useState(() => settingsStorage.isAmbientGlowEnabled());
+  const [notifControls, setNotifControls] = useState(() => settingsStorage.isNotificationControlsEnabled());
+  const [externalPlayer, setExternalPlayer] = useState(() => settingsStorage.isExternalPlayer());
+  const [alwaysCast, setAlwaysCast] = useState(() => settingsStorage.isAlwaysCastEnabled());
+  const [subStyle, setSubStyle] = useState<SubtitleStyleConfig>(() => settingsStorage.getSubtitleStyle());
 
-  const matches = (label: string) =>
-    !query.trim() || label.toLowerCase().includes(query.trim().toLowerCase());
+  // Popup pickers + dialogs
+  const [picker, setPicker] = useState<'audio' | 'sub' | 'doh' | 'fit' | 'seek' | 'edge' | null>(null);
+  const [showTmdbModal, setShowTmdbModal] = useState(false);
+  const [tmdbInput, setTmdbInput] = useState(() => settingsStorage.getTmdbApiKey());
+  const [showExcludedSheet, setShowExcludedSheet] = useState(false);
+  const [excluded, setExcluded] = useState<string[]>(() => settingsStorage.getExcludedQualities());
 
   const iconBoxStyle = {
     width: 38,
@@ -89,6 +185,41 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     justifyContent: 'center' as const,
   };
 
+  const renderHeader = (title: string, subtitle?: string) => (
+    <View style={{flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 18}}>
+      <AnimatedPressable
+        scaleTo={0.92}
+        onPress={() => setSubPage('root')}
+        style={{
+          width: 42,
+          height: 42,
+          borderRadius: 21,
+          backgroundColor: theme.glass,
+          borderWidth: 1,
+          borderColor: theme.border,
+          borderTopColor: theme.topHighlight,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}>
+        <ArrowLeft size={19} color={theme.text} />
+      </AnimatedPressable>
+      <View style={{flex: 1}}>
+        <Text style={{color: theme.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.6}}>
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text style={{color: theme.muted, fontSize: 12.5}}>{subtitle}</Text>
+        ) : null}
+      </View>
+    </View>
+  );
+
+  const labelOf = (options: {label: string; value: any}[], val: any) =>
+    options.find(o => o.value === val)?.label || String(val);
+
+  const q = query.trim().toLowerCase();
+  const matches = (label: string) => !q || label.toLowerCase().includes(q);
+
   return (
     <AmbientCanvas>
       <ScrollView
@@ -98,517 +229,711 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           paddingHorizontal: 18,
           paddingBottom: 132,
         }}>
-        <Text
-          style={{
-            color: theme.text,
-            fontSize: 34,
-            fontWeight: '800',
-            letterSpacing: -0.9,
-            marginBottom: 16,
-          }}>
-          Settings
-        </Text>
-
-        {/* Search Settings */}
-        <GlassSurface
-          radius={26}
-          style={{
-            height: 50,
-            paddingHorizontal: 16,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 10,
-            marginBottom: 20,
-          }}>
-          <Search size={18} color={theme.muted} />
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search settings"
-            placeholderTextColor={theme.muted}
-            style={{flex: 1, color: theme.text, fontSize: 16, fontWeight: '600'}}
-          />
-        </GlassSurface>
-
-        {/* Content Provider Quick Switch */}
-        {!query.trim() ? (
-          <Animated.View entering={FadeInDown.duration(300)}>
-            <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginBottom: 10, marginLeft: 4}}>
-              Content provider
+        {subPage === 'root' ? (
+          <>
+            <Text
+              style={{
+                color: theme.text,
+                fontSize: 34,
+                fontWeight: '800',
+                letterSpacing: -0.9,
+                marginBottom: 16,
+              }}>
+              Settings
             </Text>
-            {visibleProviders.length > 0 ? (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={{marginHorizontal: -18, marginBottom: 12}}
-                contentContainerStyle={{paddingHorizontal: 18, gap: 10}}>
-                {visibleProviders.map(p => {
-                  const on = p.value === activeValue;
-                  return (
-                    <AnimatedPressable
-                      key={p.value}
-                      scaleTo={0.95}
-                      onPress={() => {
-                        setActive(p.value);
-                        showToast(`Source: ${p.display_name}`);
-                      }}
-                      style={{
-                        width: 98,
-                        height: 76,
-                        borderRadius: 20,
-                        backgroundColor: on ? theme.accentSoft : theme.glass,
-                        borderWidth: on ? 1.5 : 1,
-                        borderColor: on ? theme.amberEnd : theme.border,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 6,
-                      }}>
-                      {p.icon ? (
-                        <Image source={{uri: p.icon}} style={{width: 28, height: 28, borderRadius: 8}} />
-                      ) : (
-                        <View
+
+            {/* Search Settings */}
+            <GlassSurface
+              radius={26}
+              style={{
+                height: 50,
+                paddingHorizontal: 16,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 10,
+                marginBottom: 20,
+              }}>
+              <Search size={18} color={theme.muted} />
+              <TextInput
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Search settings"
+                placeholderTextColor={theme.muted}
+                style={{flex: 1, color: theme.text, fontSize: 16, fontWeight: '600'}}
+              />
+              {query ? (
+                <Pressable onPress={() => setQuery('')}>
+                  <X size={17} color={theme.muted} />
+                </Pressable>
+              ) : null}
+            </GlassSurface>
+
+            {/* Content Provider */}
+            {!q ? (
+              <Animated.View entering={FadeInDown.duration(260)}>
+                <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginBottom: 10, marginLeft: 4}}>
+                  Content provider
+                </Text>
+                {visibleProviders.length > 0 ? (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={{marginHorizontal: -18, marginBottom: 12}}
+                    contentContainerStyle={{paddingHorizontal: 18, gap: 10}}>
+                    {visibleProviders.map(p => {
+                      const on = p.value === activeValue;
+                      return (
+                        <AnimatedPressable
+                          key={p.value}
+                          scaleTo={0.95}
+                          onPress={() => {
+                            setActive(p.value);
+                            showToast(`Source: ${p.display_name}`);
+                          }}
                           style={{
-                            width: 28,
-                            height: 28,
-                            borderRadius: 8,
-                            backgroundColor: theme.glassStrong,
+                            width: 98,
+                            height: 76,
+                            borderRadius: 20,
+                            backgroundColor: on ? theme.accentSoft : theme.glass,
+                            borderWidth: on ? 1.5 : 1,
+                            borderColor: on ? theme.amberEnd : theme.border,
                             alignItems: 'center',
                             justifyContent: 'center',
+                            gap: 6,
                           }}>
-                          <Text style={{color: theme.text, fontWeight: '800'}}>
-                            {p.display_name[0]}
+                          {p.icon ? (
+                            <Image source={{uri: p.icon}} style={{width: 28, height: 28, borderRadius: 8}} />
+                          ) : (
+                            <View style={{width: 28, height: 28, borderRadius: 8, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
+                              <Text style={{color: theme.text, fontWeight: '800'}}>{p.display_name[0]}</Text>
+                            </View>
+                          )}
+                          <Text numberOfLines={1} style={{color: theme.text, fontSize: 12, fontWeight: '700', paddingHorizontal: 4}}>
+                            {p.display_name}
                           </Text>
-                        </View>
-                      )}
-                      <Text
-                        numberOfLines={1}
-                        style={{color: theme.text, fontSize: 12, fontWeight: '700', paddingHorizontal: 4}}>
-                        {p.display_name}
-                      </Text>
-                    </AnimatedPressable>
-                  );
-                })}
-              </ScrollView>
+                        </AnimatedPressable>
+                      );
+                    })}
+                  </ScrollView>
+                ) : null}
+
+                <GlassSurface radius={26} style={{overflow: 'hidden'}}>
+                  <AnimatedPressable
+                    scaleTo={0.98}
+                    onPress={onOpenProviders}
+                    style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                    <View style={iconBoxStyle}>
+                      <Layers size={18} color={theme.text} />
+                    </View>
+                    <View style={{flex: 1}}>
+                      <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Provider Manager</Text>
+                      <Text style={{color: theme.muted, fontSize: 12}}>Install, update, and add sources</Text>
+                    </View>
+                    <ChevronRight size={18} color={theme.muted} />
+                  </AnimatedPressable>
+                </GlassSurface>
+              </Animated.View>
             ) : null}
 
+            {/* Network */}
+            {(matches('WARP Mode') || matches('AntiDPI Mode') || matches('DNS over HTTPS')) ? (
+              <Animated.View entering={FadeInDown.delay(30).duration(260)}>
+                <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginTop: 24, marginBottom: 10, marginLeft: 4}}>
+                  Network
+                </Text>
+                <GlassSurface radius={26} style={{overflow: 'hidden'}}>
+                  {matches('WARP Mode') ? (
+                    <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                      <View style={iconBoxStyle}><Cloud size={18} color={theme.text} /></View>
+                      <View style={{flex: 1}}>
+                        <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>WARP Mode</Text>
+                        <Text style={{color: theme.muted, fontSize: 12}}>Bypass ISP blocks with Cloudflare WARP</Text>
+                      </View>
+                      <GlassToggle
+                        value={warp}
+                        onValueChange={async v => {
+                          setWarp(v);
+                          if (v) setByedpi(false);
+                          await toggleWarp(v);
+                        }}
+                      />
+                    </View>
+                  ) : null}
+                  {matches('AntiDPI Mode') ? (
+                    <>
+                      <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+                      <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                        <View style={iconBoxStyle}><Shield size={18} color={theme.text} /></View>
+                        <View style={{flex: 1}}>
+                          <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>AntiDPI Mode</Text>
+                          <Text style={{color: theme.muted, fontSize: 12}}>Bypass ISP blocking without VPN</Text>
+                        </View>
+                        <GlassToggle
+                          value={byedpi}
+                          onValueChange={async v => {
+                            setByedpi(v);
+                            if (v) setWarp(false);
+                            await toggleByeDpi(v);
+                          }}
+                        />
+                      </View>
+                    </>
+                  ) : null}
+                  {matches('DNS over HTTPS') ? (
+                    <>
+                      <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+                      <AnimatedPressable
+                        scaleTo={0.98}
+                        onPress={() => setPicker('doh')}
+                        style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                        <View style={iconBoxStyle}><Globe size={18} color={theme.text} /></View>
+                        <View style={{flex: 1}}>
+                          <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>DNS over HTTPS</Text>
+                          <Text style={{color: theme.muted, fontSize: 12}}>{DOH_PRESETS[doh].label}</Text>
+                        </View>
+                        <ChevronRight size={18} color={theme.muted} />
+                      </AnimatedPressable>
+                    </>
+                  ) : null}
+                </GlassSurface>
+              </Animated.View>
+            ) : null}
+
+            {/* Options Hub matching movie app.html */}
+            <Animated.View entering={FadeInDown.delay(60).duration(260)}>
+              <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginTop: 24, marginBottom: 10, marginLeft: 4}}>
+                Options
+              </Text>
+              <GlassSurface radius={26} style={{overflow: 'hidden'}}>
+                {[
+                  {label: 'Appearance', sub: `${mode === 'light' ? 'Light' : 'Dark'} · ${accentName}`, Icon: Palette, onPress: () => setSubPage('appearance')},
+                  {label: 'Player settings', sub: 'Audio, subtitles, gestures, casting & fit', Icon: Play, onPress: () => setSubPage('player')},
+                  {label: 'Profiles & PIN Lock', sub: `${activeProfile.name}${activeProfile.isKids ? ' · Kids Mode' : ''}`, Icon: UserCheck, onPress: onOpenProfiles},
+                  {label: 'Downloads', sub: 'Location, speed & queue automation', Icon: Download, onPress: onOpenDownloadSettings},
+                  {label: 'Preferences', sub: 'Haptics, 18+ filter, WebView & TMDB', Icon: SlidersHorizontal, onPress: () => setSubPage('preferences')},
+                  {label: 'Data management', sub: 'Cache, watch progress & reset', Icon: Database, onPress: () => setSubPage('data')},
+                  {label: 'About Lumeo', sub: 'v1.0.0 · Repositories & runtime', Icon: Info, onPress: () => setSubPage('about')},
+                ]
+                  .filter(r => matches(`${r.label} ${r.sub}`))
+                  .map((row, idx) => (
+                    <React.Fragment key={row.label}>
+                      {idx > 0 ? <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} /> : null}
+                      <AnimatedPressable
+                        scaleTo={0.98}
+                        onPress={row.onPress}
+                        style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                        <View style={iconBoxStyle}><row.Icon size={18} color={theme.text} /></View>
+                        <View style={{flex: 1}}>
+                          <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{row.label}</Text>
+                          <Text style={{color: theme.muted, fontSize: 12}}>{row.sub}</Text>
+                        </View>
+                        <ChevronRight size={18} color={theme.muted} />
+                      </AnimatedPressable>
+                    </React.Fragment>
+                  ))}
+              </GlassSurface>
+            </Animated.View>
+
+            {/* Quick Audio / Subtitle Access right here too (opens popup radio sheets, never blind cycling) */}
+            {(matches('Preferred Audio Language') || matches('Preferred Subtitle Language')) ? (
+              <Animated.View entering={FadeInDown.delay(90).duration(260)}>
+                <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginTop: 24, marginBottom: 10, marginLeft: 4}}>
+                  Language Defaults
+                </Text>
+                <GlassSurface radius={26} style={{overflow: 'hidden'}}>
+                  {matches('Preferred Audio Language') ? (
+                    <AnimatedPressable
+                      scaleTo={0.98}
+                      onPress={() => setPicker('audio')}
+                      style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                      <View style={iconBoxStyle}><Play size={18} color={theme.text} /></View>
+                      <View style={{flex: 1}}>
+                        <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Preferred Audio Language</Text>
+                        <Text style={{color: theme.muted, fontSize: 12}}>{labelOf(AUDIO_OPTIONS, audioLang)}</Text>
+                      </View>
+                      <ChevronRight size={18} color={theme.muted} />
+                    </AnimatedPressable>
+                  ) : null}
+                  {matches('Preferred Subtitle Language') ? (
+                    <>
+                      <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+                      <AnimatedPressable
+                        scaleTo={0.98}
+                        onPress={() => setPicker('sub')}
+                        style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                        <View style={iconBoxStyle}><Subtitles size={18} color={theme.text} /></View>
+                        <View style={{flex: 1}}>
+                          <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Preferred Subtitle Language</Text>
+                          <Text style={{color: theme.muted, fontSize: 12}}>{labelOf(SUB_OPTIONS, subLang)}</Text>
+                        </View>
+                        <ChevronRight size={18} color={theme.muted} />
+                      </AnimatedPressable>
+                    </>
+                  ) : null}
+                </GlassSurface>
+              </Animated.View>
+            ) : null}
+          </>
+        ) : subPage === 'appearance' ? (
+          <Animated.View entering={FadeInDown.duration(240)}>
+            {renderHeader('Appearance', 'Theme, accent colors and home layout')}
+            <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginBottom: 8, marginLeft: 4}}>Theme</Text>
+            <GlassSurface radius={24} style={{flexDirection: 'row', padding: 4, gap: 4}}>
+              {(['dark', 'light', 'system'] as const).map(m => (
+                <Pressable
+                  key={m}
+                  onPress={() => setMode(m)}
+                  style={{
+                    flex: 1,
+                    height: 38,
+                    borderRadius: 20,
+                    backgroundColor: mode === m ? theme.navActiveBg : 'transparent',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <Text style={{color: mode === m ? theme.navActiveText : theme.muted, fontWeight: '700', fontSize: 13.5, textTransform: 'capitalize'}}>
+                    {m}
+                  </Text>
+                </Pressable>
+              ))}
+            </GlassSurface>
+
+            <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginTop: 22, marginBottom: 8, marginLeft: 4}}>
+              Accent color
+            </Text>
+            <GlassSurface radius={24} style={{padding: 16, flexDirection: 'row', gap: 12, flexWrap: 'wrap'}}>
+              {ACCENT_LIST.map(preset => {
+                const selected = accentName === preset.name;
+                return (
+                  <AnimatedPressable
+                    key={preset.name}
+                    scaleTo={0.9}
+                    onPress={() => {
+                      setAccentName(preset.name as AccentName);
+                      showToast(`Accent: ${preset.name}`);
+                    }}
+                    style={{
+                      padding: 3,
+                      borderRadius: 21,
+                      borderWidth: 2,
+                      borderColor: selected ? theme.text : 'transparent',
+                    }}>
+                    <LinearGradient
+                      colors={[preset.start, preset.end]}
+                      start={{x: 0, y: 0}}
+                      end={{x: 1, y: 1}}
+                      style={{width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)'}}
+                    />
+                  </AnimatedPressable>
+                );
+              })}
+            </GlassSurface>
+
+            <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginTop: 22, marginBottom: 8, marginLeft: 4}}>
+              Home & Navigation
+            </Text>
             <GlassSurface radius={26} style={{overflow: 'hidden'}}>
-              <AnimatedPressable
-                scaleTo={0.98}
-                onPress={onOpenProviders}
-                style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
-                <View style={iconBoxStyle}>
-                  <Layers size={18} color={theme.text} />
-                </View>
+              <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><Play size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>
-                    Provider Manager
-                  </Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>
-                    Install, update, and add sources
-                  </Text>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Continue watching row</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>Show resume playback card on Home</Text>
+                </View>
+                <GlassToggle value={showCw} onValueChange={v => { setShowCw(v); settingsStorage.setShowContinueWatching(v); }} />
+              </View>
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><Sparkles size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Hero save button</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>Quick Save button beside Watch Now</Text>
+                </View>
+                <GlassToggle value={showHeroAdd} onValueChange={v => { setShowHeroAdd(v); settingsStorage.setShowHeroBookmark(v); }} />
+              </View>
+            </GlassSurface>
+          </Animated.View>
+        ) : subPage === 'player' ? (
+          <Animated.View entering={FadeInDown.duration(240)}>
+            {renderHeader('Player settings', 'Playback, controls, subtitles & casting')}
+
+            <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginBottom: 8, marginLeft: 4}}>
+              Tracks & Subtitles
+            </Text>
+            <GlassSurface radius={26} style={{overflow: 'hidden'}}>
+              <AnimatedPressable scaleTo={0.98} onPress={() => setPicker('audio')} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><Play size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Preferred audio language</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{labelOf(AUDIO_OPTIONS, audioLang)}</Text>
+                </View>
+                <ChevronRight size={18} color={theme.muted} />
+              </AnimatedPressable>
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              <AnimatedPressable scaleTo={0.98} onPress={() => setPicker('sub')} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><Subtitles size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Preferred subtitle language</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{labelOf(SUB_OPTIONS, subLang)}</Text>
+                </View>
+                <ChevronRight size={18} color={theme.muted} />
+              </AnimatedPressable>
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              <AnimatedPressable scaleTo={0.98} onPress={() => setSubPage('subtitles')} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><Palette size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Subtitle style</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{subStyle.fontSize}px · {subStyle.edgeType}</Text>
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
               </AnimatedPressable>
             </GlassSurface>
-          </Animated.View>
-        ) : null}
 
-        {/* Appearance & Accent Swatches */}
-        {matches('Appearance Theme Dark Light Accent') ? (
-          <Animated.View entering={FadeInDown.delay(40).duration(300)}>
-            <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginTop: 24, marginBottom: 10, marginLeft: 4}}>
-              Appearance
+            <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginTop: 22, marginBottom: 8, marginLeft: 4}}>
+              Playback & Gestures
             </Text>
-            <GlassSurface radius={26} style={{padding: 14, gap: 14}}>
-              <View style={{flexDirection: 'row', alignItems: 'center', gap: 14}}>
-                <View style={iconBoxStyle}>
-                  <Palette size={18} color={theme.text} />
-                </View>
+            <GlassSurface radius={26} style={{overflow: 'hidden'}}>
+              <AnimatedPressable scaleTo={0.98} onPress={() => setPicker('fit')} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><Layers size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Theme</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>
-                    {mode === 'light' ? 'Light frosted glass' : 'Dark obsidian glass'}
-                  </Text>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Default video fit</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{labelOf(FIT_OPTIONS, defaultFit)}</Text>
                 </View>
-                <GlassSurface radius={18} style={{flexDirection: 'row', padding: 3, gap: 2}}>
-                  {(['dark', 'light'] as const).map(m => (
-                    <Pressable
-                      key={m}
-                      onPress={() => setMode(m)}
-                      style={{
-                        paddingHorizontal: 13,
-                        height: 30,
-                        borderRadius: 15,
-                        backgroundColor: mode === m ? theme.navActiveBg : 'transparent',
-                        justifyContent: 'center',
-                      }}>
-                      <Text
-                        style={{
-                          color: mode === m ? theme.navActiveText : theme.muted,
-                          fontSize: 12,
-                          fontWeight: '700',
-                          textTransform: 'capitalize',
-                        }}>
-                        {m}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </GlassSurface>
+                <ChevronRight size={18} color={theme.muted} />
+              </AnimatedPressable>
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              <AnimatedPressable scaleTo={0.98} onPress={() => setPicker('seek')} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><RefreshCw size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Seek interval</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{seekInt} seconds double-tap & buttons</Text>
+                </View>
+                <ChevronRight size={18} color={theme.muted} />
+              </AnimatedPressable>
+
+              {[
+                {label: 'Auto-play next episode', sub: 'Advance automatically when episode finishes', val: autoNext, set: (v: boolean) => { setAutoNext(v); settingsStorage.setAutoNextEnabled(v); }},
+                {label: 'Auto-rotate player', sub: 'Match device orientation', val: autoRotate, set: (v: boolean) => { setAutoRotate(v); settingsStorage.setAutoRotatePlayer(v); }},
+                {label: 'Show remaining time', sub: 'Display countdown instead of total duration', val: showRemain, set: (v: boolean) => { setShowRemain(v); settingsStorage.setShowRemainingTime(v); }},
+                {label: 'Swipe gestures', sub: 'Left brightness & right volume drag', val: swipeGestures, set: (v: boolean) => { setSwipeGestures(v); settingsStorage.setSwipeGesturesEnabled(v); }},
+                {label: 'Hide seek buttons', sub: 'Cleaner transport controls overlay', val: hideSeek, set: (v: boolean) => { setHideSeek(v); settingsStorage.setHideSeekButtons(v); }},
+                {label: 'Volume boost', sub: 'Amplify quiet audio streams', val: volumeBoost, set: (v: boolean) => { setVolumeBoost(v); settingsStorage.setVolumeBoostEnabled(v); }},
+                {label: 'Ambient lighting', sub: 'Soft diffused glow beneath video', val: ambientGlow, set: (v: boolean) => { setAmbientGlow(v); settingsStorage.setAmbientGlowEnabled(v); }},
+                {label: 'Notification media controls', sub: 'Control playback from Android shade', val: notifControls, set: (v: boolean) => { setNotifControls(v); settingsStorage.setNotificationControlsEnabled(v); }},
+                {label: 'External player', sub: 'Open streams in VLC / MX Player', val: externalPlayer, set: (v: boolean) => { setExternalPlayer(v); settingsStorage.setExternalPlayer(v); }},
+                {label: 'Always cast mode', sub: 'Prefer connected Cast device automatically', val: alwaysCast, set: (v: boolean) => { setAlwaysCast(v); settingsStorage.setAlwaysCastEnabled(v); }},
+              ].map(t => (
+                <React.Fragment key={t.label}>
+                  <View style={{height: 1, backgroundColor: theme.border, marginLeft: 16}} />
+                  <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 12}}>
+                    <View style={{flex: 1}}>
+                      <Text style={{color: theme.text, fontSize: 15, fontWeight: '700'}}>{t.label}</Text>
+                      <Text style={{color: theme.muted, fontSize: 12}}>{t.sub}</Text>
+                    </View>
+                    <GlassToggle value={t.val} onValueChange={t.set} />
+                  </View>
+                </React.Fragment>
+              ))}
+            </GlassSurface>
+          </Animated.View>
+        ) : subPage === 'subtitles' ? (
+          <Animated.View entering={FadeInDown.duration(240)}>
+            {renderHeader('Subtitle style', 'Live preview & customization')}
+            <GlassSurface radius={24} style={{height: 150, alignItems: 'center', justifyContent: 'flex-end', padding: 18, marginBottom: 18, backgroundColor: '#101218'}}>
+              <View style={{paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, backgroundColor: `rgba(0,0,0,${subStyle.bgOpacity / 100})`}}>
+                <Text style={{color: subStyle.textColor, fontSize: subStyle.fontSize * 0.85, fontWeight: '700', opacity: subStyle.textOpacity / 100}}>
+                  This is how subtitles look
+                </Text>
+              </View>
+            </GlassSurface>
+
+            <GlassSurface radius={26} style={{padding: 16, gap: 16}}>
+              <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
+                <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>Font size</Text>
+                <View style={{flexDirection: 'row', alignItems: 'center', gap: 12}}>
+                  <Pressable onPress={() => { const next = {...subStyle, fontSize: Math.max(12, subStyle.fontSize - 2)}; setSubStyle(next); settingsStorage.setSubtitleStyle(next); }} style={{width: 32, height: 32, borderRadius: 16, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
+                    <Text style={{color: theme.text, fontWeight: '800'}}>-</Text>
+                  </Pressable>
+                  <Text style={{color: theme.text, fontWeight: '800', fontSize: 17}}>{subStyle.fontSize}</Text>
+                  <Pressable onPress={() => { const next = {...subStyle, fontSize: Math.min(36, subStyle.fontSize + 2)}; setSubStyle(next); settingsStorage.setSubtitleStyle(next); }} style={{width: 32, height: 32, borderRadius: 16, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
+                    <Text style={{color: theme.text, fontWeight: '800'}}>+</Text>
+                  </Pressable>
+                </View>
               </View>
 
               <View style={{height: 1, backgroundColor: theme.border}} />
 
               <View style={{gap: 10}}>
-                <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                  <Text style={{color: theme.text, fontSize: 14.5, fontWeight: '700'}}>Accent</Text>
-                  <Text style={{color: theme.muted, fontSize: 12, fontWeight: '600'}}>{accentName}</Text>
-                </View>
-                <View style={{flexDirection: 'row', gap: 12, alignItems: 'center', flexWrap: 'wrap'}}>
-                  {ACCENT_LIST.map(preset => {
-                    const selected = accentName === preset.name;
-                    return (
-                      <AnimatedPressable
-                        key={preset.name}
-                        scaleTo={0.9}
-                        onPress={() => {
-                          setAccentName(preset.name as AccentName);
-                          showToast(`Accent: ${preset.name}`);
-                        }}
-                        style={{
-                          padding: 3,
-                          borderRadius: 20,
-                          borderWidth: 2,
-                          borderColor: selected ? theme.text : 'transparent',
-                        }}>
-                        <LinearGradient
-                          colors={[preset.start, preset.end]}
-                          start={{x: 0, y: 0}}
-                          end={{x: 1, y: 1}}
-                          style={{
-                            width: 30,
-                            height: 30,
-                            borderRadius: 15,
-                            borderWidth: 1,
-                            borderColor: 'rgba(255,255,255,0.2)',
-                          }}
-                        />
-                      </AnimatedPressable>
-                    );
-                  })}
+                <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>Text color</Text>
+                <View style={{flexDirection: 'row', gap: 12}}>
+                  {['#FFFFFF', '#FFE14A', '#7CF5FF', '#8DFF9A', '#FF8AC2'].map(c => (
+                    <Pressable
+                      key={c}
+                      onPress={() => { const next = {...subStyle, textColor: c}; setSubStyle(next); settingsStorage.setSubtitleStyle(next); }}
+                      style={{width: 32, height: 32, borderRadius: 16, backgroundColor: c, borderWidth: subStyle.textColor === c ? 3 : 1, borderColor: theme.text}}
+                    />
+                  ))}
                 </View>
               </View>
+
+              <View style={{height: 1, backgroundColor: theme.border}} />
+
+              <AnimatedPressable scaleTo={0.98} onPress={() => setPicker('edge')} style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
+                <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>Edge effect</Text>
+                <Text style={{color: theme.muted, fontWeight: '700'}}>{subStyle.edgeType} ▾</Text>
+              </AnimatedPressable>
             </GlassSurface>
           </Animated.View>
-        ) : null}
-
-        {/* Network */}
-        {(matches('WARP Mode') || matches('AntiDPI Mode') || matches('DNS over HTTPS')) ? (
-          <Animated.View entering={FadeInDown.delay(80).duration(300)}>
-            <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginTop: 24, marginBottom: 10, marginLeft: 4}}>
-              Network
-            </Text>
+        ) : subPage === 'preferences' ? (
+          <Animated.View entering={FadeInDown.duration(240)}>
+            {renderHeader('Preferences', 'Experience, providers & metadata')}
             <GlassSurface radius={26} style={{overflow: 'hidden'}}>
-              {matches('WARP Mode') ? (
-                <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
-                  <View style={iconBoxStyle}>
-                    <Cloud size={18} color={theme.text} />
-                  </View>
-                  <View style={{flex: 1}}>
-                    <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>WARP Mode</Text>
-                    <Text style={{color: theme.muted, fontSize: 12}}>Bypass ISP blocks with Cloudflare WARP</Text>
-                  </View>
-                  <GlassToggle
-                    value={warp}
-                    onValueChange={async v => {
-                      setWarp(v);
-                      if (v) setByedpi(false);
-                      await toggleWarp(v);
-                    }}
-                  />
-                </View>
-              ) : null}
-
-              {matches('AntiDPI Mode') ? (
-                <>
-                  <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              {[
+                {label: 'Haptic feedback', sub: 'Subtle vibration for interactions', Icon: Smartphone, val: haptic, set: (v: boolean) => { setHaptic(v); settingsStorage.setHapticEnabled(v); }},
+                {label: 'Hold to preview', sub: 'Long-press cards to inspect info', Icon: Play, val: holdPrev, set: (v: boolean) => { setHoldPrev(v); settingsStorage.setHoldPreviewEnabled(v); }},
+                {label: 'Hide 18+ providers', sub: 'Filter adult extensions from browsing', Icon: EyeOff, val: hideAdult, set: (v: boolean) => { setHideAdult(v); settingsStorage.setHideAdultProviders(v); useProviderStore.getState().refresh(); }},
+                {label: 'Auto update providers', sub: 'Update installed scripts automatically', Icon: RefreshCw, val: autoUpd, set: (v: boolean) => { setAutoUpd(v); settingsStorage.setAutoUpdateProviders(v); }},
+                {label: 'Skip in-app WebView', sub: 'Open verification checks in default browser', Icon: Globe, val: skipWebview, set: (v: boolean) => { setSkipWebview(v); settingsStorage.setSkipWebView(v); }},
+                {label: 'External downloader', sub: 'Send downloads to external manager', Icon: Download, val: extDownloader, set: (v: boolean) => { setExtDownloader(v); settingsStorage.setExternalDownloader(v); }},
+              ].map((item, idx) => (
+                <React.Fragment key={item.label}>
+                  {idx > 0 ? <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} /> : null}
                   <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
-                    <View style={iconBoxStyle}>
-                      <Shield size={18} color={theme.text} />
-                    </View>
+                    <View style={iconBoxStyle}><item.Icon size={18} color={theme.text} /></View>
                     <View style={{flex: 1}}>
-                      <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>AntiDPI Mode</Text>
-                      <Text style={{color: theme.muted, fontSize: 12}}>Bypass ISP blocking without VPN</Text>
+                      <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{item.label}</Text>
+                      <Text style={{color: theme.muted, fontSize: 12}}>{item.sub}</Text>
                     </View>
-                    <GlassToggle
-                      value={byedpi}
-                      onValueChange={async v => {
-                        setByedpi(v);
-                        if (v) setWarp(false);
-                        await toggleByeDpi(v);
-                      }}
-                    />
+                    <GlassToggle value={item.val} onValueChange={item.set} />
                   </View>
-                </>
-              ) : null}
-
-              {matches('DNS over HTTPS') ? (
-                <>
-                  <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
-                  <AnimatedPressable
-                    scaleTo={0.98}
-                    onPress={async () => {
-                      const next = DOH_ORDER[(DOH_ORDER.indexOf(doh) + 1) % DOH_ORDER.length];
-                      setDoh(next);
-                      await setDohPreset(next);
-                      showToast(`DNS: ${DOH_PRESETS[next].label}`);
-                    }}
-                    style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
-                    <View style={iconBoxStyle}>
-                      <Globe size={18} color={theme.text} />
-                    </View>
-                    <View style={{flex: 1}}>
-                      <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>DNS over HTTPS</Text>
-                      <Text style={{color: theme.muted, fontSize: 12}}>{DOH_PRESETS[doh].label}</Text>
-                    </View>
-                    <ChevronRight size={18} color={theme.muted} />
-                  </AnimatedPressable>
-                </>
-              ) : null}
+                </React.Fragment>
+              ))}
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              <AnimatedPressable scaleTo={0.98} onPress={() => setShowExcludedSheet(true)} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><SlidersHorizontal size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Excluded qualities</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{excluded.length ? excluded.join(', ') : 'None excluded'}</Text>
+                </View>
+                <ChevronRight size={18} color={theme.muted} />
+              </AnimatedPressable>
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              <AnimatedPressable scaleTo={0.98} onPress={() => setShowTmdbModal(true)} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><Database size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Custom TMDB API key</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{tmdbInput ? 'Configured' : 'Using public discovery feeds'}</Text>
+                </View>
+                <ChevronRight size={18} color={theme.muted} />
+              </AnimatedPressable>
             </GlassSurface>
           </Animated.View>
-        ) : null}
-
-        {/* Account & Downloads */}
-        <Animated.View entering={FadeInDown.delay(120).duration(300)}>
-          <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginTop: 24, marginBottom: 10, marginLeft: 4}}>
-            Options
-          </Text>
-          <GlassSurface radius={26} style={{overflow: 'hidden'}}>
-            {matches('Profiles PIN Lock') ? (
-              <AnimatedPressable
-                scaleTo={0.98}
-                onPress={onOpenProfiles}
-                style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
-                <View style={iconBoxStyle}>
-                  <UserCheck size={18} color={theme.text} />
-                </View>
+        ) : subPage === 'data' ? (
+          <Animated.View entering={FadeInDown.duration(240)}>
+            {renderHeader('Data management', 'Cache, history & reset')}
+            <GlassSurface radius={26} style={{overflow: 'hidden'}}>
+              <AnimatedPressable scaleTo={0.98} onPress={() => { cacheStorage.clearAll(); showToast('Metadata cache cleared'); }} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><Database size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Profiles & PIN Lock</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>
-                    Active: {activeProfile.name}{activeProfile.isKids ? ' · Kids Mode' : ''}
-                  </Text>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Clear metadata cache</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>Free up cached catalog & poster memory</Text>
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
               </AnimatedPressable>
-            ) : null}
-
-            {matches('Downloads') ? (
-              <>
-                <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
-                <AnimatedPressable
-                  scaleTo={0.98}
-                  onPress={onOpenDownloadSettings}
-                  style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
-                  <View style={iconBoxStyle}>
-                    <Download size={18} color={theme.text} />
-                  </View>
-                  <View style={{flex: 1}}>
-                    <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Downloads</Text>
-                    <Text style={{color: theme.muted, fontSize: 12}}>Location, Wi-Fi only, speed & queue</Text>
-                  </View>
-                  <ChevronRight size={18} color={theme.muted} />
-                </AnimatedPressable>
-              </>
-            ) : null}
-          </GlassSurface>
-        </Animated.View>
-
-        {/* Playback & Preferences */}
-        <Animated.View entering={FadeInDown.delay(160).duration(300)}>
-          <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginTop: 24, marginBottom: 10, marginLeft: 4}}>
-            Player & Preferences
-          </Text>
-          <GlassSurface radius={26} style={{overflow: 'hidden'}}>
-            {matches('Preferred Audio Language') ? (
-              <AnimatedPressable
-                scaleTo={0.98}
-                onPress={() => {
-                  const next = LANG_OPTIONS[(LANG_OPTIONS.indexOf(audioLang as any) + 1) % LANG_OPTIONS.length];
-                  setAudioLang(next);
-                  settingsStorage.setPreferredAudioLang(next);
-                  showToast(`Audio: ${next.toUpperCase()}`);
-                }}
-                style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
-                <View style={iconBoxStyle}>
-                  <Play size={18} color={theme.text} />
-                </View>
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              <AnimatedPressable scaleTo={0.98} onPress={() => { clearHistory(); showToast('Watch progress cleared'); }} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><RefreshCw size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Preferred Audio Language</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>Auto-select: {audioLang.toUpperCase()}</Text>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Clear watch progress</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>Reset Continue Watching positions</Text>
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
               </AnimatedPressable>
-            ) : null}
-
-            {matches('Preferred Subtitle Language') ? (
-              <>
-                <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
-                <AnimatedPressable
-                  scaleTo={0.98}
-                  onPress={() => {
-                    const next = LANG_OPTIONS[(LANG_OPTIONS.indexOf(subLang as any) + 1) % LANG_OPTIONS.length];
-                    setSubLang(next);
-                    settingsStorage.setPreferredSubLang(next);
-                    showToast(`Subtitles: ${next.toUpperCase()}`);
-                  }}
-                  style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
-                  <View style={iconBoxStyle}>
-                    <Sparkles size={18} color={theme.text} />
-                  </View>
-                  <View style={{flex: 1}}>
-                    <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Preferred Subtitle Language</Text>
-                    <Text style={{color: theme.muted, fontSize: 12}}>Auto-select: {subLang.toUpperCase()}</Text>
-                  </View>
-                  <ChevronRight size={18} color={theme.muted} />
-                </AnimatedPressable>
-              </>
-            ) : null}
-
-            {matches('Hide 18+ providers') ? (
-              <>
-                <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
-                <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
-                  <View style={iconBoxStyle}>
-                    <Shield size={18} color={theme.text} />
-                  </View>
-                  <View style={{flex: 1}}>
-                    <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Hide 18+ providers</Text>
-                    <Text style={{color: theme.muted, fontSize: 12}}>Hide from browsing and Provider Manager</Text>
-                  </View>
-                  <GlassToggle
-                    value={hideAdult}
-                    onValueChange={v => {
-                      setHideAdult(v);
-                      settingsStorage.setHideAdultProviders(v);
-                      useProviderStore.getState().refresh();
-                    }}
-                  />
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              <AnimatedPressable scaleTo={0.98} onPress={() => { appStorage.clearAll(); cacheStorage.clearAll(); showToast('All local data erased'); }} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><Trash2 size={18} color={theme.danger} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.danger, fontSize: 15.5, fontWeight: '700'}}>Erase all local data</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>Clear settings, sources and saved lists</Text>
                 </View>
-              </>
-            ) : null}
-
-            {matches('Auto update providers') ? (
-              <>
-                <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
-                <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
-                  <View style={iconBoxStyle}>
-                    <RefreshCw size={18} color={theme.text} />
-                  </View>
-                  <View style={{flex: 1}}>
-                    <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Auto update providers</Text>
-                    <Text style={{color: theme.muted, fontSize: 12}}>Install updates automatically</Text>
-                  </View>
-                  <GlassToggle
-                    value={autoUpd}
-                    onValueChange={v => {
-                      setAutoUpd(v);
-                      settingsStorage.setAutoUpdateProviders(v);
-                    }}
-                  />
+                <ChevronRight size={18} color={theme.muted} />
+              </AnimatedPressable>
+            </GlassSurface>
+          </Animated.View>
+        ) : (
+          <Animated.View entering={FadeInDown.duration(240)}>
+            {renderHeader('About Lumeo', 'v1.0.0')}
+            <GlassSurface radius={26} style={{padding: 22, alignItems: 'center', marginBottom: 18, gap: 6}}>
+              <Text style={{color: theme.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.7}}>Lumeo</Text>
+              <Text style={{color: theme.muted, fontSize: 13.5}}>Version 1.0.0 · Apache 2.0 Core</Text>
+            </GlassSurface>
+            <GlassSurface radius={26} style={{overflow: 'hidden'}}>
+              <AnimatedPressable scaleTo={0.98} onPress={() => void Linking.openURL('https://github.com/Tempomailusa/lumeo-mobile')} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><ExternalLink size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Lumeo Mobile Source</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>github.com/Tempomailusa/lumeo-mobile</Text>
                 </View>
-              </>
-            ) : null}
-
-            {matches('Haptic feedback') ? (
-              <>
-                <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
-                <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
-                  <View style={iconBoxStyle}>
-                    <Smartphone size={18} color={theme.text} />
-                  </View>
-                  <View style={{flex: 1}}>
-                    <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Haptic feedback</Text>
-                    <Text style={{color: theme.muted, fontSize: 12}}>Subtle vibration for actions</Text>
-                  </View>
-                  <GlassToggle
-                    value={haptic}
-                    onValueChange={v => {
-                      setHaptic(v);
-                      settingsStorage.setHapticEnabled(v);
-                    }}
-                  />
+                <ChevronRight size={18} color={theme.muted} />
+              </AnimatedPressable>
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              <AnimatedPressable scaleTo={0.98} onPress={() => void Linking.openURL('https://github.com/Tempomailusa/lumeo-providers')} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><Layers size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Official Providers Registry</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>Shortcut keyword: "lumeo"</Text>
                 </View>
-              </>
-            ) : null}
-
-            {matches('Auto-play next episode') ? (
-              <>
-                <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
-                <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
-                  <View style={iconBoxStyle}>
-                    <Play size={18} color={theme.text} />
-                  </View>
-                  <View style={{flex: 1}}>
-                    <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Auto-play next episode</Text>
-                    <Text style={{color: theme.muted, fontSize: 12}}>Continue automatically when episode ends</Text>
-                  </View>
-                  <GlassToggle
-                    value={autoNext}
-                    onValueChange={v => {
-                      setAutoNext(v);
-                      settingsStorage.setAutoNextEnabled(v);
-                    }}
-                  />
-                </View>
-              </>
-            ) : null}
-
-            {matches('Hold to preview') ? (
-              <>
-                <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
-                <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
-                  <View style={iconBoxStyle}>
-                    <Play size={18} color={theme.text} />
-                  </View>
-                  <View style={{flex: 1}}>
-                    <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Hold to preview</Text>
-                    <Text style={{color: theme.muted, fontSize: 12}}>Hold a title to preview details</Text>
-                  </View>
-                  <GlassToggle
-                    value={holdPrev}
-                    onValueChange={v => {
-                      setHoldPrev(v);
-                      settingsStorage.setHoldPreviewEnabled(v);
-                    }}
-                  />
-                </View>
-              </>
-            ) : null}
-
-            {matches('Clear metadata cache') ? (
-              <>
-                <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
-                <AnimatedPressable
-                  scaleTo={0.98}
-                  onPress={() => {
-                    cacheStorage.clearAll();
-                    showToast('Metadata cache cleared');
-                  }}
-                  style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
-                  <View style={iconBoxStyle}>
-                    <Database size={18} color={theme.text} />
-                  </View>
-                  <View style={{flex: 1}}>
-                    <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Clear metadata cache</Text>
-                    <Text style={{color: theme.muted, fontSize: 12}}>Free up cached catalog & poster memory</Text>
-                  </View>
-                  <ChevronRight size={18} color={theme.muted} />
-                </AnimatedPressable>
-              </>
-            ) : null}
-          </GlassSurface>
-        </Animated.View>
+                <ChevronRight size={18} color={theme.muted} />
+              </AnimatedPressable>
+            </GlassSurface>
+          </Animated.View>
+        )}
       </ScrollView>
+
+      {/* Frosted Glass Radio Picker Modals */}
+      <RadioPickerSheet
+        visible={picker === 'audio'}
+        title="Preferred Audio Language"
+        options={AUDIO_OPTIONS}
+        selectedValue={audioLang}
+        onSelect={v => {
+          setAudioLang(String(v));
+          settingsStorage.setPreferredAudioLang(String(v));
+        }}
+        onClose={() => setPicker(null)}
+      />
+
+      <RadioPickerSheet
+        visible={picker === 'sub'}
+        title="Preferred Subtitle Language"
+        options={SUB_OPTIONS}
+        selectedValue={subLang}
+        onSelect={v => {
+          setSubLang(String(v));
+          settingsStorage.setPreferredSubLang(String(v));
+        }}
+        onClose={() => setPicker(null)}
+      />
+
+      <RadioPickerSheet
+        visible={picker === 'doh'}
+        title="DNS over HTTPS"
+        options={DOH_OPTIONS}
+        selectedValue={doh}
+        onSelect={v => {
+          setDoh(v as DohPreset);
+          void setDohPreset(v as DohPreset);
+          showToast(`DNS: ${DOH_PRESETS[v as DohPreset].label}`);
+        }}
+        onClose={() => setPicker(null)}
+      />
+
+      <RadioPickerSheet
+        visible={picker === 'fit'}
+        title="Default Video Fit"
+        options={FIT_OPTIONS}
+        selectedValue={defaultFit}
+        onSelect={v => {
+          setDefaultFit(v as 'contain' | 'cover' | 'stretch');
+          settingsStorage.setDefaultFitMode(v as 'contain' | 'cover' | 'stretch');
+        }}
+        onClose={() => setPicker(null)}
+      />
+
+      <RadioPickerSheet
+        visible={picker === 'seek'}
+        title="Seek Interval"
+        options={SEEK_OPTIONS}
+        selectedValue={seekInt}
+        onSelect={v => {
+          setSeekInt(Number(v));
+          settingsStorage.setSeekInterval(Number(v));
+        }}
+        onClose={() => setPicker(null)}
+      />
+
+      <RadioPickerSheet
+        visible={picker === 'edge'}
+        title="Subtitle Edge Effect"
+        options={[
+          {label: 'Outline', value: 'Outline'},
+          {label: 'Shadow', value: 'Shadow'},
+          {label: 'Raised', value: 'Raised'},
+          {label: 'None', value: 'None'},
+        ]}
+        selectedValue={subStyle.edgeType}
+        onSelect={v => {
+          const next = {...subStyle, edgeType: v as SubtitleStyleConfig['edgeType']};
+          setSubStyle(next);
+          settingsStorage.setSubtitleStyle(next);
+        }}
+        onClose={() => setPicker(null)}
+      />
+
+      {/* Excluded Qualities Sheet */}
+      <GlassSheet visible={showExcludedSheet} onClose={() => setShowExcludedSheet(false)} title="Excluded Qualities" subtitle="Hide servers matching these resolutions">
+        <GlassSurface radius={22} style={{overflow: 'hidden'}}>
+          {['360p', '480p', '720p', '1080p', '2160p'].map((qVal, idx) => {
+            const on = excluded.includes(qVal);
+            return (
+              <React.Fragment key={qVal}>
+                {idx > 0 ? <View style={{height: 1, backgroundColor: theme.border, marginLeft: 16}} /> : null}
+                <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 14}}>
+                  <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>{qVal}</Text>
+                  <GlassToggle
+                    value={on}
+                    onValueChange={checked => {
+                      const next = checked ? [...excluded, qVal] : excluded.filter(x => x !== qVal);
+                      setExcluded(next);
+                      settingsStorage.setExcludedQualities(next);
+                    }}
+                  />
+                </View>
+              </React.Fragment>
+            );
+          })}
+        </GlassSurface>
+      </GlassSheet>
+
+      {/* TMDB API Key Modal */}
+      <Modal visible={showTmdbModal} transparent animationType="none" statusBarTranslucent onRequestClose={() => setShowTmdbModal(false)}>
+        <Animated.View entering={FadeIn.duration(180)} style={{flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', padding: 22}}>
+          <Animated.View entering={ZoomIn.springify().damping(20).stiffness(260)}>
+            <GlassSurface strong radius={26} style={{backgroundColor: theme.sheet, padding: 20, gap: 14}}>
+              <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
+                <Text style={{color: theme.text, fontSize: 19, fontWeight: '800'}}>TMDB API Key</Text>
+                <Pressable onPress={() => setShowTmdbModal(false)}>
+                  <X size={20} color={theme.text} />
+                </Pressable>
+              </View>
+              <TextInput
+                value={tmdbInput}
+                onChangeText={setTmdbInput}
+                autoCapitalize="none"
+                placeholder="Enter TMDB v3 API key"
+                placeholderTextColor={theme.muted}
+                style={{
+                  height: 48,
+                  borderRadius: 16,
+                  paddingHorizontal: 14,
+                  backgroundColor: theme.glass,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                  color: theme.text,
+                  fontSize: 15.5,
+                }}
+              />
+              <AmberButton
+                label="Save"
+                onPress={() => {
+                  settingsStorage.setTmdbApiKey(tmdbInput.trim());
+                  setShowTmdbModal(false);
+                  showToast('TMDB key updated');
+                }}
+              />
+            </GlassSurface>
+          </Animated.View>
+        </Animated.View>
+      </Modal>
     </AmbientCanvas>
   );
 };

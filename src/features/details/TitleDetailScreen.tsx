@@ -9,6 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import Animated, {FadeInDown} from 'react-native-reanimated';
 import LinearGradient from 'react-native-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {
@@ -17,6 +18,7 @@ import {
   Bookmark,
   Check,
   CheckCheck,
+  ChevronDown,
   Download,
   Film,
   Layers,
@@ -27,8 +29,10 @@ import {
 } from 'lucide-react-native';
 import {AmbientCanvas} from '../../design-system/components/AmbientCanvas';
 import {AmberButton} from '../../design-system/components/AmberButton';
-import {GlassChip} from '../../design-system/components/GlassChip';
+import {AnimatedPressable} from '../../design-system/components/AnimatedPressable';
 import {GlassSurface} from '../../design-system/components/GlassSurface';
+import {RadioPickerSheet} from '../../design-system/components/RadioPickerSheet';
+import {ShimmerBox} from '../../design-system/components/Skeleton';
 import {showToast} from '../../design-system/components/ToastHost';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
 import {useDownloadStore} from '../../engine/downloader/downloadStore';
@@ -87,6 +91,7 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
   const [info, setInfo] = useState<MediaInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedGroupIdx, setSelectedGroupIdx] = useState(0);
+  const [showGroupPicker, setShowGroupPicker] = useState(false);
   const [episodes, setEpisodes] = useState<EpisodeLink[]>([]);
   const [loadingEpisodes, setLoadingEpisodes] = useState(false);
   const [trailerYoutubeId, setTrailerYoutubeId] = useState<string | undefined>();
@@ -160,9 +165,9 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
   const watched = isWatched(link);
 
   const handlePlayPrimary = () => {
-    const first = episodes[0];
+    const first = episodes[0] || (info?.linkList?.[0]?.episodesLink ? undefined : undefined);
     if (!first) {
-      showToast('No playable links found for this version');
+      showToast(loading ? 'Still loading streams...' : 'No playable links found for this option');
       return;
     }
     onPlay({
@@ -239,28 +244,36 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
     setLoadingSwitch(false);
   };
 
+  // Only show dropdown when there are multiple Seasons / Quality groups (servers stay inside PlayerScreen)
+  const linkGroups = info?.linkList || [];
+  const hasMultipleGroups = linkGroups.length > 1;
+  const dropdownOptions = linkGroups.map((g, i) => ({
+    label: g.title || (info?.type === 'series' ? `Season ${i + 1}` : `Option ${i + 1}`),
+    value: i,
+    description: g.quality || undefined,
+  }));
+
   return (
     <AmbientCanvas>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{paddingBottom: 130}}>
-        {/* Top Poster Backdrop */}
+        {/* Top Blurred Poster Stage */}
         <View style={{height: 410, position: 'relative'}}>
           {displayPoster ? (
             <Image
               source={{uri: displayPoster}}
-              blurRadius={20}
+              blurRadius={24}
               resizeMode="cover"
-              style={{position: 'absolute', width: '100%', height: '100%', opacity: 0.65}}
+              style={{position: 'absolute', width: '100%', height: '100%', opacity: 0.6}}
             />
           ) : null}
           <LinearGradient
             colors={['transparent', theme.bg]}
-            locations={[0.4, 1]}
+            locations={[0.38, 1]}
             style={{position: 'absolute', left: 0, right: 0, top: 0, bottom: 0}}
           />
 
-          {/* Top Bar */}
           <View
             style={{
               paddingTop: insets.top + 10,
@@ -268,19 +281,23 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
               flexDirection: 'row',
               justifyContent: 'space-between',
             }}>
-            <Pressable
+            <AnimatedPressable
+              scaleTo={0.92}
               onPress={onBack}
               style={{
                 width: 42,
                 height: 42,
                 borderRadius: 21,
-                backgroundColor: 'rgba(0,0,0,0.45)',
+                backgroundColor: 'rgba(0,0,0,0.48)',
+                borderWidth: 1,
+                borderColor: 'rgba(255,255,255,0.16)',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}>
               <ArrowLeft size={20} color="#FFF" />
-            </Pressable>
-            <Pressable
+            </AnimatedPressable>
+            <AnimatedPressable
+              scaleTo={0.94}
               onPress={() => {
                 markWatched(link, !watched, displayTitle, displayPoster, provider);
                 showToast(!watched ? 'Marked as watched' : 'Marked as unwatched');
@@ -289,16 +306,18 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                 height: 42,
                 paddingHorizontal: 14,
                 borderRadius: 21,
-                backgroundColor: watched ? theme.amberEnd : 'rgba(0,0,0,0.45)',
+                backgroundColor: watched ? theme.navActiveBg : 'rgba(0,0,0,0.48)',
+                borderWidth: 1,
+                borderColor: watched ? 'transparent' : 'rgba(255,255,255,0.16)',
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 6,
               }}>
-              <Check size={16} color={watched ? theme.amberInk : '#FFF'} />
-              <Text style={{color: watched ? theme.amberInk : '#FFF', fontWeight: '700', fontSize: 12.5}}>
+              <Check size={16} color={watched ? theme.navActiveText : '#FFF'} />
+              <Text style={{color: watched ? theme.navActiveText : '#FFF', fontWeight: '700', fontSize: 12.5}}>
                 {watched ? 'Watched' : 'Mark Watched'}
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           </View>
 
           {displayPoster ? (
@@ -311,7 +330,12 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                 borderRadius: 24,
                 overflow: 'hidden',
                 borderWidth: 1,
-                borderColor: theme.border,
+                borderColor: theme.topHighlight,
+                shadowColor: '#000',
+                shadowOpacity: 0.45,
+                shadowRadius: 20,
+                shadowOffset: {width: 0, height: 10},
+                elevation: 10,
               }}>
               <Image source={{uri: displayPoster}} style={{width: '100%', height: '100%'}} />
             </View>
@@ -323,7 +347,7 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
             {displayTitle}
           </Text>
 
-          {/* Meta row */}
+          {/* Meta Row */}
           <View style={{flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginVertical: 12}}>
             {info?.rating ? (
               <View style={{flexDirection: 'row', alignItems: 'center', gap: 4}}>
@@ -351,13 +375,14 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
           {/* Primary Play + Download CTA */}
           <View style={{flexDirection: 'row', gap: 10}}>
             <AmberButton
-              label={loading ? 'Loading...' : episodes.length > 1 ? 'Play Episode 1' : 'Play Movie'}
+              label={loading ? 'Loading...' : episodes.length > 1 ? 'Play Episode 1' : 'Play'}
               height={54}
               style={{flex: 1}}
               icon={<Play size={18} color={theme.amberInk} fill={theme.amberInk} />}
               onPress={handlePlayPrimary}
             />
-            <Pressable
+            <AnimatedPressable
+              scaleTo={0.93}
               onPress={() => episodes[0] && void handleDownloadEpisode(episodes[0])}
               style={{
                 width: 54,
@@ -366,14 +391,15 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                 backgroundColor: theme.glass,
                 borderWidth: 1,
                 borderColor: theme.border,
+                borderTopColor: theme.topHighlight,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}>
               <Download size={20} color={theme.text} />
-            </Pressable>
+            </AnimatedPressable>
           </View>
 
-          {/* 4 Action Buttons matching movie app.html */}
+          {/* 4 Quick Actions matching movie app.html */}
           <View style={{flexDirection: 'row', justifyContent: 'space-between', marginTop: 20}}>
             {[
               {
@@ -428,8 +454,9 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                 onLongPress: () => setShowCollectionModal(true),
               },
             ].map(act => (
-              <Pressable
+              <AnimatedPressable
                 key={act.label}
+                scaleTo={0.94}
                 onPress={act.onPress}
                 onLongPress={act.onLongPress}
                 style={{alignItems: 'center', gap: 7, flex: 1}}>
@@ -438,53 +465,67 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                     width: 50,
                     height: 50,
                     borderRadius: 18,
-                    backgroundColor: act.active ? theme.amberEnd : theme.glass,
+                    backgroundColor: act.active ? theme.navActiveBg : theme.glass,
                     borderWidth: 1,
                     borderColor: act.active ? 'transparent' : theme.border,
+                    borderTopColor: act.active ? 'transparent' : theme.topHighlight,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}>
-                  <act.Icon size={20} color={act.active ? theme.amberInk : theme.text} />
+                  <act.Icon size={20} color={act.active ? theme.navActiveText : theme.text} />
                 </View>
                 <Text style={{color: act.active ? theme.text : theme.muted, fontSize: 12, fontWeight: '600'}}>
                   {act.label}
                 </Text>
-              </Pressable>
+              </AnimatedPressable>
             ))}
           </View>
 
-          {info?.synopsis ? (
+          {loading ? (
+            <View style={{marginTop: 20, gap: 10}}>
+              <ShimmerBox width="95%" height={14} borderRadius={7} />
+              <ShimmerBox width="80%" height={14} borderRadius={7} />
+              <ShimmerBox width="55%" height={14} borderRadius={7} />
+            </View>
+          ) : info?.synopsis ? (
             <Text style={{color: theme.muted, fontSize: 14.5, lineHeight: 22, marginTop: 18}}>
               {info.synopsis}
             </Text>
           ) : null}
 
-          {/* Version / Quality / Season Chips */}
-          {info?.linkList && info.linkList.length > 0 ? (
+          {/* Organized Dropdown for Seasons / Quality Versions (Servers stay ONLY inside Player) */}
+          {hasMultipleGroups ? (
             <View style={{marginTop: 22}}>
-              <Text style={{color: theme.text, fontSize: 17, fontWeight: '700', marginBottom: 10}}>
-                Version / Seasons
+              <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginBottom: 8}}>
+                {info?.type === 'series' ? 'Season' : 'Quality / Version'}
               </Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={{marginHorizontal: -18}}
-                contentContainerStyle={{paddingHorizontal: 18, gap: 9}}>
-                {info.linkList.map((grp, i) => (
-                  <GlassChip
-                    key={`${grp.title}_${i}`}
-                    label={grp.title || `Source ${i + 1}`}
-                    active={i === selectedGroupIdx}
-                    onPress={() => setSelectedGroupIdx(i)}
-                  />
-                ))}
-              </ScrollView>
+              <AnimatedPressable
+                scaleTo={0.98}
+                onPress={() => setShowGroupPicker(true)}>
+                <GlassSurface
+                  radius={20}
+                  style={{
+                    height: 48,
+                    paddingHorizontal: 16,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}>
+                  <Text numberOfLines={1} style={{color: theme.text, fontSize: 15, fontWeight: '700', flex: 1}}>
+                    {activeGroup?.title || `Option ${selectedGroupIdx + 1}`}
+                  </Text>
+                  <ChevronDown size={18} color={theme.muted} />
+                </GlassSurface>
+              </AnimatedPressable>
             </View>
           ) : null}
 
-          {/* Episodes List with Bulk Mark Watched + Download Remaining */}
+          {/* Episodes List */}
           {loadingEpisodes ? (
-            <ActivityIndicator size="small" color={theme.amberEnd} style={{marginTop: 20}} />
+            <View style={{marginTop: 20, gap: 10}}>
+              <ShimmerBox width="100%" height={60} borderRadius={18} />
+              <ShimmerBox width="100%" height={60} borderRadius={18} />
+            </View>
           ) : episodes.length > 1 ? (
             <View style={{marginTop: 20, gap: 10}}>
               <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
@@ -509,11 +550,13 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                       paddingVertical: 6,
                       borderRadius: 12,
                       backgroundColor: theme.glass,
+                      borderWidth: 1,
+                      borderColor: theme.border,
                       flexDirection: 'row',
                       alignItems: 'center',
                       gap: 4,
                     }}>
-                    <Download size={14} color={theme.amberEnd} />
+                    <Download size={14} color={theme.text} />
                     <Text style={{color: theme.text, fontSize: 11.5, fontWeight: '700'}}>
                       Download All
                     </Text>
@@ -531,11 +574,13 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                       paddingVertical: 6,
                       borderRadius: 12,
                       backgroundColor: theme.glass,
+                      borderWidth: 1,
+                      borderColor: theme.border,
                       flexDirection: 'row',
                       alignItems: 'center',
                       gap: 4,
                     }}>
-                    <CheckCheck size={14} color={theme.amberEnd} />
+                    <CheckCheck size={14} color={theme.text} />
                     <Text style={{color: theme.text, fontSize: 11.5, fontWeight: '700'}}>
                       Mark All
                     </Text>
@@ -546,60 +591,62 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
               {episodes.map((ep, idx) => {
                 const epWatched = isWatched(ep.link);
                 return (
-                  <Pressable
-                    key={`${ep.link}_${idx}`}
-                    onPress={() =>
-                      onPlay({
-                        infoLink: link,
-                        episodeLink: ep.link,
-                        provider,
-                        title: displayTitle,
-                        episodeTitle: ep.title,
-                        poster: ep.image || displayPoster,
-                        type: info?.type || 'series',
-                        allEpisodes: episodes,
-                      })
-                    }>
-                    <GlassSurface
-                      radius={18}
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        padding: 12,
-                        gap: 12,
-                      }}>
-                      <View
+                  <Animated.View key={`${ep.link}_${idx}`} entering={idx < 10 ? FadeInDown.delay(idx * 25).duration(240) : undefined}>
+                    <AnimatedPressable
+                      scaleTo={0.98}
+                      onPress={() =>
+                        onPlay({
+                          infoLink: link,
+                          episodeLink: ep.link,
+                          provider,
+                          title: displayTitle,
+                          episodeTitle: ep.title,
+                          poster: ep.image || displayPoster,
+                          type: info?.type || 'series',
+                          allEpisodes: episodes,
+                        })
+                      }>
+                      <GlassSurface
+                        radius={18}
                         style={{
-                          width: 36,
-                          height: 36,
-                          borderRadius: 18,
-                          backgroundColor: epWatched ? theme.amberEnd : theme.glassStrong,
+                          flexDirection: 'row',
                           alignItems: 'center',
-                          justifyContent: 'center',
+                          padding: 12,
+                          gap: 12,
                         }}>
-                        {epWatched ? (
-                          <Check size={16} color={theme.amberInk} />
-                        ) : (
-                          <Play size={15} color={theme.text} />
-                        )}
-                      </View>
-                      <Text numberOfLines={2} style={{color: theme.text, fontSize: 14, fontWeight: '700', flex: 1}}>
-                        {ep.title}
-                      </Text>
-                      <Pressable
-                        onPress={() => void handleDownloadEpisode(ep)}
-                        style={{
-                          width: 36,
-                          height: 36,
-                          borderRadius: 18,
-                          backgroundColor: theme.glassStrong,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}>
-                        <Download size={16} color={theme.text} />
-                      </Pressable>
-                    </GlassSurface>
-                  </Pressable>
+                        <View
+                          style={{
+                            width: 36,
+                            height: 36,
+                            borderRadius: 18,
+                            backgroundColor: epWatched ? theme.navActiveBg : theme.glassStrong,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}>
+                          {epWatched ? (
+                            <Check size={16} color={theme.navActiveText} />
+                          ) : (
+                            <Play size={15} color={theme.text} />
+                          )}
+                        </View>
+                        <Text numberOfLines={2} style={{color: theme.text, fontSize: 14, fontWeight: '700', flex: 1}}>
+                          {ep.title}
+                        </Text>
+                        <Pressable
+                          onPress={() => void handleDownloadEpisode(ep)}
+                          style={{
+                            width: 36,
+                            height: 36,
+                            borderRadius: 18,
+                            backgroundColor: theme.glassStrong,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}>
+                          <Download size={16} color={theme.text} />
+                        </Pressable>
+                      </GlassSurface>
+                    </AnimatedPressable>
+                  </Animated.View>
                 );
               })}
             </View>
@@ -607,22 +654,35 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
         </View>
       </ScrollView>
 
+      {/* Dropdown Picker Sheet for Seasons / Quality Versions */}
+      <RadioPickerSheet
+        visible={showGroupPicker}
+        title={info?.type === 'series' ? 'Select Season' : 'Select Quality / Version'}
+        options={dropdownOptions}
+        selectedValue={selectedGroupIdx}
+        onSelect={setSelectedGroupIdx}
+        onClose={() => setShowGroupPicker(false)}
+      />
+
       {/* Switch Source Modal */}
-      <Modal visible={showSwitchModal} transparent animationType="slide" onRequestClose={() => setShowSwitchModal(false)}>
+      <Modal visible={showSwitchModal} transparent animationType="slide" statusBarTranslucent onRequestClose={() => setShowSwitchModal(false)}>
         <View style={{flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'flex-end'}}>
           <View
             style={{
               backgroundColor: theme.sheet,
               borderTopLeftRadius: 30,
               borderTopRightRadius: 30,
+              borderTopWidth: 1,
+              borderColor: theme.topHighlight,
               padding: 20,
               maxHeight: '75%',
             }}>
+            <View style={{width: 44, height: 5, borderRadius: 3, backgroundColor: theme.border, alignSelf: 'center', marginBottom: 14}} />
             <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14}}>
-              <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>
-                <Layers size={18} color={theme.amberEnd} />
-                <Text style={{color: theme.text, fontSize: 19, fontWeight: '800'}}>
-                  Switch Source for "{displayTitle}"
+              <View style={{flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1}}>
+                <Layers size={18} color={theme.text} />
+                <Text numberOfLines={1} style={{color: theme.text, fontSize: 18, fontWeight: '800', flex: 1}}>
+                  Switch Source
                 </Text>
               </View>
               <Pressable onPress={() => setShowSwitchModal(false)}>
@@ -630,7 +690,7 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
               </Pressable>
             </View>
             {loadingSwitch ? (
-              <ActivityIndicator size="large" color={theme.amberEnd} style={{marginVertical: 28}} />
+              <ActivityIndicator size="large" color={theme.text} style={{marginVertical: 28}} />
             ) : altMatches.length === 0 ? (
               <Text style={{color: theme.muted, fontSize: 14, marginBottom: 20}}>
                 No matches found on other installed providers.
@@ -657,7 +717,7 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                         <Text numberOfLines={1} style={{color: theme.text, fontSize: 15, fontWeight: '700'}}>
                           {m.title}
                         </Text>
-                        <Text style={{color: theme.amberEnd, fontSize: 12.5, fontWeight: '700', marginTop: 3}}>
+                        <Text style={{color: theme.muted, fontSize: 12.5, fontWeight: '700', marginTop: 3}}>
                           {m.providerName}
                         </Text>
                       </View>
@@ -671,7 +731,7 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
       </Modal>
 
       {/* Add to Collection Modal */}
-      <Modal visible={showCollectionModal} transparent animationType="fade" onRequestClose={() => setShowCollectionModal(false)}>
+      <Modal visible={showCollectionModal} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setShowCollectionModal(false)}>
         <View style={{flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', padding: 20}}>
           <GlassSurface strong radius={26} style={{backgroundColor: theme.sheet, padding: 20, gap: 12}}>
             <Text style={{color: theme.text, fontSize: 19, fontWeight: '800'}}>Add to Collection</Text>
@@ -704,7 +764,7 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                       backgroundColor: theme.glass,
                     }}>
                     <Text style={{color: theme.text, fontWeight: '700'}}>{col.name}</Text>
-                    {inCol ? <Check size={18} color={theme.amberEnd} /> : null}
+                    {inCol ? <Check size={18} color={theme.text} /> : null}
                   </Pressable>
                 );
               })

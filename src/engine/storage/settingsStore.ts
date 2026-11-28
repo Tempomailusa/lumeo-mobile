@@ -2,6 +2,24 @@ import {appStorage} from './mmkv';
 
 export type DohPreset = 'off' | 'cloudflare' | 'google' | 'quad9' | 'adguard';
 
+export interface SubtitleStyleConfig {
+  fontSize: number;
+  textColor: string;
+  bgOpacity: number;
+  textOpacity: number;
+  edgeType: 'Outline' | 'Shadow' | 'Raised' | 'None';
+  bottomOffset: number;
+}
+
+const DEFAULT_SUBTITLE_STYLE: SubtitleStyleConfig = {
+  fontSize: 20,
+  textColor: '#FFFFFF',
+  bgOpacity: 40,
+  textOpacity: 100,
+  edgeType: 'Outline',
+  bottomOffset: 18,
+};
+
 export const settingsStorage = {
   // Onboarding
   hasCompletedOnboarding: () => appStorage.getBool('lumeo.onboarded', false),
@@ -30,30 +48,56 @@ export const settingsStorage = {
   setHapticEnabled: (v: boolean) => appStorage.setBool('lumeo.haptic', v),
   isHoldPreviewEnabled: () => appStorage.getBool('lumeo.holdPreview', true),
   setHoldPreviewEnabled: (v: boolean) => appStorage.setBool('lumeo.holdPreview', v),
+  isShowContinueWatching: () => appStorage.getBool('lumeo.showCw', true),
+  setShowContinueWatching: (v: boolean) => appStorage.setBool('lumeo.showCw', v),
+  isShowHeroBookmark: () => appStorage.getBool('lumeo.showHeroAdd', true),
+  setShowHeroBookmark: (v: boolean) => appStorage.setBool('lumeo.showHeroAdd', v),
+  isSkipWebView: () => appStorage.getBool('lumeo.skipWebView', false),
+  setSkipWebView: (v: boolean) => appStorage.setBool('lumeo.skipWebView', v),
+  isExternalDownloader: () => appStorage.getBool('lumeo.extDownloader', false),
+  setExternalDownloader: (v: boolean) => appStorage.setBool('lumeo.extDownloader', v),
 
-  // Player & Language Memory (New Features #9, #10, #11, #19)
+  // Player & Language Memory
   getPreferredAudioLang: () => appStorage.getString('lumeo.prefAudio') || 'auto',
   setPreferredAudioLang: (v: string) => appStorage.setString('lumeo.prefAudio', v),
-  getPreferredSubLang: () => appStorage.getString('lumeo.prefSub') || 'en',
+  getPreferredSubLang: () => appStorage.getString('lumeo.prefSub') || 'off',
   setPreferredSubLang: (v: string) => appStorage.setString('lumeo.prefSub', v),
+  getDefaultFitMode: () =>
+    (appStorage.getString('lumeo.defaultFit') as 'contain' | 'cover' | 'stretch') || 'contain',
+  setDefaultFitMode: (v: 'contain' | 'cover' | 'stretch') =>
+    appStorage.setString('lumeo.defaultFit', v),
   getSeekInterval: () => appStorage.getNumber('lumeo.seekInterval', 10),
   setSeekInterval: (v: number) => appStorage.setNumber('lumeo.seekInterval', v),
   isAutoNextEnabled: () => appStorage.getBool('lumeo.autoNext', true),
   setAutoNextEnabled: (v: boolean) => appStorage.setBool('lumeo.autoNext', v),
+  isAutoRotatePlayer: () => appStorage.getBool('lumeo.autoRotatePlayer', false),
+  setAutoRotatePlayer: (v: boolean) => appStorage.setBool('lumeo.autoRotatePlayer', v),
+  isShowRemainingTime: () => appStorage.getBool('lumeo.showRemain', true),
+  setShowRemainingTime: (v: boolean) => appStorage.setBool('lumeo.showRemain', v),
+  isHideSeekButtons: () => appStorage.getBool('lumeo.hideSeek', false),
+  setHideSeekButtons: (v: boolean) => appStorage.setBool('lumeo.hideSeek', v),
   isVolumeBoostEnabled: () => appStorage.getBool('lumeo.volumeBoost', true),
   setVolumeBoostEnabled: (v: boolean) => appStorage.setBool('lumeo.volumeBoost', v),
   isSwipeGesturesEnabled: () => appStorage.getBool('lumeo.swipeGestures', true),
   setSwipeGesturesEnabled: (v: boolean) => appStorage.setBool('lumeo.swipeGestures', v),
   isAmbientGlowEnabled: () => appStorage.getBool('lumeo.ambientGlow', false),
   setAmbientGlowEnabled: (v: boolean) => appStorage.setBool('lumeo.ambientGlow', v),
+  isNotificationControlsEnabled: () => appStorage.getBool('lumeo.notifControls', true),
+  setNotificationControlsEnabled: (v: boolean) => appStorage.setBool('lumeo.notifControls', v),
+  isAlwaysCastEnabled: () => appStorage.getBool('lumeo.alwaysCast', false),
+  setAlwaysCastEnabled: (v: boolean) => appStorage.setBool('lumeo.alwaysCast', v),
   isExternalPlayer: () => appStorage.getBool('lumeo.externalPlayer', false),
   setExternalPlayer: (v: boolean) => appStorage.setBool('lumeo.externalPlayer', v),
   getExcludedQualities: (): string[] =>
     appStorage.getJson<string[]>('lumeo.excludedQualities') || [],
   setExcludedQualities: (q: string[]) =>
     appStorage.setJson('lumeo.excludedQualities', q),
+  getSubtitleStyle: (): SubtitleStyleConfig =>
+    appStorage.getJson<SubtitleStyleConfig>('lumeo.subtitleStyle') || DEFAULT_SUBTITLE_STYLE,
+  setSubtitleStyle: (style: SubtitleStyleConfig) =>
+    appStorage.setJson('lumeo.subtitleStyle', style),
 
-  // Downloads (New Features #12, #14)
+  // Downloads
   getDownloadFolderUri: () => appStorage.getString('lumeo.dlFolder') || '',
   setDownloadFolderUri: (v: string) => appStorage.setString('lumeo.dlFolder', v),
   getConcurrentDownloads: () => appStorage.getNumber('lumeo.dlConcurrent', 2),

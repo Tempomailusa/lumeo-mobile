@@ -1,6 +1,5 @@
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
-  ActivityIndicator,
   Image,
   Modal,
   Pressable,
@@ -19,6 +18,7 @@ import Animated, {
   Extrapolation,
 } from 'react-native-reanimated';
 import LinearGradient from 'react-native-linear-gradient';
+import {useFocusEffect} from '@react-navigation/native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {
   Bell,
@@ -38,6 +38,7 @@ import {GlassChip} from '../../design-system/components/GlassChip';
 import {GlassSurface} from '../../design-system/components/GlassSurface';
 import {HeroDeck, type HeroDeckItem} from '../../design-system/components/HeroDeck';
 import {PosterCard} from '../../design-system/components/PosterCard';
+import {PosterRailSkeleton} from '../../design-system/components/Skeleton';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
 import {
   fetchAnimeTrending,
@@ -76,14 +77,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const activeProfile = useProfilesStore(s =>
     s.profiles.find(p => p.id === s.activeProfileId) || s.profiles[0],
   );
-  const {activeValue, getActiveProvider} = useProviderStore();
+  const {activeValue, installed, getActiveProvider} = useProviderStore();
   const activeProvider = getActiveProvider();
+  const activeProviderValue = activeProvider?.value || '';
   const {history, saved, collections, isWatched, isSaved, toggleSaved} = useLibraryStore();
 
   const [chip, setChip] = useState<string>('All');
   const [heroImage, setHeroImage] = useState<string | undefined>();
+  const [prevHeroImage, setPrevHeroImage] = useState<string | undefined>();
   const [refreshing, setRefreshing] = useState(false);
   const [loadingRows, setLoadingRows] = useState(false);
+  const [loadingDiscovery, setLoadingDiscovery] = useState(true);
 
   const [catalogs, setCatalogs] = useState<Catalog[]>([]);
   const [rows, setRows] = useState<Record<string, Post[]>>({});
@@ -91,6 +95,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [animeTrending, setAnimeTrending] = useState<PublicMetaItem[]>([]);
   const [calendarItems, setCalendarItems] = useState<PublicMetaItem[]>([]);
   const [showCalendarModal, setShowCalendarModal] = useState(false);
+
+  const loadedProviderRef = useRef<string>('');
 
   const scrollY = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler({
@@ -104,60 +110,101 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   }));
 
   const loadDiscovery = useCallback(async () => {
-    const [top10, cal, anime] = await Promise.all([
-      fetchTrendingTop10('movie'),
-      fetchReleaseCalendar('US'),
-      fetchAnimeTrending(),
-    ]);
-    setTop10Movies(top10);
-    setCalendarItems(cal);
-    setAnimeTrending(anime);
+    setLoadingDiscovery(true);
+    try {
+      const [top10, cal, anime] = await Promise.all([
+        fetchTrendingTop10('movie'),
+        fetchReleaseCalendar('US'),
+        fetchAnimeTrending(),
+      ]);
+      setTop10Movies(top10);
+      setCalendarItems(cal);
+      setAnimeTrending(anime);
+    } finally {
+      setLoadingDiscovery(false);
+    }
   }, []);
 
-  const loadProviderHome = useCallback(async () => {
-    if (!activeProvider) {
-      setCatalogs([]);
-      setRows({});
-      return;
-    }
-    setLoadingRows(true);
-    try {
-      const {catalog} = await providerManager.getCatalog(activeProvider.value);
-      setCatalogs(catalog);
-      const slice = catalog.slice(0, 6);
-      const entries = await Promise.all(
-        slice.map(async c => {
-          try {
-            const posts = await providerManager.getPosts({
-              providerValue: activeProvider.value,
-              filter: c.filter,
-              page: 1,
-            });
-            return [c.filter, posts] as const;
-          } catch {
-            return [c.filter, [] as Post[]] as const;
-          }
-        }),
-      );
-      setRows(Object.fromEntries(entries));
-    } catch {
-      setCatalogs([]);
-    } finally {
-      setLoadingRows(false);
-    }
-  }, [activeProvider]);
+  const loadProviderHome = useCallback(
+    async (forceReload = false) => {
+      if (!activeProviderValue) {
+        loadedProviderRef.current = '';
+        setCatalogs([]);
+        setRows({});
+        setLoadingRows(false);
+        return;
+      }
+      if (!forceReload && loadedProviderRef.current === activeProviderValue && catalogs.length > 0) {
+        return;
+      }
+      loadedProviderRef.current = activeProviderValue;
+      setLoadingRows(true);
+      try {
+        const {catalog} = await providerManager.getCatalog(activeProviderValue);
+        setCatalogs(catalog);
+        const slice = catalog.slice(0, 6);
+        const entries = await Promise.all(
+          slice.map(async c => {
+            try {
+              const posts = await providerManager.getPosts({
+                providerValue: activeProviderValue,
+                filter: c.filter,
+                page: 1,
+              });
+              return [c.filter, posts] as const;
+            } catch {
+              return [c.filter, [] as Post[]] as const;
+            }
+          }),
+        );
+        setRows(Object.fromEntries(entries));
+      } catch {
+        loadedProviderRef.current = '';
+        setCatalogs([]);
+      } finally {
+        setLoadingRows(false);
+      }
+    },
+    [activeProviderValue, catalogs.length],
+  );
 
   useEffect(() => {
     void loadDiscovery();
   }, [loadDiscovery]);
 
+  // Reload whenever activeProvider changes OR installed count changes
   useEffect(() => {
-    void loadProviderHome();
-  }, [loadProviderHome, activeValue]);
+    if (activeProviderValue && loadedProviderRef.current !== activeProviderValue) {
+      setCatalogs([]);
+      setRows({});
+    }
+    void loadProviderHome(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeProviderValue, activeValue, installed.length]);
+
+  // Auto-load when returning to HomeTab if nothing is loaded yet
+  useFocusEffect(
+    useCallback(() => {
+      if (activeProviderValue && catalogs.length === 0 && !loadingRows) {
+        void loadProviderHome(true);
+      }
+      if (top10Movies.length === 0 && !loadingDiscovery) {
+        void loadDiscovery();
+      }
+    }, [
+      activeProviderValue,
+      catalogs.length,
+      loadingRows,
+      loadProviderHome,
+      top10Movies.length,
+      loadingDiscovery,
+      loadDiscovery,
+    ]),
+  );
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await Promise.all([loadDiscovery(), loadProviderHome()]);
+    await Promise.all([loadDiscovery(), loadProviderHome(true)]);
     setRefreshing(false);
   };
 
@@ -181,7 +228,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     const providerPosts = firstCatalog ? rows[firstCatalog.filter] || [] : [];
     if (providerPosts.length > 0) {
       return providerPosts.slice(0, 6).map(p => {
-        const prov = p.provider || activeProvider?.value || '';
+        const prov = p.provider || activeProviderValue;
         return {
           id: p.link,
           title: p.title,
@@ -218,6 +265,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   }, [
     filteredCatalogs,
     rows,
+    activeProviderValue,
     activeProvider,
     top10Movies,
     isSaved,
@@ -226,17 +274,26 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     onSearchTitle,
   ]);
 
-  const handleActiveHeroChange = useCallback((_: number, item: HeroDeckItem) => {
-    if (item.image) setHeroImage(item.image);
-  }, []);
+  const handleActiveHeroChange = useCallback(
+    (_: number, item: HeroDeckItem) => {
+      if (item.image && item.image !== heroImage) {
+        setPrevHeroImage(heroImage);
+        setHeroImage(item.image);
+      }
+    },
+    [heroImage],
+  );
 
   const latestResume = history[0];
   const pinnedCollections = collections.filter(c => c.pinnedToHome && c.itemLinks.length > 0);
+  const showSkeletonRails =
+    (activeProviderValue && loadingRows && Object.keys(rows).length === 0) ||
+    (!activeProviderValue && loadingDiscovery && top10Movies.length === 0);
 
   return (
     <AmbientCanvas>
-      {/* Ambient Blurred Backdrop synced to front HeroDeck card */}
-      {heroImage ? (
+      {/* Crossfading Dual-Layer Ambient Blurred Backdrop */}
+      {(prevHeroImage || heroImage) ? (
         <Animated.View
           pointerEvents="none"
           style={[
@@ -249,14 +306,24 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             },
             backdropStyle,
           ]}>
-          <Animated.Image
-            key={heroImage}
-            entering={FadeIn.duration(500)}
-            source={{uri: heroImage}}
-            blurRadius={34}
-            resizeMode="cover"
-            style={{width: '100%', height: '100%'}}
-          />
+          {prevHeroImage ? (
+            <Image
+              source={{uri: prevHeroImage}}
+              blurRadius={34}
+              resizeMode="cover"
+              style={{position: 'absolute', width: '100%', height: '100%'}}
+            />
+          ) : null}
+          {heroImage ? (
+            <Animated.Image
+              key={heroImage}
+              entering={FadeIn.duration(450)}
+              source={{uri: heroImage}}
+              blurRadius={34}
+              resizeMode="cover"
+              style={{position: 'absolute', width: '100%', height: '100%'}}
+            />
+          ) : null}
           <LinearGradient
             colors={['rgba(11,12,16,0.1)', theme.bg]}
             locations={[0.25, 1]}
@@ -281,7 +348,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           paddingBottom: 132,
           paddingHorizontal: 18,
         }}>
-        {/* Top Header matching movie app.html */}
+        {/* Header */}
         <View style={{flexDirection: 'row', alignItems: 'center', gap: 12}}>
           <AnimatedPressable
             onPress={onOpenProfiles}
@@ -371,9 +438,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           ))}
         </ScrollView>
 
-        {/* 3D Layered Hero Deck */}
+        {/* 3D Layered Hero Deck (auto-renders shimmer skeleton while empty) */}
         <HeroDeck
           items={heroItems}
+          loading={loadingRows || loadingDiscovery}
           scrollY={scrollY}
           onActiveChange={handleActiveHeroChange}
         />
@@ -491,74 +559,76 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </Animated.View>
         ) : null}
 
-        {/* Provider Catalog Rails */}
-        {loadingRows && filteredCatalogs.length === 0 ? (
-          <View style={{paddingVertical: 32, alignItems: 'center'}}>
-            <ActivityIndicator size="small" color={theme.text} />
-          </View>
-        ) : (
-          filteredCatalogs.map((cat, railIdx) => {
-            const posts = rows[cat.filter] || [];
-            if (posts.length === 0) return null;
-            return (
-              <Animated.View
-                key={cat.filter}
-                entering={FadeInDown.delay(Math.min(railIdx * 60, 240)).duration(380)}
-                style={{marginTop: 28}}>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    justifyContent: 'space-between',
-                    alignItems: 'baseline',
-                    marginBottom: 12,
-                  }}>
-                  <Text style={{color: theme.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.3}}>
-                    {cat.title}
-                  </Text>
-                  <Pressable
-                    onPress={() =>
-                      onOpenGrid({
-                        title: cat.title,
-                        filter: cat.filter,
-                        provider: activeProvider?.value || '',
-                        posts,
-                      })
-                    }>
-                    <Text style={{color: theme.muted, fontSize: 13.5, fontWeight: '600'}}>
-                      See all
-                    </Text>
-                  </Pressable>
-                </View>
+        {/* Skeleton Loading Rails while provider/discovery catalogs hydrate */}
+        {showSkeletonRails ? (
+          <>
+            <PosterRailSkeleton titleWidth={150} />
+            <PosterRailSkeleton titleWidth={120} />
+          </>
+        ) : null}
 
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  style={{marginHorizontal: -18}}
-                  contentContainerStyle={{paddingHorizontal: 18, gap: 13}}>
-                  {posts.map((p, idx) => (
-                    <PosterCard
-                      key={`${p.link}_${idx}`}
-                      index={idx}
-                      title={p.title}
-                      image={p.image}
-                      rating={p.rating}
-                      subtitle={p.year || p.tag}
-                      watched={isWatched(p.link)}
-                      onPress={() =>
-                        onOpenTitle({
-                          link: p.link,
-                          provider: p.provider || activeProvider?.value || '',
-                          poster: p.image,
-                          title: p.title,
-                        })
-                      }
-                    />
-                  ))}
-                </ScrollView>
-              </Animated.View>
-            );
-          })
-        )}
+        {/* Provider Catalog Rails */}
+        {filteredCatalogs.map((cat, railIdx) => {
+          const posts = rows[cat.filter] || [];
+          if (posts.length === 0) return null;
+          return (
+            <Animated.View
+              key={cat.filter}
+              entering={FadeInDown.delay(Math.min(railIdx * 50, 200)).duration(320)}
+              style={{marginTop: 28}}>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'baseline',
+                  marginBottom: 12,
+                }}>
+                <Text style={{color: theme.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.3}}>
+                  {cat.title}
+                </Text>
+                <Pressable
+                  onPress={() =>
+                    onOpenGrid({
+                      title: cat.title,
+                      filter: cat.filter,
+                      provider: activeProviderValue,
+                      posts,
+                    })
+                  }>
+                  <Text style={{color: theme.muted, fontSize: 13.5, fontWeight: '600'}}>
+                    See all
+                  </Text>
+                </Pressable>
+              </View>
+
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={{marginHorizontal: -18}}
+                contentContainerStyle={{paddingHorizontal: 18, gap: 13}}>
+                {posts.map((p, idx) => (
+                  <PosterCard
+                    key={`${p.link}_${idx}`}
+                    index={idx}
+                    title={p.title}
+                    image={p.image}
+                    rating={p.rating}
+                    subtitle={p.year || p.tag}
+                    watched={isWatched(p.link)}
+                    onPress={() =>
+                      onOpenTitle({
+                        link: p.link,
+                        provider: p.provider || activeProviderValue,
+                        poster: p.image,
+                        title: p.title,
+                      })
+                    }
+                  />
+                ))}
+              </ScrollView>
+            </Animated.View>
+          );
+        })}
 
         {/* Trending Top 10 */}
         {top10Movies.length > 0 ? (

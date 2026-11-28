@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {Dimensions, Image, Pressable, Text, View} from 'react-native';
 import {Gesture, GestureDetector} from 'react-native-gesture-handler';
 import Animated, {
@@ -12,12 +12,13 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import LinearGradient from 'react-native-linear-gradient';
-import {Bookmark, Check, Film, Play, Plus} from 'lucide-react-native';
+import {Check, Play, Plus} from 'lucide-react-native';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
 import {useLumeoTheme} from '../ThemeProvider';
 import {settingsStorage} from '../../engine/storage/settingsStore';
 import {AnimatedPressable} from './AnimatedPressable';
 import {AmberButton} from './AmberButton';
+import {HeroDeckSkeleton} from './Skeleton';
 
 const SCREEN_W = Dimensions.get('window').width;
 const CARD_W = Math.min(286, Math.round(SCREEN_W * 0.74));
@@ -35,12 +36,14 @@ export interface HeroDeckItem {
 
 interface HeroDeckProps {
   items: HeroDeckItem[];
+  loading?: boolean;
   scrollY?: SharedValue<number>;
   onActiveChange?: (index: number, item: HeroDeckItem) => void;
 }
 
 export const HeroDeck: React.FC<HeroDeckProps> = ({
   items,
+  loading = false,
   scrollY,
   onActiveChange,
 }) => {
@@ -53,8 +56,13 @@ export const HeroDeck: React.FC<HeroDeckProps> = ({
   const isAnimating = useSharedValue(false);
 
   const safeIdx = items.length > 0 ? activeIdx % items.length : 0;
-  const activeIdxRef = useRef(safeIdx);
-  activeIdxRef.current = safeIdx;
+
+  // Synchronously reset dragX in the exact React commit where safeIdx swaps
+  // so there is zero 1-frame snapback jump between card 1 rising up and card 0 swapping.
+  useLayoutEffect(() => {
+    dragX.value = 0;
+    isAnimating.value = false;
+  }, [safeIdx, dragX, isAnimating]);
 
   useEffect(() => {
     if (items.length > 0 && onActiveChange) {
@@ -66,20 +74,20 @@ export const HeroDeck: React.FC<HeroDeckProps> = ({
     (delta: number) => {
       if (items.length <= 1) return;
       setActiveIdx(prev => (prev + delta + items.length) % items.length);
-      dragX.value = 0;
-      isAnimating.value = false;
     },
-    [items.length, dragX, isAnimating],
+    [items.length],
   );
 
   const triggerTurn = useCallback(
     (dir: 1 | -1 = 1) => {
       if (items.length <= 1 || isAnimating.value) return;
       isAnimating.value = true;
-      const targetX = dir > 0 ? -(CARD_W + 120) : CARD_W + 120;
+      const targetX = dir > 0 ? -(CARD_W + 130) : CARD_W + 130;
       dragX.value = withTiming(targetX, {duration: 280}, finished => {
         if (finished) {
           runOnJS(advanceBy)(dir);
+        } else {
+          isAnimating.value = false;
         }
       });
     },
@@ -103,8 +111,8 @@ export const HeroDeck: React.FC<HeroDeckProps> = ({
   const panGesture = useMemo(
     () =>
       Gesture.Pan()
-        .activeOffsetX([-10, 10])
-        .failOffsetY([-12, 12])
+        .activeOffsetX([-8, 8])
+        .failOffsetY([-14, 14])
         .onBegin(() => {
           runOnJS(setIsPaused)(true);
         })
@@ -117,33 +125,38 @@ export const HeroDeck: React.FC<HeroDeckProps> = ({
             runOnJS(setIsPaused)(false);
             return;
           }
-          const fling = Math.abs(e.velocityX) > 520 && Math.abs(e.translationX) > 28;
-          const threshold = Math.abs(e.translationX) > 84 || fling;
+          const fling = Math.abs(e.velocityX) > 480 && Math.abs(e.translationX) > 24;
+          const threshold = Math.abs(e.translationX) > 78 || fling;
           if (threshold) {
             isAnimating.value = true;
             const outDir = e.translationX < 0 ? -1 : 1;
-            const targetX = outDir * (CARD_W + 140);
-            dragX.value = withTiming(targetX, {duration: 240}, finished => {
+            const targetX = outDir * (CARD_W + 135);
+            dragX.value = withTiming(targetX, {duration: 220}, finished => {
               if (finished) {
                 runOnJS(advanceBy)(outDir < 0 ? 1 : -1);
-                runOnJS(setIsPaused)(false);
+              } else {
+                isAnimating.value = false;
               }
+              runOnJS(setIsPaused)(false);
             });
           } else {
-            dragX.value = withSpring(0, {damping: 18, stiffness: 260});
+            dragX.value = withSpring(0, {damping: 18, stiffness: 280});
             runOnJS(setIsPaused)(false);
           }
+        })
+        .onFinalize(() => {
+          runOnJS(setIsPaused)(false);
         }),
     [items.length, dragX, isAnimating, advanceBy],
   );
 
-  // Front card (k = 0): follows finger drag + tilts + fades slightly at fly-out
+  // Front card (k = 0): smooth translateX + rotateZ tilt + scale
   const frontCardStyle = useAnimatedStyle(() => {
     const rot = dragX.value / 24;
     const opacity = interpolate(
       Math.abs(dragX.value),
-      [0, CARD_W * 0.9, CARD_W * 1.3],
-      [1, 0.92, 0.25],
+      [0, CARD_W * 0.85, CARD_W * 1.28],
+      [1, 0.94, 0.25],
       Extrapolation.CLAMP,
     );
     return {
@@ -152,40 +165,47 @@ export const HeroDeck: React.FC<HeroDeckProps> = ({
     };
   });
 
-  // Card 1 behind: smoothly rises from behind (-16px, scale 0.92) -> front (0px, scale 1.0)
+  // Parallax on front card poster matching movie app.html (-dx * 0.05, scale 1.07)
+  const frontImageStyle = useAnimatedStyle(() => ({
+    transform: [{translateX: -dragX.value * 0.05}, {scale: 1.07}],
+  }));
+
+  // Card 1 behind: smoothly slides UP from (-16px, scale 0.92) -> (0px, scale 1.0)
   const secondCardStyle = useAnimatedStyle(() => {
-    const p = interpolate(Math.abs(dragX.value), [0, 180], [0, 1], Extrapolation.CLAMP);
-    const ty = interpolate(p, [0, 1], [-16, 0], Extrapolation.CLAMP);
-    const sc = interpolate(p, [0, 1], [0.92, 1.0], Extrapolation.CLAMP);
+    const p = interpolate(Math.abs(dragX.value), [0, 175], [0, 1], Extrapolation.CLAMP);
     return {
-      transform: [{translateY: ty}, {scale: sc}],
+      transform: [
+        {translateY: interpolate(p, [0, 1], [-16, 0], Extrapolation.CLAMP)},
+        {scale: interpolate(p, [0, 1], [0.92, 1.0], Extrapolation.CLAMP)},
+      ],
     };
   });
 
   const secondDimStyle = useAnimatedStyle(() => {
-    const p = interpolate(Math.abs(dragX.value), [0, 180], [0, 1], Extrapolation.CLAMP);
+    const p = interpolate(Math.abs(dragX.value), [0, 175], [0, 1], Extrapolation.CLAMP);
     return {
-      opacity: interpolate(p, [0, 1], [0.42, 0], Extrapolation.CLAMP),
+      opacity: interpolate(p, [0, 1], [0.4, 0], Extrapolation.CLAMP),
     };
   });
 
   // Card 2 behind: rises from (-30px, scale 0.84) -> (-16px, scale 0.92)
   const thirdCardStyle = useAnimatedStyle(() => {
-    const p = interpolate(Math.abs(dragX.value), [0, 180], [0, 1], Extrapolation.CLAMP);
-    const ty = interpolate(p, [0, 1], [-30, -16], Extrapolation.CLAMP);
-    const sc = interpolate(p, [0, 1], [0.84, 0.92], Extrapolation.CLAMP);
+    const p = interpolate(Math.abs(dragX.value), [0, 175], [0, 1], Extrapolation.CLAMP);
     return {
-      transform: [{translateY: ty}, {scale: sc}],
+      transform: [
+        {translateY: interpolate(p, [0, 1], [-30, -16], Extrapolation.CLAMP)},
+        {scale: interpolate(p, [0, 1], [0.84, 0.92], Extrapolation.CLAMP)},
+      ],
     };
   });
 
-  // Scroll recession of the whole deck container
+  // Scroll recession of entire deck container
   const deckScrollStyle = useAnimatedStyle(() => {
     if (!scrollY) return {};
     const p = interpolate(scrollY.value, [0, 380], [0, 1], Extrapolation.CLAMP);
     return {
       transform: [
-        {translateY: p * 38},
+        {translateY: p * 36},
         {scale: interpolate(p, [0, 1], [1, 0.9], Extrapolation.CLAMP)},
       ],
       opacity: interpolate(p, [0, 1], [1, 0.45], Extrapolation.CLAMP),
@@ -197,71 +217,7 @@ export const HeroDeck: React.FC<HeroDeckProps> = ({
   }));
 
   if (items.length === 0) {
-    // Sleek stacked frosted placeholder deck instead of a single gray rectangle
-    return (
-      <View style={{marginTop: 34, alignItems: 'center'}}>
-        <View style={{width: CARD_W, height: CARD_H, position: 'relative', alignItems: 'center'}}>
-          {[2, 1, 0].map(layer => (
-            <View
-              key={layer}
-              style={{
-                position: 'absolute',
-                width: CARD_W,
-                height: CARD_H,
-                borderRadius: 30,
-                backgroundColor: layer === 0 ? theme.glassStrong : theme.glass,
-                borderWidth: 1,
-                borderColor: theme.border,
-                borderTopColor: theme.topHighlight,
-                transform: [
-                  {translateY: layer === 2 ? -28 : layer === 1 ? -14 : 0},
-                  {scale: layer === 2 ? 0.84 : layer === 1 ? 0.92 : 1},
-                ],
-                alignItems: 'center',
-                justifyContent: 'center',
-                paddingHorizontal: 24,
-              }}>
-              {layer === 0 ? (
-                <View style={{alignItems: 'center', gap: 10}}>
-                  <View
-                    style={{
-                      width: 60,
-                      height: 60,
-                      borderRadius: 30,
-                      backgroundColor: theme.glass,
-                      borderWidth: 1,
-                      borderColor: theme.border,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}>
-                    <Film size={26} color={theme.text} />
-                  </View>
-                  <Text
-                    style={{
-                      color: theme.text,
-                      fontSize: 20,
-                      fontWeight: '800',
-                      letterSpacing: -0.4,
-                      textAlign: 'center',
-                    }}>
-                    Lumeo Cinema
-                  </Text>
-                  <Text
-                    style={{
-                      color: theme.muted,
-                      fontSize: 13,
-                      textAlign: 'center',
-                      lineHeight: 19,
-                    }}>
-                    Connect a source in Provider Manager or pull to load trending movies.
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-          ))}
-        </View>
-      </View>
-    );
+    return <HeroDeckSkeleton />;
   }
 
   const card0 = items[safeIdx];
@@ -275,6 +231,7 @@ export const HeroDeck: React.FC<HeroDeckProps> = ({
           {/* Layer 2 (Furthest back) */}
           {card2 ? (
             <Animated.View
+              key={`slot2_${card2.id}`}
               pointerEvents="none"
               style={[
                 {
@@ -313,6 +270,7 @@ export const HeroDeck: React.FC<HeroDeckProps> = ({
           {/* Layer 1 (Directly behind — slides UP into front on drag/turn) */}
           {card1 ? (
             <Animated.View
+              key={`slot1_${card1.id}`}
               pointerEvents="none"
               style={[
                 {
@@ -358,6 +316,7 @@ export const HeroDeck: React.FC<HeroDeckProps> = ({
 
           {/* Layer 0 (Front Interactive Card) */}
           <Animated.View
+            key={`slot0_${card0.id}`}
             style={[
               {
                 position: 'absolute',
@@ -379,10 +338,10 @@ export const HeroDeck: React.FC<HeroDeckProps> = ({
             ]}>
             <Pressable onPress={card0.onOpen} style={{flex: 1}}>
               {card0.image ? (
-                <Image
+                <Animated.Image
                   source={{uri: card0.image}}
                   resizeMode="cover"
-                  style={{width: '100%', height: '100%'}}
+                  style={[{width: '100%', height: '100%'}, frontImageStyle]}
                 />
               ) : null}
               <LinearGradient
@@ -479,7 +438,6 @@ export const HeroDeck: React.FC<HeroDeckProps> = ({
                 onPress={() => {
                   setIsPaused(false);
                   setActiveIdx(i);
-                  dragX.value = 0;
                 }}
                 style={{
                   height: 6,

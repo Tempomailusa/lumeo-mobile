@@ -1,8 +1,12 @@
-import React, {useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {StatusBar} from 'react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
-import {NavigationContainer, createNavigationContainerRef} from '@react-navigation/native';
+import {
+  DefaultTheme,
+  NavigationContainer,
+  createNavigationContainerRef,
+} from '@react-navigation/native';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import BootSplash from 'react-native-bootsplash';
@@ -19,10 +23,10 @@ import {syncWarpSettings} from '../engine/network/warpService';
 import {useMiniPlayerStore} from '../engine/player/playbackPrefsStore';
 import {extensionManager} from '../engine/providers/extensionManager';
 import type {EpisodeLink, Post} from '../engine/providers/types';
-import {ADS_ENABLED} from '../features/ads/adManager';
 import {SandboxHost} from '../engine/sandbox/SandboxHost';
 import {WafModal} from '../engine/sandbox/WafModal';
 import {settingsStorage} from '../engine/storage/settingsStore';
+import {ADS_ENABLED} from '../features/ads/adManager';
 
 import {TitleDetailScreen} from '../features/details/TitleDetailScreen';
 import {DownloadsScreen} from '../features/downloads/DownloadsScreen';
@@ -63,100 +67,136 @@ const RootStack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator();
 const navRef = createNavigationContainerRef<RootStackParamList>();
 
+interface TabsNavigatorProps {
+  searchSeed: string;
+  onOpenTitle: (p: {link: string; provider: string; poster?: string; title?: string}) => void;
+  onOpenSources: () => void;
+  onOpenProfiles: () => void;
+  onSearchTitle: (query: string) => void;
+}
+
+const TabsNavigator: React.FC<TabsNavigatorProps> = React.memo(
+  ({searchSeed, onOpenTitle, onOpenSources, onOpenProfiles, onSearchTitle}) => {
+    const theme = useLumeoTheme();
+
+    return (
+      <>
+        <Tab.Navigator
+          tabBar={props => <FloatingPillNav {...props} />}
+          screenOptions={{
+            headerShown: false,
+            animation: 'fade',
+            sceneStyle: {backgroundColor: theme.bg},
+          }}>
+          <Tab.Screen name="HomeTab">
+            {() => (
+              <HomeScreen
+                onOpenTitle={onOpenTitle}
+                onOpenGrid={params => navRef.navigate('CatalogGrid', params)}
+                onOpenSources={onOpenSources}
+                onOpenProfiles={onOpenProfiles}
+                onOpenProviders={() => navRef.navigate('ProviderManager')}
+                onSearchTitle={onSearchTitle}
+              />
+            )}
+          </Tab.Screen>
+          <Tab.Screen name="SearchTab">
+            {() => <SearchScreen initialQuery={searchSeed} onOpenTitle={onOpenTitle} />}
+          </Tab.Screen>
+          <Tab.Screen name="LibraryTab">
+            {() => (
+              <LibraryScreen
+                onOpenTitle={onOpenTitle}
+                onBrowseHome={() => (navRef as any).navigate('Tabs', {screen: 'HomeTab'})}
+              />
+            )}
+          </Tab.Screen>
+          <Tab.Screen name="DownloadsTab">
+            {() => (
+              <DownloadsScreen
+                onOpenSettings={() => navRef.navigate('DownloadSettings')}
+                onPlayOffline={item =>
+                  navRef.navigate('Player', {
+                    infoLink: item.link,
+                    episodeLink: item.link,
+                    provider: item.provider,
+                    title: item.title,
+                    poster: item.poster,
+                    type: item.kind,
+                  })
+                }
+              />
+            )}
+          </Tab.Screen>
+          <Tab.Screen name="SettingsTab">
+            {() => (
+              <SettingsScreen
+                onOpenProviders={() => navRef.navigate('ProviderManager')}
+                onOpenDownloadSettings={() => navRef.navigate('DownloadSettings')}
+                onOpenProfiles={onOpenProfiles}
+              />
+            )}
+          </Tab.Screen>
+        </Tab.Navigator>
+
+        <MiniPlayerBar
+          onExpand={() => {
+            const m = useMiniPlayerStore.getState().active;
+            if (!m) return;
+            useMiniPlayerStore.getState().dismiss();
+            navRef.navigate('Player', {
+              infoLink: m.infoLink,
+              episodeLink: m.episodeLink || m.infoLink,
+              provider: m.providerValue,
+              title: m.title,
+              episodeTitle: m.subtitle,
+              poster: m.poster,
+              type: 'movie',
+              initialPosition: m.position,
+            });
+          }}
+        />
+      </>
+    );
+  },
+);
+
 const LumeoShell: React.FC = () => {
   const theme = useLumeoTheme();
   const [showSources, setShowSources] = useState(false);
   const [showProfiles, setShowProfiles] = useState(false);
   const [searchSeed, setSearchSeed] = useState('');
 
-  const openTitle = (params: {
-    link: string;
-    provider: string;
-    poster?: string;
-    title?: string;
-  }) => {
-    navRef.navigate('TitleDetail', params);
-  };
+  const openTitle = useCallback(
+    (params: {link: string; provider: string; poster?: string; title?: string}) => {
+      navRef.navigate('TitleDetail', params);
+    },
+    [],
+  );
 
-  const openSearchWith = (query: string) => {
+  const openSearchWith = useCallback((query: string) => {
     setSearchSeed(query);
     (navRef as any).navigate('Tabs', {screen: 'SearchTab'});
-  };
+  }, []);
 
-  const TabsNavigator = () => (
-    <>
-      <Tab.Navigator
-        tabBar={props => <FloatingPillNav {...props} />}
-        screenOptions={{headerShown: false, animation: 'fade'}}>
-        <Tab.Screen name="HomeTab">
-          {() => (
-            <HomeScreen
-              onOpenTitle={openTitle}
-              onOpenGrid={params => navRef.navigate('CatalogGrid', params)}
-              onOpenSources={() => setShowSources(true)}
-              onOpenProfiles={() => setShowProfiles(true)}
-              onOpenProviders={() => navRef.navigate('ProviderManager')}
-              onSearchTitle={openSearchWith}
-            />
-          )}
-        </Tab.Screen>
-        <Tab.Screen name="SearchTab">
-          {() => <SearchScreen initialQuery={searchSeed} onOpenTitle={openTitle} />}
-        </Tab.Screen>
-        <Tab.Screen name="LibraryTab">
-          {() => (
-            <LibraryScreen
-              onOpenTitle={openTitle}
-              onBrowseHome={() => (navRef as any).navigate('Tabs', {screen: 'HomeTab'})}
-            />
-          )}
-        </Tab.Screen>
-        <Tab.Screen name="DownloadsTab">
-          {() => (
-            <DownloadsScreen
-              onOpenSettings={() => navRef.navigate('DownloadSettings')}
-              onPlayOffline={item =>
-                navRef.navigate('Player', {
-                  infoLink: item.link,
-                  episodeLink: item.link,
-                  provider: item.provider,
-                  title: item.title,
-                  poster: item.poster,
-                  type: item.kind,
-                })
-              }
-            />
-          )}
-        </Tab.Screen>
-        <Tab.Screen name="SettingsTab">
-          {() => (
-            <SettingsScreen
-              onOpenProviders={() => navRef.navigate('ProviderManager')}
-              onOpenDownloadSettings={() => navRef.navigate('DownloadSettings')}
-              onOpenProfiles={() => setShowProfiles(true)}
-            />
-          )}
-        </Tab.Screen>
-      </Tab.Navigator>
+  const openSources = useCallback(() => setShowSources(true), []);
+  const openProfiles = useCallback(() => setShowProfiles(true), []);
 
-      <MiniPlayerBar
-        onExpand={() => {
-          const m = useMiniPlayerStore.getState().active;
-          if (!m) return;
-          useMiniPlayerStore.getState().dismiss();
-          navRef.navigate('Player', {
-            infoLink: m.infoLink,
-            episodeLink: m.episodeLink || m.infoLink,
-            provider: m.providerValue,
-            title: m.title,
-            episodeTitle: m.subtitle,
-            poster: m.poster,
-            type: 'movie',
-            initialPosition: m.position,
-          });
-        }}
-      />
-    </>
+  const navTheme = useMemo(
+    () => ({
+      ...DefaultTheme,
+      dark: theme.mode === 'dark',
+      colors: {
+        ...DefaultTheme.colors,
+        primary: theme.text,
+        background: theme.bg,
+        card: theme.bg,
+        text: theme.text,
+        border: theme.border,
+        notification: theme.amberEnd,
+      },
+    }),
+    [theme],
   );
 
   const initialRoute: keyof RootStackParamList =
@@ -171,25 +211,40 @@ const LumeoShell: React.FC = () => {
       />
       <NavigationContainer
         ref={navRef}
+        theme={navTheme}
         onReady={() => {
           BootSplash.hide({fade: true}).catch(() => {});
         }}>
         <RootStack.Navigator
           initialRouteName={initialRoute}
-          screenOptions={{headerShown: false, animation: 'ios_from_right'}}>
+          screenOptions={{
+            headerShown: false,
+            animation: 'fade',
+            contentStyle: {backgroundColor: theme.bg},
+          }}>
           <RootStack.Screen name="Welcome">
             {({navigation}) => (
               <WelcomeScreen
                 onComplete={openSetup => {
                   navigation.replace('Tabs');
                   if (openSetup) {
-                    setTimeout(() => navRef.navigate('ProviderManager'), 150);
+                    setTimeout(() => navRef.navigate('ProviderManager'), 180);
                   }
                 }}
               />
             )}
           </RootStack.Screen>
-          <RootStack.Screen name="Tabs" component={TabsNavigator} />
+          <RootStack.Screen name="Tabs">
+            {() => (
+              <TabsNavigator
+                searchSeed={searchSeed}
+                onOpenTitle={openTitle}
+                onOpenSources={openSources}
+                onOpenProfiles={openProfiles}
+                onSearchTitle={openSearchWith}
+              />
+            )}
+          </RootStack.Screen>
           <RootStack.Screen name="CatalogGrid">
             {({route, navigation}) => (
               <CatalogGridScreen
@@ -221,7 +276,7 @@ const LumeoShell: React.FC = () => {
           <RootStack.Screen name="DownloadSettings">
             {({navigation}) => <DownloadSettingsScreen onBack={() => navigation.goBack()} />}
           </RootStack.Screen>
-          <RootStack.Screen name="Player">
+          <RootStack.Screen name="Player" options={{animation: 'fade'}}>
             {({route, navigation}) => (
               <PlayerScreen
                 {...route.params}
@@ -274,8 +329,8 @@ export default function LumeoApp() {
   }, []);
 
   return (
-    <SafeAreaProvider>
-      <GestureHandlerRootView style={{flex: 1}}>
+    <SafeAreaProvider style={{backgroundColor: '#0B0C10'}}>
+      <GestureHandlerRootView style={{flex: 1, backgroundColor: '#0B0C10'}}>
         <LumeoThemeProvider>
           <LumeoShell />
         </LumeoThemeProvider>
