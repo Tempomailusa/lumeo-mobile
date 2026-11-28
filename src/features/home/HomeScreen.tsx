@@ -1,8 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
   ActivityIndicator,
-  Dimensions,
-  FlatList,
   Image,
   Modal,
   Pressable,
@@ -11,25 +9,35 @@ import {
   Text,
   View,
 } from 'react-native';
+import Animated, {
+  FadeIn,
+  FadeInDown,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+  interpolate,
+  Extrapolation,
+} from 'react-native-reanimated';
 import LinearGradient from 'react-native-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {
   Bell,
   Calendar,
   ChevronDown,
+  ChevronRight,
   Layers,
   MapPin,
   Play,
-  Sparkles,
+  Plus,
   User,
   X,
 } from 'lucide-react-native';
 import {AmbientCanvas} from '../../design-system/components/AmbientCanvas';
-import {AmberButton} from '../../design-system/components/AmberButton';
+import {AnimatedPressable} from '../../design-system/components/AnimatedPressable';
 import {GlassChip} from '../../design-system/components/GlassChip';
 import {GlassSurface} from '../../design-system/components/GlassSurface';
+import {HeroDeck, type HeroDeckItem} from '../../design-system/components/HeroDeck';
 import {PosterCard} from '../../design-system/components/PosterCard';
-import {showToast} from '../../design-system/components/ToastHost';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
 import {
   fetchAnimeTrending,
@@ -43,9 +51,6 @@ import {providerManager} from '../../engine/providers/providerManager';
 import type {Catalog, Post} from '../../engine/providers/types';
 import {useProfilesStore} from '../../engine/storage/profilesStore';
 import {NonIntrusiveBanner} from '../ads/adManager';
-
-const SCREEN_W = Dimensions.get('window').width;
-const HERO_W = SCREEN_W - 44;
 
 const HOME_CHIPS = ['All', 'Movies', 'Series', '4K', 'Anime', 'Regional'] as const;
 
@@ -73,10 +78,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   );
   const {activeValue, getActiveProvider} = useProviderStore();
   const activeProvider = getActiveProvider();
-  const {history, saved, collections, isWatched} = useLibraryStore();
+  const {history, saved, collections, isWatched, isSaved, toggleSaved} = useLibraryStore();
 
   const [chip, setChip] = useState<string>('All');
-  const [heroIdx, setHeroIdx] = useState(0);
+  const [heroImage, setHeroImage] = useState<string | undefined>();
   const [refreshing, setRefreshing] = useState(false);
   const [loadingRows, setLoadingRows] = useState(false);
 
@@ -86,6 +91,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [animeTrending, setAnimeTrending] = useState<PublicMetaItem[]>([]);
   const [calendarItems, setCalendarItems] = useState<PublicMetaItem[]>([]);
   const [showCalendarModal, setShowCalendarModal] = useState(false);
+
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler({
+    onScroll: e => {
+      scrollY.value = e.contentOffset.y;
+    },
+  });
+
+  const backdropStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(scrollY.value, [0, 380], [0.42, 0], Extrapolation.CLAMP),
+  }));
 
   const loadDiscovery = useCallback(async () => {
     const [top10, cal, anime] = await Promise.all([
@@ -160,74 +176,138 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     return matched.length > 0 ? matched : catalogs;
   }, [catalogs, chip]);
 
-  const heroItems = useMemo(() => {
+  const heroItems: HeroDeckItem[] = useMemo(() => {
     const firstCatalog = filteredCatalogs[0];
     const providerPosts = firstCatalog ? rows[firstCatalog.filter] || [] : [];
     if (providerPosts.length > 0) {
-      return providerPosts.slice(0, 5).map(p => ({
-        title: p.title,
-        image: p.image,
-        subtitle: `${activeProvider?.display_name || 'Lumeo'} · ${p.year || 'Featured'}`,
-        onOpen: () =>
-          onOpenTitle({
-            link: p.link,
-            provider: p.provider || activeProvider?.value || '',
-            poster: p.image,
-            title: p.title,
-          }),
-      }));
+      return providerPosts.slice(0, 6).map(p => {
+        const prov = p.provider || activeProvider?.value || '';
+        return {
+          id: p.link,
+          title: p.title,
+          image: p.image,
+          subtitle: `${activeProvider?.display_name || 'Lumeo'} · ${p.year || 'Featured'}`,
+          saved: isSaved(p.link),
+          onOpen: () =>
+            onOpenTitle({
+              link: p.link,
+              provider: prov,
+              poster: p.image,
+              title: p.title,
+            }),
+          onToggleSave: () =>
+            toggleSaved({
+              link: p.link,
+              title: p.title,
+              poster: p.image,
+              provider: prov,
+              type: 'movie',
+              year: p.year,
+              rating: p.rating,
+            }),
+        };
+      });
     }
-    return top10Movies.slice(0, 5).map(m => ({
+    return top10Movies.slice(0, 6).map(m => ({
+      id: m.id,
       title: m.title,
-      image: m.backdrop || m.poster || '',
-      subtitle: `Trending · ${m.year || ''} ${m.rating ? `· ★ ${m.rating}` : ''}`,
+      image: m.poster || m.backdrop || '',
+      subtitle: `Trending · ${m.year || '2026'}${m.rating ? ` · ★ ${m.rating}` : ''}`,
       onOpen: () => onSearchTitle(m.title),
     }));
-  }, [filteredCatalogs, rows, activeProvider, top10Movies, onOpenTitle, onSearchTitle]);
+  }, [
+    filteredCatalogs,
+    rows,
+    activeProvider,
+    top10Movies,
+    isSaved,
+    toggleSaved,
+    onOpenTitle,
+    onSearchTitle,
+  ]);
+
+  const handleActiveHeroChange = useCallback((_: number, item: HeroDeckItem) => {
+    if (item.image) setHeroImage(item.image);
+  }, []);
 
   const latestResume = history[0];
   const pinnedCollections = collections.filter(c => c.pinnedToHome && c.itemLinks.length > 0);
 
   return (
     <AmbientCanvas>
-      <ScrollView
+      {/* Ambient Blurred Backdrop synced to front HeroDeck card */}
+      {heroImage ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              top: 0,
+              height: 540,
+            },
+            backdropStyle,
+          ]}>
+          <Animated.Image
+            key={heroImage}
+            entering={FadeIn.duration(500)}
+            source={{uri: heroImage}}
+            blurRadius={34}
+            resizeMode="cover"
+            style={{width: '100%', height: '100%'}}
+          />
+          <LinearGradient
+            colors={['rgba(11,12,16,0.1)', theme.bg]}
+            locations={[0.25, 1]}
+            style={{position: 'absolute', left: 0, right: 0, top: 0, bottom: 0}}
+          />
+        </Animated.View>
+      ) : null}
+
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={theme.amberEnd}
+            tintColor={theme.text}
           />
         }
         contentContainerStyle={{
           paddingTop: insets.top + 12,
-          paddingBottom: 130,
+          paddingBottom: 132,
           paddingHorizontal: 18,
         }}>
-        {/* Header matching movie app.html */}
+        {/* Top Header matching movie app.html */}
         <View style={{flexDirection: 'row', alignItems: 'center', gap: 12}}>
-          <Pressable
+          <AnimatedPressable
             onPress={onOpenProfiles}
+            scaleTo={0.92}
             style={{
-              width: 48,
-              height: 48,
-              borderRadius: 24,
-              backgroundColor: activeProfile.avatarColor || theme.amberEnd,
+              width: 46,
+              height: 46,
+              borderRadius: 23,
+              backgroundColor: theme.glassStrong,
+              borderWidth: 1,
+              borderColor: theme.topHighlight,
               alignItems: 'center',
               justifyContent: 'center',
             }}>
-            <User size={22} color="#111111" />
-          </Pressable>
+            <User size={20} color={theme.text} />
+          </AnimatedPressable>
 
           <View style={{flex: 1}}>
             <Pressable
               onPress={onOpenSources}
               style={{flexDirection: 'row', alignItems: 'center', gap: 4}}>
-              <MapPin size={13} color={theme.muted} />
+              <MapPin size={12.5} color={theme.muted} />
               <Text
                 numberOfLines={1}
                 style={{color: theme.muted, fontSize: 12.5, fontWeight: '600'}}>
-                {activeProvider?.display_name || 'Choose source'}
+                {activeProvider?.display_name || activeProfile.name || 'Choose source'}
               </Text>
               <ChevronDown size={13} color={theme.muted} />
             </Pressable>
@@ -235,41 +315,43 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               numberOfLines={1}
               style={{
                 color: theme.text,
-                fontSize: 20,
-                fontWeight: '700',
-                letterSpacing: -0.4,
+                fontSize: 21,
+                fontWeight: '800',
+                letterSpacing: -0.5,
               }}>
               What are we watching?
             </Text>
           </View>
 
           <GlassSurface
-            radius={30}
+            radius={28}
             style={{flexDirection: 'row', gap: 4, padding: 4}}>
-            <Pressable
+            <AnimatedPressable
               onPress={() => setShowCalendarModal(true)}
+              scaleTo={0.92}
               style={{
-                width: 40,
-                height: 40,
-                borderRadius: 20,
+                width: 38,
+                height: 38,
+                borderRadius: 19,
                 backgroundColor: theme.glassStrong,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}>
-              <Bell size={18} color={theme.text} />
-            </Pressable>
-            <Pressable
+              <Bell size={17} color={theme.text} />
+            </AnimatedPressable>
+            <AnimatedPressable
               onPress={onOpenSources}
+              scaleTo={0.92}
               style={{
-                width: 40,
-                height: 40,
-                borderRadius: 20,
+                width: 38,
+                height: 38,
+                borderRadius: 19,
                 backgroundColor: theme.glassStrong,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}>
-              <Layers size={18} color={theme.text} />
-            </Pressable>
+              <Layers size={17} color={theme.text} />
+            </AnimatedPressable>
           </GlassSurface>
         </View>
 
@@ -289,145 +371,60 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           ))}
         </ScrollView>
 
-        {/* Stacked Hero Carousel */}
-        {heroItems.length > 0 ? (
-          <View style={{marginTop: 22}}>
-            <View
-              style={{
-                marginHorizontal: 18,
-                height: 16,
-                borderTopLeftRadius: 28,
-                borderTopRightRadius: 28,
-                backgroundColor: theme.glassStrong,
-                borderWidth: 1,
-                borderBottomWidth: 0,
-                borderColor: theme.border,
-                marginBottom: -4,
-              }}
-            />
-            <FlatList
-              horizontal
-              pagingEnabled
-              showsHorizontalScrollIndicator={false}
-              data={heroItems}
-              keyExtractor={(_, idx) => String(idx)}
-              onMomentumScrollEnd={e => {
-                const idx = Math.round(e.nativeEvent.contentOffset.x / HERO_W);
-                setHeroIdx(idx);
-              }}
-              renderItem={({item}) => (
-                <Pressable
-                  onPress={item.onOpen}
-                  style={{
-                    width: HERO_W,
-                    height: 360,
-                    borderRadius: 30,
-                    overflow: 'hidden',
-                    backgroundColor: theme.glass,
-                    marginRight: 4,
-                  }}>
-                  {item.image ? (
-                    <Image
-                      source={{uri: item.image}}
-                      resizeMode="cover"
-                      style={{width: '100%', height: '100%'}}
-                    />
-                  ) : null}
-                  <LinearGradient
-                    colors={['transparent', 'rgba(0,0,0,0.88)']}
-                    locations={[0.45, 1]}
-                    style={{
-                      position: 'absolute',
-                      left: 0,
-                      right: 0,
-                      top: 0,
-                      bottom: 0,
-                    }}
-                  />
-                  <View
-                    style={{
-                      position: 'absolute',
-                      left: 16,
-                      right: 16,
-                      bottom: 18,
-                      alignItems: 'center',
-                    }}>
-                    <Text
-                      numberOfLines={2}
-                      style={{
-                        color: '#FFFFFF',
-                        fontSize: 30,
-                        fontWeight: '800',
-                        letterSpacing: -0.8,
-                        textAlign: 'center',
-                        textTransform: 'uppercase',
-                      }}>
-                      {item.title}
-                    </Text>
-                    <Text
-                      numberOfLines={1}
-                      style={{
-                        color: 'rgba(255,255,255,0.82)',
-                        fontSize: 13,
-                        fontWeight: '600',
-                        marginTop: 4,
-                        marginBottom: 12,
-                      }}>
-                      {item.subtitle}
-                    </Text>
-                    <AmberButton
-                      label="Watch Now"
-                      height={46}
-                      icon={<Play size={16} color={theme.amberInk} fill={theme.amberInk} />}
-                      onPress={item.onOpen}
-                    />
-                  </View>
-                </Pressable>
-              )}
-            />
-            <View
-              style={{
-                flexDirection: 'row',
-                justifyContent: 'center',
-                gap: 6,
-                marginTop: 12,
-              }}>
-              {heroItems.map((_, i) => (
-                <View
-                  key={i}
-                  style={{
-                    height: 6,
-                    width: i === heroIdx ? 22 : 6,
-                    borderRadius: 6,
-                    backgroundColor: i === heroIdx ? theme.text : theme.border,
-                  }}
-                />
-              ))}
-            </View>
-          </View>
-        ) : null}
+        {/* 3D Layered Hero Deck */}
+        <HeroDeck
+          items={heroItems}
+          scrollY={scrollY}
+          onActiveChange={handleActiveHeroChange}
+        />
 
-        {/* Empty Provider Prompt */}
+        {/* Compact Source Connect Strip when no provider installed yet */}
         {!activeProvider ? (
-          <GlassSurface radius={26} style={{padding: 20, marginTop: 22, alignItems: 'center', gap: 10}}>
-            <Sparkles size={26} color={theme.amberEnd} />
-            <Text style={{color: theme.text, fontSize: 18, fontWeight: '800', textAlign: 'center'}}>
-              Connect a Provider Source
-            </Text>
-            <Text style={{color: theme.muted, fontSize: 13.5, textAlign: 'center'}}>
-              Add your provider repository URL in Provider Manager to unlock your catalogs and streaming links.
-            </Text>
-            <AmberButton label="Open Provider Manager" height={46} onPress={onOpenProviders} />
-          </GlassSurface>
+          <Animated.View entering={FadeInDown.delay(100).duration(380)}>
+            <AnimatedPressable onPress={onOpenProviders} scaleTo={0.98}>
+              <GlassSurface
+                radius={22}
+                style={{
+                  paddingHorizontal: 16,
+                  paddingVertical: 14,
+                  marginTop: 22,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 12,
+                }}>
+                <View
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 20,
+                    backgroundColor: theme.navActiveBg,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <Plus size={20} color={theme.navActiveText} strokeWidth={2.5} />
+                </View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15, fontWeight: '800', letterSpacing: -0.2}}>
+                    Add provider source
+                  </Text>
+                  <Text style={{color: theme.muted, fontSize: 12.5, marginTop: 1}}>
+                    Enter "lumeo" in Provider Manager to install sources
+                  </Text>
+                </View>
+                <ChevronRight size={18} color={theme.muted} />
+              </GlassSurface>
+            </AnimatedPressable>
+          </Animated.View>
         ) : null}
 
         {/* Continue Watching */}
         {latestResume ? (
-          <View style={{marginTop: 26}}>
-            <Text style={{color: theme.text, fontSize: 20, fontWeight: '700', marginBottom: 12}}>
+          <Animated.View entering={FadeInDown.delay(80).duration(380)} style={{marginTop: 28}}>
+            <Text style={{color: theme.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.3, marginBottom: 12}}>
               Continue watching
             </Text>
-            <Pressable
+            <AnimatedPressable
+              scaleTo={0.97}
               onPress={() =>
                 onOpenTitle({
                   link: latestResume.link,
@@ -483,28 +480,31 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     width: 44,
                     height: 44,
                     borderRadius: 22,
-                    backgroundColor: theme.amberEnd,
+                    backgroundColor: theme.navActiveBg,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}>
-                  <Play size={18} color={theme.amberInk} fill={theme.amberInk} />
+                  <Play size={17} color={theme.navActiveText} fill={theme.navActiveText} />
                 </View>
               </GlassSurface>
-            </Pressable>
-          </View>
+            </AnimatedPressable>
+          </Animated.View>
         ) : null}
 
         {/* Provider Catalog Rails */}
         {loadingRows && filteredCatalogs.length === 0 ? (
           <View style={{paddingVertical: 32, alignItems: 'center'}}>
-            <ActivityIndicator size="small" color={theme.amberEnd} />
+            <ActivityIndicator size="small" color={theme.text} />
           </View>
         ) : (
-          filteredCatalogs.map(cat => {
+          filteredCatalogs.map((cat, railIdx) => {
             const posts = rows[cat.filter] || [];
             if (posts.length === 0) return null;
             return (
-              <View key={cat.filter} style={{marginTop: 26}}>
+              <Animated.View
+                key={cat.filter}
+                entering={FadeInDown.delay(Math.min(railIdx * 60, 240)).duration(380)}
+                style={{marginTop: 28}}>
                 <View
                   style={{
                     flexDirection: 'row',
@@ -512,7 +512,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     alignItems: 'baseline',
                     marginBottom: 12,
                   }}>
-                  <Text style={{color: theme.text, fontSize: 20, fontWeight: '700'}}>
+                  <Text style={{color: theme.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.3}}>
                     {cat.title}
                   </Text>
                   <Pressable
@@ -538,6 +538,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   {posts.map((p, idx) => (
                     <PosterCard
                       key={`${p.link}_${idx}`}
+                      index={idx}
                       title={p.title}
                       image={p.image}
                       rating={p.rating}
@@ -554,14 +555,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     />
                   ))}
                 </ScrollView>
-              </View>
+              </Animated.View>
             );
           })
         )}
 
-        {/* Trending Top 10 Outlined Rail */}
+        {/* Trending Top 10 */}
         {top10Movies.length > 0 ? (
-          <View style={{marginTop: 28}}>
+          <View style={{marginTop: 30}}>
             <View
               style={{
                 flexDirection: 'row',
@@ -569,11 +570,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 alignItems: 'baseline',
                 marginBottom: 12,
               }}>
-              <Text style={{color: theme.text, fontSize: 20, fontWeight: '700'}}>
+              <Text style={{color: theme.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.3}}>
                 Trending Top 10
               </Text>
               <Text style={{color: theme.muted, fontSize: 12.5, fontWeight: '600'}}>
-                Tap to find sources
+                Tap to search
               </Text>
             </View>
             <ScrollView
@@ -582,8 +583,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               style={{marginHorizontal: -18}}
               contentContainerStyle={{paddingHorizontal: 18, gap: 10}}>
               {top10Movies.map((item, idx) => (
-                <Pressable
+                <AnimatedPressable
                   key={item.id}
+                  scaleTo={0.96}
                   onPress={() => onSearchTitle(item.title)}
                   style={{flexDirection: 'row', alignItems: 'flex-end', width: 146}}>
                   <Text
@@ -591,7 +593,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       fontSize: 84,
                       fontWeight: '800',
                       lineHeight: 74,
-                      color: theme.mode === 'dark' ? 'rgba(255,255,255,0.18)' : 'rgba(22,22,28,0.16)',
+                      color: theme.mode === 'dark' ? 'rgba(255,255,255,0.16)' : 'rgba(22,22,28,0.14)',
                       marginRight: -16,
                       zIndex: 1,
                     }}>
@@ -606,16 +608,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       onPress={() => onSearchTitle(item.title)}
                     />
                   </View>
-                </Pressable>
+                </AnimatedPressable>
               ))}
             </ScrollView>
           </View>
         ) : null}
 
-        {/* Anime Trending Rail when Anime or All chip active */}
+        {/* Trending Anime */}
         {(chip === 'All' || chip === 'Anime') && animeTrending.length > 0 ? (
-          <View style={{marginTop: 28}}>
-            <Text style={{color: theme.text, fontSize: 20, fontWeight: '700', marginBottom: 12}}>
+          <View style={{marginTop: 30}}>
+            <Text style={{color: theme.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.3, marginBottom: 12}}>
               Trending Anime
             </Text>
             <ScrollView
@@ -623,9 +625,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               showsHorizontalScrollIndicator={false}
               style={{marginHorizontal: -18}}
               contentContainerStyle={{paddingHorizontal: 18, gap: 13}}>
-              {animeTrending.map(a => (
+              {animeTrending.map((a, idx) => (
                 <PosterCard
                   key={a.id}
+                  index={idx}
                   title={a.title}
                   image={a.poster}
                   rating={a.rating}
@@ -637,13 +640,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </View>
         ) : null}
 
-        {/* Pinned Custom Collections */}
+        {/* Pinned Collections */}
         {pinnedCollections.map(col => {
           const items = saved.filter(s => col.itemLinks.includes(s.link));
           if (items.length === 0) return null;
           return (
-            <View key={col.id} style={{marginTop: 28}}>
-              <Text style={{color: theme.text, fontSize: 20, fontWeight: '700', marginBottom: 12}}>
+            <View key={col.id} style={{marginTop: 30}}>
+              <Text style={{color: theme.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.3, marginBottom: 12}}>
                 {col.name}
               </Text>
               <ScrollView
@@ -675,28 +678,32 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         })}
 
         <NonIntrusiveBanner />
-      </ScrollView>
+      </Animated.ScrollView>
 
-      {/* Release Calendar Modal */}
+      {/* Release Calendar Sheet */}
       <Modal
         visible={showCalendarModal}
         transparent
         animationType="slide"
+        statusBarTranslucent
         onRequestClose={() => setShowCalendarModal(false)}>
-        <View style={{flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'flex-end'}}>
+        <View style={{flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'flex-end'}}>
           <View
             style={{
               backgroundColor: theme.sheet,
               borderTopLeftRadius: 32,
               borderTopRightRadius: 32,
+              borderTopWidth: 1,
+              borderColor: theme.topHighlight,
               padding: 20,
               maxHeight: '82%',
             }}>
+            <View style={{width: 44, height: 5, borderRadius: 3, backgroundColor: theme.border, alignSelf: 'center', marginBottom: 14}} />
             <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14}}>
               <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>
-                <Calendar size={20} color={theme.amberEnd} />
-                <Text style={{color: theme.text, fontSize: 20, fontWeight: '800'}}>
-                  Airing Today & Calendar
+                <Calendar size={20} color={theme.text} />
+                <Text style={{color: theme.text, fontSize: 20, fontWeight: '800', letterSpacing: -0.3}}>
+                  Airing Today
                 </Text>
               </View>
               <Pressable onPress={() => setShowCalendarModal(false)}>
@@ -710,8 +717,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </Text>
               ) : (
                 calendarItems.map(item => (
-                  <Pressable
+                  <AnimatedPressable
                     key={item.id}
+                    scaleTo={0.97}
                     onPress={() => {
                       setShowCalendarModal(false);
                       onSearchTitle(item.title);
@@ -727,12 +735,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                         <Text numberOfLines={1} style={{color: theme.muted, fontSize: 12.5, marginTop: 2}}>
                           {item.episodeLabel}
                         </Text>
-                        <Text style={{color: theme.amberEnd, fontSize: 11.5, fontWeight: '700', marginTop: 4}}>
+                        <Text style={{color: theme.text, opacity: 0.75, fontSize: 11.5, fontWeight: '700', marginTop: 4}}>
                           {item.network || 'TV'} · {item.airStamp || 'Today'}
                         </Text>
                       </View>
                     </GlassSurface>
-                  </Pressable>
+                  </AnimatedPressable>
                 ))
               )}
             </ScrollView>

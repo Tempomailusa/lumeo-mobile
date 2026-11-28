@@ -1,10 +1,11 @@
 import React, {useState} from 'react';
-import {Pressable, ScrollView, Switch, Text, View} from 'react-native';
+import {Pressable, ScrollView, Text, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import * as DocumentPicker from 'expo-document-picker';
 import {ArrowLeft, Folder, Minus, Plus, RefreshCw, Sparkles, Wifi} from 'lucide-react-native';
 import {AmbientCanvas} from '../../design-system/components/AmbientCanvas';
 import {GlassSurface} from '../../design-system/components/GlassSurface';
+import {GlassToggle} from '../../design-system/components/GlassToggle';
 import {showToast} from '../../design-system/components/ToastHost';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
 import {settingsStorage} from '../../engine/storage/settingsStore';
@@ -171,7 +172,7 @@ export const DownloadSettingsScreen: React.FC<{onBack: () => void}> = ({onBack})
               <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Download on Wi-Fi only</Text>
               <Text style={{color: theme.muted, fontSize: 12.5}}>Auto-pause on cellular data</Text>
             </View>
-            <Switch
+            <GlassToggle
               value={wifiOnly}
               onValueChange={v => {
                 setWifiOnly(v);
@@ -188,7 +189,7 @@ export const DownloadSettingsScreen: React.FC<{onBack: () => void}> = ({onBack})
               <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Auto-clean watched downloads</Text>
               <Text style={{color: theme.muted, fontSize: 12.5}}>Remove completed files once finished watching</Text>
             </View>
-            <Switch
+            <GlassToggle
               value={autoClean}
               onValueChange={v => {
                 setAutoClean(v);

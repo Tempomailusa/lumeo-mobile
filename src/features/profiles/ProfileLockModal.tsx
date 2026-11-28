@@ -3,7 +3,6 @@ import {
   Modal,
   Pressable,
   ScrollView,
-  Switch,
   Text,
   TextInput,
   View,
@@ -13,6 +12,7 @@ import {Fingerprint, Lock, Plus, ShieldCheck, User, X} from 'lucide-react-native
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
 import {AmberButton} from '../../design-system/components/AmberButton';
 import {GlassSurface} from '../../design-system/components/GlassSurface';
+import {GlassToggle} from '../../design-system/components/GlassToggle';
 import {showToast} from '../../design-system/components/ToastHost';
 import {useProfilesStore, type LumeoProfile} from '../../engine/storage/profilesStore';
 import {useLibraryStore} from '../../engine/library/libraryStore';
@@ -196,7 +196,7 @@ export const ProfileLockModal: React.FC<ProfileLockModalProps> = ({
                   <Text style={{color: theme.text, fontSize: 15, fontWeight: '700'}}>Kids Mode</Text>
                   <Text style={{color: theme.muted, fontSize: 12}}>Hides 18+ providers automatically</Text>
                 </View>
-                <Switch value={newKids} onValueChange={setNewKids} />
+                <GlassToggle value={newKids} onValueChange={setNewKids} />
               </View>
               <TextInput
                 value={newPin}
@@ -233,7 +233,7 @@ export const ProfileLockModal: React.FC<ProfileLockModalProps> = ({
                         alignItems: 'center',
                         padding: 12,
                         borderRadius: 20,
-                        backgroundColor: active ? 'rgba(255,154,31,0.16)' : theme.glass,
+                        backgroundColor: active ? theme.accentSoft : theme.glass,
                         borderWidth: 1.5,
                         borderColor: active ? theme.amberEnd : theme.border,
                         gap: 12,
@@ -306,7 +306,7 @@ export const ProfileLockModal: React.FC<ProfileLockModalProps> = ({
                     Biometric Unlock
                   </Text>
                 </View>
-                <Switch value={biometricEnabled} onValueChange={setBiometricEnabled} />
+                <GlassToggle value={biometricEnabled} onValueChange={setBiometricEnabled} />
               </View>
 
               <Pressable

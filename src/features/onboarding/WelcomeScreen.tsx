@@ -1,15 +1,85 @@
 import React, {useEffect, useState} from 'react';
-import {Image, Pressable, Text, View} from 'react-native';
+import {Image, Text, View} from 'react-native';
+import Animated, {
+  Easing,
+  FadeInUp,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
 import LinearGradient from 'react-native-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {AmberButton} from '../../design-system/components/AmberButton';
+import {AnimatedPressable} from '../../design-system/components/AnimatedPressable';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
-import {fetchTrendingTop10, type PublicMetaItem} from '../../engine/metadata/publicMetadata';
+import {fetchTrendingTop10} from '../../engine/metadata/publicMetadata';
 import {settingsStorage} from '../../engine/storage/settingsStore';
 
 interface WelcomeScreenProps {
   onComplete: (openProviderSetup: boolean) => void;
 }
+
+const DriftingColumn: React.FC<{
+  posters: string[];
+  colIdx: number;
+  borderColor: string;
+  glassStrong: string;
+}> = ({posters, colIdx, borderColor, glassStrong}) => {
+  const drift = useSharedValue(colIdx % 2 === 0 ? -18 : 18);
+
+  useEffect(() => {
+    drift.value = withRepeat(
+      withTiming(colIdx % 2 === 0 ? 18 : -18, {
+        duration: 11000 + colIdx * 1200,
+        easing: Easing.inOut(Easing.sin),
+      }),
+      -1,
+      true,
+    );
+  }, [colIdx, drift]);
+
+  const animStyle = useAnimatedStyle(() => ({
+    transform: [{translateY: drift.value}],
+  }));
+
+  return (
+    <Animated.View
+      style={[
+        {
+          width: 124,
+          gap: 12,
+          marginTop: colIdx % 2 === 1 ? 42 : -10,
+        },
+        animStyle,
+      ]}>
+      {[0, 1, 2].map(rowIdx => {
+        const uri = posters[(colIdx * 3 + rowIdx) % Math.max(1, posters.length)];
+        return (
+          <View
+            key={rowIdx}
+            style={{
+              width: '100%',
+              aspectRatio: 2 / 3,
+              borderRadius: 20,
+              overflow: 'hidden',
+              backgroundColor: glassStrong,
+              borderWidth: 1,
+              borderColor,
+            }}>
+            {uri ? (
+              <Image
+                source={{uri}}
+                resizeMode="cover"
+                style={{width: '100%', height: '100%'}}
+              />
+            ) : null}
+          </View>
+        );
+      })}
+    </Animated.View>
+  );
+};
 
 export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({onComplete}) => {
   const theme = useLumeoTheme();
@@ -26,7 +96,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({onComplete}) => {
 
   return (
     <View style={{flex: 1, backgroundColor: theme.bg, overflow: 'hidden'}}>
-      {/* Tilted poster collage */}
+      {/* Tilted drifting poster collage matching movie app.html */}
       <View
         pointerEvents="none"
         style={{
@@ -40,50 +110,26 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({onComplete}) => {
           opacity: 0.72,
         }}>
         {cols.map(colIdx => (
-          <View
+          <DriftingColumn
             key={colIdx}
-            style={{
-              width: 124,
-              gap: 12,
-              marginTop: colIdx % 2 === 1 ? 48 : -12,
-            }}>
-            {[0, 1, 2].map(rowIdx => {
-              const uri = posters[(colIdx * 3 + rowIdx) % Math.max(1, posters.length)];
-              return (
-                <View
-                  key={rowIdx}
-                  style={{
-                    width: '100%',
-                    aspectRatio: 2 / 3,
-                    borderRadius: 20,
-                    overflow: 'hidden',
-                    backgroundColor: theme.glassStrong,
-                    borderWidth: 1,
-                    borderColor: theme.border,
-                  }}>
-                  {uri ? (
-                    <Image
-                      source={{uri}}
-                      resizeMode="cover"
-                      style={{width: '100%', height: '100%'}}
-                    />
-                  ) : null}
-                </View>
-              );
-            })}
-          </View>
+            posters={posters}
+            colIdx={colIdx}
+            borderColor={theme.border}
+            glassStrong={theme.glassStrong}
+          />
         ))}
       </View>
 
       <LinearGradient
         pointerEvents="none"
         colors={['transparent', theme.bg]}
-        locations={[0.32, 0.72]}
+        locations={[0.3, 0.72]}
         style={{position: 'absolute', left: 0, right: 0, top: 0, bottom: 0}}
       />
 
-      {/* Bottom frosted card matching movie app.html */}
-      <View
+      {/* Animated bottom frosted sheet matching movie app.html */}
+      <Animated.View
+        entering={FadeInUp.duration(480).springify().damping(22)}
         style={{
           position: 'absolute',
           left: 14,
@@ -96,6 +142,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({onComplete}) => {
           backgroundColor: theme.sheet,
           borderWidth: 1,
           borderColor: theme.border,
+          borderTopColor: theme.topHighlight,
           alignItems: 'center',
         }}>
         <Text
@@ -103,7 +150,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({onComplete}) => {
             color: theme.text,
             fontSize: 30,
             fontWeight: '800',
-            letterSpacing: -0.8,
+            letterSpacing: -0.9,
             lineHeight: 33,
             textAlign: 'center',
           }}>
@@ -123,8 +170,8 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({onComplete}) => {
         </Text>
 
         <AmberButton
-          label="Add Provider Source"
-          height={54}
+          label="Add Provider"
+          height={52}
           style={{width: '100%'}}
           onPress={() => {
             settingsStorage.setCompletedOnboarding(true);
@@ -132,15 +179,16 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({onComplete}) => {
           }}
         />
 
-        <Pressable
+        <AnimatedPressable
+          scaleTo={0.97}
           onPress={() => {
             settingsStorage.setCompletedOnboarding(true);
             onComplete(false);
           }}
           style={{
             width: '100%',
-            height: 50,
-            borderRadius: 25,
+            height: 48,
+            borderRadius: 24,
             marginTop: 10,
             backgroundColor: theme.glass,
             borderWidth: 1,
@@ -148,11 +196,11 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({onComplete}) => {
             alignItems: 'center',
             justifyContent: 'center',
           }}>
-          <Text style={{color: theme.text, fontSize: 15, fontWeight: '700'}}>
-            Browse as guest
+          <Text style={{color: theme.text, fontSize: 14.5, fontWeight: '700'}}>
+            Skip for now
           </Text>
-        </Pressable>
-      </View>
+        </AnimatedPressable>
+      </Animated.View>
     </View>
   );
 };

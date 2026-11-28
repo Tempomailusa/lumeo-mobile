@@ -227,7 +227,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
         {/* Searching Indicator */}
         {searching ? (
           <View style={{paddingVertical: 30, alignItems: 'center', gap: 8}}>
-            <ActivityIndicator size="large" color={theme.amberEnd} />
+            <ActivityIndicator size="large" color={theme.text} />
             <Text style={{color: theme.muted, fontSize: 13}}>
               Searching all installed sources...
             </Text>

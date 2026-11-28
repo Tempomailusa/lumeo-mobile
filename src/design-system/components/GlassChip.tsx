@@ -1,7 +1,8 @@
 import React from 'react';
-import {Pressable, Text} from 'react-native';
+import {Text} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import {useLumeoTheme} from '../ThemeProvider';
+import {AnimatedPressable} from './AnimatedPressable';
 
 interface GlassChipProps {
   label: string;
@@ -14,41 +15,42 @@ export const GlassChip: React.FC<GlassChipProps> = ({label, active = false, onPr
 
   if (active) {
     return (
-      <Pressable onPress={onPress}>
+      <AnimatedPressable onPress={onPress} scaleTo={0.95}>
         <LinearGradient
           colors={[theme.amberStart, theme.amberEnd]}
           start={{x: 0, y: 0}}
           end={{x: 1, y: 1}}
           style={{
-            height: 40,
-            paddingHorizontal: 20,
-            borderRadius: 20,
+            height: 38,
+            paddingHorizontal: 18,
+            borderRadius: 19,
             alignItems: 'center',
             justifyContent: 'center',
           }}>
-          <Text style={{color: theme.amberInk, fontSize: 14, fontWeight: '800'}}>
+          <Text style={{color: theme.amberInk, fontSize: 13.5, fontWeight: '800', letterSpacing: -0.1}}>
             {label}
           </Text>
         </LinearGradient>
-      </Pressable>
+      </AnimatedPressable>
     );
   }
 
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
-      style={({pressed}) => ({
-        height: 40,
-        paddingHorizontal: 20,
-        borderRadius: 20,
+      scaleTo={0.95}
+      style={{
+        height: 38,
+        paddingHorizontal: 18,
+        borderRadius: 19,
         backgroundColor: theme.glass,
         borderWidth: 1,
         borderColor: theme.border,
+        borderTopColor: theme.topHighlight,
         alignItems: 'center',
         justifyContent: 'center',
-        opacity: pressed ? 0.78 : 1,
-      })}>
-      <Text style={{color: theme.text, fontSize: 14, fontWeight: '600'}}>{label}</Text>
-    </Pressable>
+      }}>
+      <Text style={{color: theme.text, fontSize: 13.5, fontWeight: '600'}}>{label}</Text>
+    </AnimatedPressable>
   );
 };

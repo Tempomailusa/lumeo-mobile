@@ -22,6 +22,7 @@ export const GlassSurface: React.FC<GlassSurfaceProps> = ({
         {
           backgroundColor: strong ? theme.glassStrong : theme.glass,
           borderColor: theme.border,
+          borderTopColor: theme.topHighlight,
           borderWidth: 1,
           borderRadius: radius,
         },

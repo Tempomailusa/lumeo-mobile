@@ -1,6 +1,7 @@
 import React from 'react';
-import {Image, Pressable, Text, View} from 'react-native';
+import {Image, Text, View} from 'react-native';
 import {Plus} from 'lucide-react-native';
+import {AnimatedPressable} from '../../design-system/components/AnimatedPressable';
 import {GlassSheet} from '../../design-system/components/GlassSheet';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
 import {useProviderStore} from '../../engine/providers/activeProviderStore';
@@ -12,7 +13,7 @@ interface SourceSwitcherSheetProps {
   onOpenManager: () => void;
 }
 
-const TILE_HUES = ['#D97706', '#2563EB', '#059669', '#DC2626', '#7C3AED', '#0D9488'];
+const TILE_HUES = ['#3B82F6', '#8B5CF6', '#10B981', '#F43F5E', '#6366F1', '#14B8A6'];
 
 export const SourceSwitcherSheet: React.FC<SourceSwitcherSheetProps> = ({
   visible,
@@ -31,10 +32,11 @@ export const SourceSwitcherSheet: React.FC<SourceSwitcherSheetProps> = ({
       subtitle="Titles and downloads come from the provider you pick.">
       {providers.length === 0 ? (
         <View style={{alignItems: 'center', paddingVertical: 18}}>
-          <Text style={{color: theme.muted, fontSize: 14, marginBottom: 14}}>
-            No providers installed yet. Add a source URL to fetch providers.
+          <Text style={{color: theme.muted, fontSize: 14, marginBottom: 14, textAlign: 'center'}}>
+            No providers installed yet. Add a source to fetch providers.
           </Text>
-          <Pressable
+          <AnimatedPressable
+            scaleTo={0.95}
             onPress={() => {
               onClose();
               onOpenManager();
@@ -43,24 +45,25 @@ export const SourceSwitcherSheet: React.FC<SourceSwitcherSheetProps> = ({
               height: 46,
               paddingHorizontal: 24,
               borderRadius: 23,
-              backgroundColor: theme.amberEnd,
+              backgroundColor: theme.navActiveBg,
               flexDirection: 'row',
               alignItems: 'center',
               gap: 8,
             }}>
-            <Plus size={18} color={theme.amberInk} />
-            <Text style={{color: theme.amberInk, fontWeight: '800', fontSize: 14.5}}>
+            <Plus size={18} color={theme.navActiveText} />
+            <Text style={{color: theme.navActiveText, fontWeight: '800', fontSize: 14.5}}>
               Open Provider Manager
             </Text>
-          </Pressable>
+          </AnimatedPressable>
         </View>
       ) : (
         <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 10}}>
           {providers.map((p, idx) => {
             const on = p.value === activeValue;
             return (
-              <Pressable
+              <AnimatedPressable
                 key={`${p.source?.author}:${p.value}`}
+                scaleTo={0.94}
                 onPress={() => {
                   setActive(p.value);
                   onClose();
@@ -70,9 +73,9 @@ export const SourceSwitcherSheet: React.FC<SourceSwitcherSheetProps> = ({
                   width: '31%',
                   height: 78,
                   borderRadius: 20,
-                  backgroundColor: on ? 'rgba(255,181,46,0.14)' : theme.glass,
-                  borderWidth: on ? 2 : 1,
-                  borderColor: on ? '#FFB52E' : theme.border,
+                  backgroundColor: on ? theme.accentSoft : theme.glass,
+                  borderWidth: on ? 1.5 : 1,
+                  borderColor: on ? theme.amberEnd : theme.border,
                   alignItems: 'center',
                   justifyContent: 'center',
                   paddingHorizontal: 6,
@@ -100,13 +103,19 @@ export const SourceSwitcherSheet: React.FC<SourceSwitcherSheetProps> = ({
                 )}
                 <Text
                   numberOfLines={1}
-                  style={{color: theme.text, fontSize: 12.5, fontWeight: '700'}}>
+                  style={{
+                    color: theme.text,
+                    fontSize: 12.5,
+                    fontWeight: '700',
+                  }}>
                   {p.display_name}
                 </Text>
-              </Pressable>
+              </AnimatedPressable>
             );
           })}
-          <Pressable
+
+          <AnimatedPressable
+            scaleTo={0.94}
             onPress={() => {
               onClose();
               onOpenManager();
@@ -115,18 +124,28 @@ export const SourceSwitcherSheet: React.FC<SourceSwitcherSheetProps> = ({
               width: '31%',
               height: 78,
               borderRadius: 20,
-              backgroundColor: theme.glassStrong,
+              backgroundColor: theme.glass,
               borderWidth: 1,
               borderColor: theme.border,
               alignItems: 'center',
               justifyContent: 'center',
               gap: 6,
             }}>
-            <Plus size={22} color={theme.amberEnd} />
-            <Text style={{color: theme.text, fontSize: 12, fontWeight: '700'}}>
+            <View
+              style={{
+                width: 30,
+                height: 30,
+                borderRadius: 15,
+                backgroundColor: theme.glassStrong,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Plus size={16} color={theme.text} />
+            </View>
+            <Text style={{color: theme.muted, fontSize: 12.5, fontWeight: '700'}}>
               Manage
             </Text>
-          </Pressable>
+          </AnimatedPressable>
         </View>
       )}
     </GlassSheet>

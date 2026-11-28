@@ -1,0 +1,94 @@
+import React, {useEffect} from 'react';
+import {Pressable} from 'react-native';
+import Animated, {
+  interpolateColor,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
+import {settingsStorage} from '../../engine/storage/settingsStore';
+import {useLumeoTheme} from '../ThemeProvider';
+
+interface GlassToggleProps {
+  value: boolean;
+  onValueChange: (next: boolean) => void;
+}
+
+export const GlassToggle: React.FC<GlassToggleProps> = ({value, onValueChange}) => {
+  const theme = useLumeoTheme();
+  const progress = useSharedValue(value ? 1 : 0);
+
+  useEffect(() => {
+    progress.value = withSpring(value ? 1 : 0, {
+      damping: 18,
+      stiffness: 260,
+      mass: 0.75,
+    });
+  }, [value, progress]);
+
+  const trackOffColor = theme.mode === 'dark' ? 'rgba(255,255,255,0.14)' : 'rgba(22,22,28,0.14)';
+  const trackOnColor =
+    theme.accentName === 'White' && theme.mode === 'dark'
+      ? '#FFFFFF'
+      : theme.amberEnd;
+
+  const trackStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(progress.value, [0, 1], [trackOffColor, trackOnColor]),
+  }));
+
+  const thumbStyle = useAnimatedStyle(() => ({
+    transform: [{translateX: progress.value * 20}],
+    backgroundColor:
+      progress.value > 0.5 && theme.accentName === 'White' && theme.mode === 'dark'
+        ? '#111217'
+        : '#FFFFFF',
+  }));
+
+  return (
+    <Pressable
+      hitSlop={8}
+      accessibilityRole="switch"
+      accessibilityState={{checked: value}}
+      onPress={() => {
+        if (settingsStorage.isHapticEnabled()) {
+          ReactNativeHapticFeedback.trigger('selection', {
+            enableVibrateFallback: true,
+            ignoreAndroidSystemSettings: false,
+          });
+        }
+        onValueChange(!value);
+      }}>
+      <Animated.View
+        style={[
+          {
+            width: 50,
+            height: 30,
+            borderRadius: 15,
+            padding: 3,
+            borderWidth: 1,
+            borderColor: value ? 'transparent' : theme.border,
+            justifyContent: 'center',
+          },
+          trackStyle,
+        ]}>
+        <Animated.View
+          style={[
+            {
+              width: 22,
+              height: 22,
+              borderRadius: 11,
+              shadowColor: '#000',
+              shadowOpacity: 0.3,
+              shadowRadius: 4,
+              shadowOffset: {width: 0, height: 2},
+              elevation: 3,
+            },
+            thumbStyle,
+          ]}
+        />
+      </Animated.View>
+    </Pressable>
+  );
+};

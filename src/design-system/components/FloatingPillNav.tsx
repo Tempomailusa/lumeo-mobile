@@ -1,11 +1,14 @@
 import React from 'react';
 import {Pressable, Text, View} from 'react-native';
+import Animated, {LinearTransition} from 'react-native-reanimated';
 import type {BottomTabBarProps} from '@react-navigation/bottom-tabs';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Bookmark, Download, Home, Search, Settings} from 'lucide-react-native';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
 import {useLumeoTheme} from '../ThemeProvider';
 import {settingsStorage} from '../../engine/storage/settingsStore';
+
+const AnimPressable = Animated.createAnimatedComponent(Pressable);
 
 const TAB_META: Record<string, {label: string; Icon: React.ComponentType<{size: number; color: string}>}> = {
   HomeTab: {label: 'Home', Icon: Home},
@@ -43,11 +46,12 @@ export const FloatingPillNav: React.FC<BottomTabBarProps> = ({
           backgroundColor: theme.navBg,
           borderWidth: 1,
           borderColor: theme.border,
+          borderTopColor: theme.topHighlight,
           shadowColor: '#000',
-          shadowOpacity: 0.45,
-          shadowRadius: 20,
-          shadowOffset: {width: 0, height: 10},
-          elevation: 14,
+          shadowOpacity: 0.48,
+          shadowRadius: 24,
+          shadowOffset: {width: 0, height: 12},
+          elevation: 16,
         }}>
         {state.routes.map((route, index) => {
           const isFocused = state.index === index;
@@ -55,8 +59,9 @@ export const FloatingPillNav: React.FC<BottomTabBarProps> = ({
           const IconComponent = meta.Icon;
 
           return (
-            <Pressable
+            <AnimPressable
               key={route.key}
+              layout={LinearTransition.springify().damping(19).stiffness(210).mass(0.75)}
               accessibilityRole="button"
               accessibilityLabel={meta.label}
               accessibilityState={isFocused ? {selected: true} : {}}
@@ -98,11 +103,12 @@ export const FloatingPillNav: React.FC<BottomTabBarProps> = ({
                     color: theme.navActiveText,
                     fontSize: 13.5,
                     fontWeight: '700',
+                    letterSpacing: -0.2,
                   }}>
                   {meta.label}
                 </Text>
               ) : null}
-            </Pressable>
+            </AnimPressable>
           );
         })}
       </View>

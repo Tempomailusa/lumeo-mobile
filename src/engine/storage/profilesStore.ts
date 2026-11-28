@@ -14,7 +14,7 @@ const ACTIVE_PROFILE_KEY = 'lumeo.activeProfileId';
 const BIOMETRIC_LOCK_KEY = 'lumeo.biometricLock';
 
 const DEFAULT_PROFILES: LumeoProfile[] = [
-  {id: 'main', name: 'Main', isKids: false, avatarColor: '#FF9A1F'},
+  {id: 'main', name: 'Main', isKids: false, avatarColor: '#E4E7F0'},
   {id: 'kids', name: 'Kids', isKids: true, avatarColor: '#38BDF8'},
 ];
 

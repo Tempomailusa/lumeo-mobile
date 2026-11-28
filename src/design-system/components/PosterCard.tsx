@@ -1,8 +1,10 @@
 import React from 'react';
-import {Image, Pressable, Text, View} from 'react-native';
+import {Image, Text, View} from 'react-native';
+import Animated, {FadeInDown} from 'react-native-reanimated';
 import {Check, Star} from 'lucide-react-native';
 import {useLumeoTheme} from '../ThemeProvider';
 import {RADIUS} from '../tokens';
+import {AnimatedPressable} from './AnimatedPressable';
 
 interface PosterCardProps {
   title: string;
@@ -12,6 +14,7 @@ interface PosterCardProps {
   watched?: boolean;
   progress?: number; // 0..1
   width?: number;
+  index?: number;
   onPress: () => void;
   onLongPress?: () => void;
 }
@@ -24,20 +27,18 @@ export const PosterCard: React.FC<PosterCardProps> = ({
   watched = false,
   progress = 0,
   width = 116,
+  index,
   onPress,
   onLongPress,
 }) => {
   const theme = useLumeoTheme();
 
-  return (
-    <Pressable
+  const content = (
+    <AnimatedPressable
       onPress={onPress}
       onLongPress={onLongPress}
-      style={({pressed}) => ({
-        width,
-        opacity: pressed ? 0.88 : 1,
-        transform: [{scale: pressed ? 0.97 : 1}],
-      })}>
+      scaleTo={0.96}
+      style={{width}}>
       <View
         style={{
           width: '100%',
@@ -47,6 +48,12 @@ export const PosterCard: React.FC<PosterCardProps> = ({
           backgroundColor: theme.glass,
           borderWidth: 1,
           borderColor: theme.border,
+          borderTopColor: theme.topHighlight,
+          shadowColor: '#000',
+          shadowOpacity: 0.35,
+          shadowRadius: 14,
+          shadowOffset: {width: 0, height: 8},
+          elevation: 6,
         }}>
         {image ? (
           <Image
@@ -65,13 +72,15 @@ export const PosterCard: React.FC<PosterCardProps> = ({
               paddingHorizontal: 7,
               paddingVertical: 3,
               borderRadius: 10,
-              backgroundColor: 'rgba(11,11,15,0.85)',
+              backgroundColor: 'rgba(11,11,15,0.84)',
+              borderWidth: 1,
+              borderColor: 'rgba(255,255,255,0.12)',
               flexDirection: 'row',
               alignItems: 'center',
               gap: 3,
             }}>
-            <Star size={11} color={theme.star} fill={theme.star} />
-            <Text style={{color: '#FFFFFF', fontSize: 11, fontWeight: '700'}}>
+            <Star size={10} color={theme.star} fill={theme.star} />
+            <Text style={{color: '#FFFFFF', fontSize: 10.5, fontWeight: '700'}}>
               {String(rating)}
             </Text>
           </View>
@@ -86,11 +95,11 @@ export const PosterCard: React.FC<PosterCardProps> = ({
               width: 22,
               height: 22,
               borderRadius: 11,
-              backgroundColor: theme.amberEnd,
+              backgroundColor: theme.navActiveBg,
               alignItems: 'center',
               justifyContent: 'center',
             }}>
-            <Check size={13} color={theme.amberInk} strokeWidth={3} />
+            <Check size={13} color={theme.navActiveText} strokeWidth={3} />
           </View>
         ) : null}
 
@@ -124,6 +133,7 @@ export const PosterCard: React.FC<PosterCardProps> = ({
           fontSize: 13.5,
           fontWeight: '700',
           marginTop: 8,
+          letterSpacing: -0.1,
         }}>
         {title}
       </Text>
@@ -139,6 +149,16 @@ export const PosterCard: React.FC<PosterCardProps> = ({
           {subtitle}
         </Text>
       ) : null}
-    </Pressable>
+    </AnimatedPressable>
   );
+
+  if (typeof index === 'number' && index < 8) {
+    return (
+      <Animated.View entering={FadeInDown.delay(index * 40).duration(340)}>
+        {content}
+      </Animated.View>
+    );
+  }
+
+  return content;
 };
