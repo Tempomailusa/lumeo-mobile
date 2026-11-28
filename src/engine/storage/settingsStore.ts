@@ -21,9 +21,11 @@ const DEFAULT_SUBTITLE_STYLE: SubtitleStyleConfig = {
 };
 
 export const settingsStorage = {
-  // Onboarding
+  // Onboarding & Guides
   hasCompletedOnboarding: () => appStorage.getBool('lumeo.onboarded', false),
   setCompletedOnboarding: (v: boolean) => appStorage.setBool('lumeo.onboarded', v),
+  hasSeenPlayerGuide: () => appStorage.getBool('lumeo.playerGuideSeen', false),
+  setSeenPlayerGuide: (v: boolean) => appStorage.setBool('lumeo.playerGuideSeen', v),
 
   // Providers
   isHideAdultProviders: () => appStorage.getBool('lumeo.hideAdult', true),

@@ -165,20 +165,33 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
   const watched = isWatched(link);
 
   const handlePlayPrimary = () => {
-    const first = episodes[0] || (info?.linkList?.[0]?.episodesLink ? undefined : undefined);
+    const first =
+      episodes[0] ||
+      activeGroup?.directLinks?.[0] ||
+      info?.linkList?.[0]?.directLinks?.[0];
     if (!first) {
-      showToast(loading ? 'Still loading streams...' : 'No playable links found for this option');
+      showToast(loading || loadingEpisodes ? 'Still loading streams...' : 'No playable links found for this option');
       return;
     }
+    const listToPass =
+      episodes.length > 0
+        ? episodes
+        : activeGroup?.directLinks?.map(d => ({
+            title: d.title,
+            link: d.link,
+            description: d.description,
+            image: d.image,
+            skip: d.skip,
+          })) || [first];
     onPlay({
       infoLink: link,
       episodeLink: first.link,
       provider,
       title: displayTitle,
-      episodeTitle: episodes.length > 1 ? first.title : undefined,
+      episodeTitle: listToPass.length > 1 ? first.title : undefined,
       poster: displayPoster,
       type: info?.type || 'movie',
-      allEpisodes: episodes,
+      allEpisodes: listToPass,
     });
   };
 
@@ -263,9 +276,11 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
           {displayPoster ? (
             <Image
               source={{uri: displayPoster}}
-              blurRadius={24}
+              blurRadius={10}
               resizeMode="cover"
-              style={{position: 'absolute', width: '100%', height: '100%', opacity: 0.6}}
+              resizeMethod="resize"
+              fadeDuration={0}
+              style={{position: 'absolute', width: '100%', height: '100%', opacity: 0.52}}
             />
           ) : null}
           <LinearGradient
@@ -591,21 +606,21 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
               {episodes.map((ep, idx) => {
                 const epWatched = isWatched(ep.link);
                 return (
-                  <Animated.View key={`${ep.link}_${idx}`} entering={idx < 10 ? FadeInDown.delay(idx * 25).duration(240) : undefined}>
-                    <AnimatedPressable
-                      scaleTo={0.98}
-                      onPress={() =>
-                        onPlay({
-                          infoLink: link,
-                          episodeLink: ep.link,
-                          provider,
-                          title: displayTitle,
-                          episodeTitle: ep.title,
-                          poster: ep.image || displayPoster,
-                          type: info?.type || 'series',
-                          allEpisodes: episodes,
-                        })
-                      }>
+                  <AnimatedPressable
+                    key={`${ep.link}_${idx}`}
+                    scaleTo={0.98}
+                    onPress={() =>
+                      onPlay({
+                        infoLink: link,
+                        episodeLink: ep.link,
+                        provider,
+                        title: displayTitle,
+                        episodeTitle: ep.title,
+                        poster: ep.image || displayPoster,
+                        type: info?.type || 'series',
+                        allEpisodes: episodes,
+                      })
+                    }>
                       <GlassSurface
                         radius={18}
                         style={{
@@ -646,7 +661,6 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                         </Pressable>
                       </GlassSurface>
                     </AnimatedPressable>
-                  </Animated.View>
                 );
               })}
             </View>

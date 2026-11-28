@@ -12,6 +12,8 @@ export interface ProviderExtension {
   version: string;
   icon?: string;
   type?: string;
+  description?: string;
+  highlights?: string[];
   disabled?: boolean;
   adult?: boolean;
   hasSettings?: boolean;

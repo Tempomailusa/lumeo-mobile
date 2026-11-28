@@ -56,7 +56,19 @@ class ExtensionManager {
 
     if (!force && !extensionStorage.isManifestExpired(active.author)) {
       const cached = extensionStorage.getAvailableProviders(active.author);
-      if (cached.length > 0) return cached;
+      if (cached.length > 0) {
+        const installed = extensionStorage.getInstalledProviders();
+        return cached.map(item => {
+          const inst = installed.find(
+            p => p.value === item.value && p.source?.author === active.author,
+          );
+          return {
+            ...item,
+            installed: Boolean(inst),
+            installedVersion: inst?.version,
+          };
+        });
+      }
     }
 
     const base = active.manifestUrl || `${active.url.replace(/\/+$/, '')}/manifest.json`;
@@ -87,6 +99,10 @@ class ExtensionManager {
           version: String(item.version || '1.0'),
           icon: item.icon ? String(item.icon) : '',
           type: item.type ? String(item.type) : 'global',
+          description: item.description ? String(item.description) : undefined,
+          highlights: Array.isArray(item.highlights)
+            ? item.highlights.map((h: any) => String(h)).filter(Boolean)
+            : undefined,
           disabled: Boolean(item.disabled),
           adult: item.adult === true,
           hasSettings: Boolean(item.hasSettings),
@@ -158,6 +174,20 @@ class ExtensionManager {
   async installProvider(provider: ProviderExtension): Promise<void> {
     await this.downloadModules(provider);
     extensionStorage.installProvider(provider);
+    const author = provider.source?.author;
+    if (author) {
+      const available = extensionStorage.getAvailableProviders(author);
+      if (available.length > 0) {
+        extensionStorage.setAvailableProviders(
+          author,
+          available.map(item =>
+            item.value === provider.value
+              ? {...item, installed: true, installedVersion: provider.version}
+              : item,
+          ),
+        );
+      }
+    }
   }
 
   uninstallProvider(value: string, author?: string): void {

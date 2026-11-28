@@ -164,14 +164,23 @@ class ProviderManager {
   async getProviderSettings(providerValue: string): Promise<SettingsField[]> {
     const mod = extensionStorage.getModule(providerValue);
     if (!mod?.modules?.settings) return [];
-    const res = await this.invoke<{getSettings?: SettingsField[]} | SettingsField[]>(
-      providerValue,
-      'settings',
-      undefined,
-      {},
-    );
-    if (Array.isArray(res)) return res;
-    if (Array.isArray(res?.getSettings)) return res.getSettings;
+    try {
+      const schema = await this.invoke<SettingsField[]>(
+        providerValue,
+        'settings',
+        'getSettingsSchema',
+        {},
+      );
+      if (Array.isArray(schema)) return schema;
+    } catch {}
+    try {
+      const res = await this.invoke<
+        {getSettingsSchema?: SettingsField[]; getSettings?: SettingsField[]} | SettingsField[]
+      >(providerValue, 'settings', undefined, {});
+      if (Array.isArray(res)) return res;
+      if (Array.isArray(res?.getSettingsSchema)) return res.getSettingsSchema;
+      if (Array.isArray(res?.getSettings)) return res.getSettings;
+    } catch {}
     return [];
   }
 
@@ -181,12 +190,21 @@ class ProviderManager {
   ): Promise<string | void> {
     const mod = extensionStorage.getModule(providerValue);
     if (!mod?.modules?.settings) return;
-    return this.invoke<string | void>(
-      providerValue,
-      'settings',
-      'onSettingButtonPress',
-      {key},
-    );
+    try {
+      return await this.invoke<string | void>(
+        providerValue,
+        'settings',
+        'onSettingsAction',
+        {key},
+      );
+    } catch {
+      return this.invoke<string | void>(
+        providerValue,
+        'settings',
+        'onSettingButtonPress',
+        {key},
+      );
+    }
   }
 }
 

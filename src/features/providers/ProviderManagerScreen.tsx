@@ -10,7 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import Animated, {FadeIn, FadeInDown, ZoomIn} from 'react-native-reanimated';
+import Animated, {FadeIn, ZoomIn} from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {
   ArrowLeft,
@@ -41,9 +41,16 @@ import type {
   SettingsField,
 } from '../../engine/providers/types';
 
+const providerKey = (author: string | undefined, value: string) =>
+  `${author || ''}:${value}`;
+
 export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) => {
   const theme = useLumeoTheme();
   const insets = useSafeAreaInsets();
+
+  const installedProviders = useProviderStore(s => s.installed);
+  const activeValue = useProviderStore(s => s.activeValue);
+  const setActiveProvider = useProviderStore(s => s.setActive);
   const refreshActiveStore = useProviderStore(s => s.refresh);
   const hideAdult = settingsStorage.isHideAdultProviders();
 
@@ -53,10 +60,10 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
   const [selectedAuthor, setSelectedAuthor] = useState<string>(
     () => extensionStorage.getDefaultSource()?.author || '',
   );
-  const [providers, setProviders] = useState<ProviderExtension[]>([]);
+  const [manifestProviders, setManifestProviders] = useState<ProviderExtension[]>([]);
   const [loading, setLoading] = useState(false);
-  const [busyValue, setBusyValue] = useState<string | null>(null);
-  const [tab, setTab] = useState<'all' | 'installed'>('all');
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [tab, setTab] = useState<'available' | 'installed'>('available');
 
   // Single-field Add Source modal
   const [showAdd, setShowAdd] = useState(false);
@@ -64,20 +71,31 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
 
   // Per-provider settings modal
   const [settingsTarget, setSettingsTarget] = useState<ProviderExtension | null>(null);
+  const [settingsLoading, setSettingsLoading] = useState(false);
   const [settingsFields, setSettingsFields] = useState<SettingsField[]>([]);
   const [settingsValues, setSettingsValues] = useState<Record<string, any>>({});
+
+  // Live reactive map of installed providers (never overwritten by stale manifest cache)
+  const installedByKey = useMemo(() => {
+    const map = new Map<string, ProviderExtension>();
+    for (const p of installedProviders) {
+      map.set(providerKey(p.source?.author, p.value), p);
+    }
+    return map;
+  }, [installedProviders]);
 
   const loadForSource = useCallback(
     async (author: string, force = false) => {
       const src = extensionStorage.getSources().find(s => s.author === author);
       if (!src) {
-        setProviders([]);
+        setManifestProviders([]);
         return;
       }
       setLoading(true);
       try {
         const list = await extensionManager.fetchManifest(src, force);
-        setProviders(list.filter(p => !(hideAdult && p.adult)));
+        // Active providers only (!p.disabled)
+        setManifestProviders(list.filter(p => !p.disabled && !(hideAdult && p.adult)));
       } catch (e: any) {
         showToast(e?.message || 'Failed to load manifest');
       } finally {
@@ -99,11 +117,12 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
       const {source, providers: list} = await extensionManager.addAndSyncSource(clean);
       setSources(extensionStorage.getSources());
       setSelectedAuthor(source.author);
-      setProviders(list.filter(p => !(hideAdult && p.adult)));
-      setTab('all');
+      const activeList = list.filter(p => !p.disabled && !(hideAdult && p.adult));
+      setManifestProviders(activeList);
+      setTab('available');
       setShowAdd(false);
       setSourceInput('');
-      showToast(`Added: ${source.author}`);
+      showToast(`Added ${source.author} (${activeList.length} active)`);
     } catch (e: any) {
       showToast(e?.message || 'Source not found');
     } finally {
@@ -112,28 +131,29 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
   };
 
   const handleInstallOrUpdate = async (item: ProviderExtension) => {
-    setBusyValue(item.value);
+    const k = providerKey(item.source?.author, item.value);
+    if (busyKey === k) return;
+    setBusyKey(k);
     try {
       await extensionManager.installProvider(item);
       refreshActiveStore();
-      await loadForSource(item.source.author, false);
-      showToast(`Installed ${item.display_name} v${item.version}`);
+      showToast(`${item.display_name} installed`);
     } catch (e: any) {
       showToast(e?.message || `Failed to install ${item.display_name}`);
     } finally {
-      setBusyValue(null);
+      setBusyKey(null);
     }
   };
 
-  const handleUninstall = async (item: ProviderExtension) => {
-    extensionManager.uninstallProvider(item.value, item.source.author);
+  const handleUninstall = (item: ProviderExtension) => {
+    extensionManager.uninstallProvider(item.value, item.source?.author);
     refreshActiveStore();
-    await loadForSource(item.source.author, false);
     showToast(`Removed ${item.display_name}`);
   };
 
   const openProviderSettings = async (item: ProviderExtension) => {
     setSettingsTarget(item);
+    setSettingsLoading(true);
     setSettingsFields([]);
     try {
       const fields = await providerManager.getProviderSettings(item.value);
@@ -154,6 +174,8 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
       setSettingsFields(fields);
     } catch (e: any) {
       showToast(e?.message || 'Could not load provider settings');
+    } finally {
+      setSettingsLoading(false);
     }
   };
 
@@ -162,9 +184,271 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
     providerKvStorage.setString(`${providerValue}:${key}`, JSON.stringify(value));
   };
 
-  const visibleList = useMemo(
-    () => (tab === 'installed' ? providers.filter(p => p.installed) : providers),
-    [providers, tab],
+  // Active uninstalled providers -> Available tab
+  const availableList = useMemo(
+    () =>
+      manifestProviders.filter(
+        p => !p.disabled && !installedByKey.has(providerKey(p.source?.author, p.value)),
+      ),
+    [manifestProviders, installedByKey],
+  );
+
+  // Installed providers enriched with latest remote metadata (description, highlights, version update)
+  const installedList = useMemo(() => {
+    const manifestByKey = new Map(
+      manifestProviders.map(m => [providerKey(m.source?.author, m.value), m]),
+    );
+    return installedProviders
+      .filter(p => !(hideAdult && p.adult))
+      .map(inst => {
+        const remote = manifestByKey.get(providerKey(inst.source?.author, inst.value));
+        return {
+          ...inst,
+          description: remote?.description || inst.description,
+          highlights: remote?.highlights || inst.highlights,
+          hasSettings: Boolean(remote?.hasSettings ?? inst.hasSettings),
+          installed: true,
+          installedVersion: inst.version,
+          version: remote?.version || inst.version,
+        };
+      });
+  }, [installedProviders, manifestProviders, hideAdult]);
+
+  const visibleList = tab === 'installed' ? installedList : availableList;
+
+  const renderItem = useCallback(
+    ({item}: {item: ProviderExtension}) => {
+      const key = providerKey(item.source?.author, item.value);
+      const busy = busyKey === key;
+      const isInstalled = installedByKey.has(key);
+      const isActive = isInstalled && activeValue === item.value;
+      const hasUpdate =
+        isInstalled &&
+        Boolean(item.installedVersion && item.version && item.installedVersion !== item.version);
+      const canConfigure = isInstalled && Boolean(item.hasSettings);
+
+      return (
+        <GlassSurface
+          radius={24}
+          style={{
+            padding: 16,
+            gap: 12,
+            borderColor: isActive ? theme.amberEnd : theme.border,
+            borderWidth: isActive ? 1.5 : 1,
+          }}>
+          {/* Top row: Larger Icon + Title + Version + Description */}
+          <Pressable
+            onPress={() => {
+              if (isInstalled) {
+                setActiveProvider(item.value);
+                showToast(`Active source: ${item.display_name}`);
+              }
+            }}
+            style={{flexDirection: 'row', alignItems: 'flex-start', gap: 14}}>
+            {item.icon ? (
+              <Image
+                source={{uri: item.icon}}
+                resizeMethod="resize"
+                fadeDuration={0}
+                style={{
+                  width: 56,
+                  height: 56,
+                  borderRadius: 16,
+                  backgroundColor: theme.glassStrong,
+                }}
+              />
+            ) : (
+              <View
+                style={{
+                  width: 56,
+                  height: 56,
+                  borderRadius: 16,
+                  backgroundColor: theme.glassStrong,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <Text style={{color: theme.text, fontWeight: '800', fontSize: 20}}>
+                  {item.display_name.slice(0, 1)}
+                </Text>
+              </View>
+            )}
+
+            <View style={{flex: 1, gap: 4}}>
+              <View style={{flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap'}}>
+                <Text numberOfLines={1} style={{color: theme.text, fontSize: 17, fontWeight: '800', letterSpacing: -0.3}}>
+                  {item.display_name}
+                </Text>
+                <View
+                  style={{
+                    paddingHorizontal: 8,
+                    paddingVertical: 2,
+                    borderRadius: 8,
+                    backgroundColor: theme.glassStrong,
+                  }}>
+                  <Text style={{color: theme.muted, fontSize: 11, fontWeight: '700'}}>
+                    v{item.version}
+                  </Text>
+                </View>
+                {isActive ? (
+                  <View
+                    style={{
+                      paddingHorizontal: 8,
+                      paddingVertical: 2,
+                      borderRadius: 8,
+                      backgroundColor: theme.navActiveBg,
+                    }}>
+                    <Text style={{color: theme.navActiveText, fontSize: 10.5, fontWeight: '800'}}>
+                      ACTIVE
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+
+              <Text numberOfLines={2} style={{color: theme.muted, fontSize: 13, lineHeight: 18.5}}>
+                {item.description ||
+                  `${item.type ? item.type.toUpperCase() : 'Global'} streaming library for movies and web series`}
+              </Text>
+
+              {item.highlights && item.highlights.length > 0 ? (
+                <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4}}>
+                  {item.highlights.slice(0, 3).map(tag => (
+                    <View
+                      key={tag}
+                      style={{
+                        paddingHorizontal: 9,
+                        paddingVertical: 3,
+                        borderRadius: 9,
+                        backgroundColor: theme.glass,
+                        borderWidth: 1,
+                        borderColor: theme.border,
+                      }}>
+                      <Text style={{color: theme.text, fontSize: 11, fontWeight: '700'}}>
+                        {tag}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          </Pressable>
+
+          {/* Bottom Actions Row */}
+          <View style={{height: 1, backgroundColor: theme.border}} />
+          <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8}}>
+            {busy ? (
+              <View
+                style={{
+                  flex: 1,
+                  height: 42,
+                  borderRadius: 16,
+                  backgroundColor: theme.glassStrong,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                }}>
+                <ActivityIndicator size="small" color={theme.text} />
+                <Text style={{color: theme.text, fontSize: 13.5, fontWeight: '700'}}>
+                  Installing...
+                </Text>
+              </View>
+            ) : isInstalled ? (
+              <>
+                <AnimatedPressable
+                  scaleTo={0.96}
+                  onPress={() => {
+                    setActiveProvider(item.value);
+                    showToast(`Active source: ${item.display_name}`);
+                  }}
+                  style={{
+                    flex: 1,
+                    height: 42,
+                    borderRadius: 16,
+                    backgroundColor: isActive ? 'rgba(52,211,153,0.16)' : theme.glassStrong,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                  }}>
+                  {isActive ? <Check size={16} color={theme.success} /> : null}
+                  <Text style={{color: isActive ? theme.success : theme.text, fontWeight: '800', fontSize: 13}}>
+                    {isActive ? 'Selected' : 'Use Source'}
+                  </Text>
+                </AnimatedPressable>
+
+                {hasUpdate ? (
+                  <AnimatedPressable
+                    scaleTo={0.95}
+                    onPress={() => void handleInstallOrUpdate(item)}
+                    style={{
+                      height: 42,
+                      paddingHorizontal: 14,
+                      borderRadius: 16,
+                      backgroundColor: theme.navActiveBg,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                    <Text style={{color: theme.navActiveText, fontWeight: '800', fontSize: 13}}>
+                      Update
+                    </Text>
+                  </AnimatedPressable>
+                ) : null}
+
+                {canConfigure ? (
+                  <AnimatedPressable
+                    scaleTo={0.94}
+                    onPress={() => void openProviderSettings(item)}
+                    style={{
+                      width: 42,
+                      height: 42,
+                      borderRadius: 16,
+                      backgroundColor: theme.glassStrong,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                    <Settings size={17} color={theme.text} />
+                  </AnimatedPressable>
+                ) : null}
+
+                <AnimatedPressable
+                  scaleTo={0.94}
+                  onPress={() => handleUninstall(item)}
+                  style={{
+                    width: 42,
+                    height: 42,
+                    borderRadius: 16,
+                    backgroundColor: theme.glassStrong,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <Trash2 size={16} color={theme.danger} />
+                </AnimatedPressable>
+              </>
+            ) : (
+              <AnimatedPressable
+                scaleTo={0.96}
+                onPress={() => void handleInstallOrUpdate(item)}
+                style={{
+                  flex: 1,
+                  height: 44,
+                  borderRadius: 16,
+                  backgroundColor: theme.navActiveBg,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                }}>
+                <Download size={16} color={theme.navActiveText} />
+                <Text style={{color: theme.navActiveText, fontWeight: '800', fontSize: 14}}>
+                  Install
+                </Text>
+              </AnimatedPressable>
+            )}
+          </View>
+        </GlassSurface>
+      );
+    },
+    [busyKey, installedByKey, activeValue, theme, setActiveProvider],
   );
 
   return (
@@ -286,16 +570,13 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
         </View>
       ) : null}
 
-      {/* Installed / Available Segmented Toggle */}
-      {providers.length > 0 ? (
+      {/* Available / Installed Segmented Toggle */}
+      {(manifestProviders.length > 0 || installedList.length > 0) ? (
         <View style={{paddingHorizontal: 18, marginBottom: 12}}>
           <GlassSurface radius={22} style={{flexDirection: 'row', padding: 4, gap: 4}}>
             {[
-              {id: 'all' as const, label: `Available (${providers.length})`},
-              {
-                id: 'installed' as const,
-                label: `Installed (${providers.filter(p => p.installed).length})`,
-              },
+              {id: 'available' as const, label: `Available (${availableList.length})`},
+              {id: 'installed' as const, label: `Installed (${installedList.length})`},
             ].map(item => {
               const on = tab === item.id;
               return (
@@ -304,8 +585,8 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
                   onPress={() => setTab(item.id)}
                   style={{
                     flex: 1,
-                    height: 36,
-                    borderRadius: 18,
+                    height: 38,
+                    borderRadius: 19,
                     backgroundColor: on ? theme.navActiveBg : 'transparent',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -314,7 +595,7 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
                     style={{
                       color: on ? theme.navActiveText : theme.muted,
                       fontWeight: '700',
-                      fontSize: 13,
+                      fontSize: 13.5,
                     }}>
                     {item.label}
                   </Text>
@@ -325,19 +606,25 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
         </View>
       ) : null}
 
-      {loading && providers.length === 0 ? (
+      {loading && manifestProviders.length === 0 ? (
         <View style={{flex: 1, alignItems: 'center', justifyContent: 'center'}}>
           <ActivityIndicator size="large" color={theme.text} />
         </View>
       ) : visibleList.length === 0 ? (
         <View style={{flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32}}>
           <Text style={{color: theme.text, fontSize: 22, fontWeight: '800', textAlign: 'center', letterSpacing: -0.4}}>
-            {sources.length === 0 ? 'No Provider Source' : 'Nothing Installed'}
+            {sources.length === 0
+              ? 'No Provider Source'
+              : tab === 'available'
+                ? 'All Active Providers Installed'
+                : 'Nothing Installed Yet'}
           </Text>
           <Text style={{color: theme.muted, fontSize: 14, textAlign: 'center', marginTop: 8, marginBottom: 22, lineHeight: 20}}>
             {sources.length === 0
-              ? 'Tap Add and type "lumeo" to fetch all providers.'
-              : 'Switch to Available to install extensions from this source.'}
+              ? 'Tap Add and type "lumeo" to fetch all active providers.'
+              : tab === 'available'
+                ? 'Switch to the Installed tab to activate, configure, or manage providers.'
+                : 'Switch to Available to install active extensions from your source.'}
           </Text>
           {sources.length === 0 ? (
             <AmberButton label="Add Provider" onPress={() => setShowAdd(true)} />
@@ -346,143 +633,14 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
       ) : (
         <FlatList
           data={visibleList}
-          keyExtractor={item => `${item.source.author}:${item.value}`}
-          contentContainerStyle={{paddingHorizontal: 18, paddingBottom: 110, gap: 10}}
-          renderItem={({item, index}) => {
-            const busy = busyValue === item.value;
-            const hasUpdate =
-              item.installed &&
-              item.installedVersion &&
-              item.installedVersion !== item.version;
-
-            return (
-              <Animated.View entering={index < 10 ? FadeInDown.delay(index * 30).duration(280) : undefined}>
-                <GlassSurface
-                  radius={22}
-                  style={{
-                    padding: 12,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 12,
-                  }}>
-                  {item.icon ? (
-                    <Image
-                      source={{uri: item.icon}}
-                      style={{width: 44, height: 44, borderRadius: 12, backgroundColor: theme.glassStrong}}
-                    />
-                  ) : (
-                    <View
-                      style={{
-                        width: 44,
-                        height: 44,
-                        borderRadius: 12,
-                        backgroundColor: theme.glassStrong,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}>
-                      <Text style={{color: theme.text, fontWeight: '800', fontSize: 16}}>
-                        {item.display_name.slice(0, 1)}
-                      </Text>
-                    </View>
-                  )}
-
-                  <View style={{flex: 1}}>
-                    <Text numberOfLines={1} style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>
-                      {item.display_name}
-                    </Text>
-                    <Text style={{color: theme.muted, fontSize: 12}}>
-                      v{item.version} · {item.type || 'global'}
-                      {item.disabled ? ' · Disabled' : ''}
-                    </Text>
-                  </View>
-
-                  {item.installed && item.hasSettings ? (
-                    <AnimatedPressable
-                      scaleTo={0.92}
-                      onPress={() => void openProviderSettings(item)}
-                      style={{
-                        width: 38,
-                        height: 38,
-                        borderRadius: 19,
-                        backgroundColor: theme.glassStrong,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}>
-                      <Settings size={17} color={theme.text} />
-                    </AnimatedPressable>
-                  ) : null}
-
-                  {busy ? (
-                    <ActivityIndicator size="small" color={theme.text} />
-                  ) : item.installed ? (
-                    <View style={{flexDirection: 'row', gap: 6}}>
-                      {hasUpdate ? (
-                        <AnimatedPressable
-                          scaleTo={0.93}
-                          onPress={() => void handleInstallOrUpdate(item)}
-                          style={{
-                            height: 38,
-                            paddingHorizontal: 14,
-                            borderRadius: 19,
-                            backgroundColor: theme.navActiveBg,
-                            justifyContent: 'center',
-                          }}>
-                          <Text style={{color: theme.navActiveText, fontWeight: '800', fontSize: 12.5}}>
-                            Update
-                          </Text>
-                        </AnimatedPressable>
-                      ) : (
-                        <View
-                          style={{
-                            width: 38,
-                            height: 38,
-                            borderRadius: 19,
-                            backgroundColor: 'rgba(52,211,153,0.16)',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}>
-                          <Check size={17} color={theme.success} />
-                        </View>
-                      )}
-                      <AnimatedPressable
-                        scaleTo={0.92}
-                        onPress={() => void handleUninstall(item)}
-                        style={{
-                          width: 38,
-                          height: 38,
-                          borderRadius: 19,
-                          backgroundColor: theme.glassStrong,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}>
-                        <Trash2 size={16} color={theme.danger} />
-                      </AnimatedPressable>
-                    </View>
-                  ) : (
-                    <AnimatedPressable
-                      disabled={item.disabled}
-                      scaleTo={0.93}
-                      onPress={() => void handleInstallOrUpdate(item)}
-                      style={{
-                        height: 38,
-                        paddingHorizontal: 14,
-                        borderRadius: 19,
-                        backgroundColor: theme.navActiveBg,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 5,
-                        opacity: item.disabled ? 0.35 : 1,
-                      }}>
-                      <Download size={14} color={theme.navActiveText} />
-                      <Text style={{color: theme.navActiveText, fontWeight: '800', fontSize: 12.5}}>
-                        Install
-                      </Text>
-                    </AnimatedPressable>
-                  )}
-                </GlassSurface>
-              </Animated.View>
-            );
-          }}
+          keyExtractor={item => providerKey(item.source?.author, item.value)}
+          extraData={{busyKey, activeValue, installedSize: installedByKey.size}}
+          removeClippedSubviews
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={7}
+          contentContainerStyle={{paddingHorizontal: 18, paddingBottom: 110, gap: 12}}
+          renderItem={renderItem}
         />
       )}
 
@@ -573,9 +731,11 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
               </Pressable>
             </View>
             <ScrollView contentContainerStyle={{gap: 14, paddingBottom: 24}}>
-              {settingsFields.length === 0 ? (
+              {settingsLoading ? (
+                <ActivityIndicator size="large" color={theme.text} style={{marginVertical: 24}} />
+              ) : settingsFields.length === 0 ? (
                 <Text style={{color: theme.muted, fontSize: 14}}>
-                  No configurable settings exposed by this provider.
+                  No configurable settings found for this provider.
                 </Text>
               ) : (
                 settingsFields.map(field => {
@@ -586,7 +746,7 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
                         <View style={{flex: 1, paddingRight: 10}}>
                           <Text style={{color: theme.text, fontWeight: '700'}}>{field.label}</Text>
                           {field.description ? (
-                            <Text style={{color: theme.muted, fontSize: 12}}>{field.description}</Text>
+                            <Text style={{color: theme.muted, fontSize: 12, marginTop: 2}}>{field.description}</Text>
                           ) : null}
                         </View>
                         <GlassToggle
@@ -600,6 +760,9 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
                     return (
                       <GlassSurface key={field.key} radius={18} style={{padding: 14, gap: 10}}>
                         <Text style={{color: theme.text, fontWeight: '700'}}>{field.label}</Text>
+                        {field.description ? (
+                          <Text style={{color: theme.muted, fontSize: 12}}>{field.description}</Text>
+                        ) : null}
                         <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8}}>
                           {field.options.map(opt => {
                             const selected = val === opt.value;
@@ -709,8 +872,8 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
                       <AmberButton
                         key={field.key}
                         label={field.buttonLabel || field.label}
-                        onPress={() => {
-                          void providerManager.runProviderSettingAction(settingsTarget!.value, field.key);
+                        onPress={async () => {
+                          await providerManager.runProviderSettingAction(settingsTarget!.value, field.key);
                           showToast(`Ran ${field.label}`);
                         }}
                       />

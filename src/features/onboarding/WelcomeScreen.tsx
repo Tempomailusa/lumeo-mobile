@@ -1,7 +1,19 @@
 import React, {useEffect, useState} from 'react';
-import {Image, Text, View} from 'react-native';
+import {
+  ActivityIndicator,
+  BackHandler,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import Animated, {
   Easing,
+  FadeIn,
+  FadeInRight,
   FadeInUp,
   useAnimatedStyle,
   useSharedValue,
@@ -10,10 +22,13 @@ import Animated, {
 } from 'react-native-reanimated';
 import LinearGradient from 'react-native-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {ArrowLeft, ArrowRight, Layers, Sparkles} from 'lucide-react-native';
 import {AmberButton} from '../../design-system/components/AmberButton';
 import {AnimatedPressable} from '../../design-system/components/AnimatedPressable';
+import {showToast} from '../../design-system/components/ToastHost';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
 import {fetchTrendingTop10} from '../../engine/metadata/publicMetadata';
+import {extensionManager} from '../../engine/providers/extensionManager';
 import {settingsStorage} from '../../engine/storage/settingsStore';
 
 interface WelcomeScreenProps {
@@ -25,13 +40,13 @@ const DriftingColumn: React.FC<{
   colIdx: number;
   borderColor: string;
   glassStrong: string;
-}> = ({posters, colIdx, borderColor, glassStrong}) => {
-  const drift = useSharedValue(colIdx % 2 === 0 ? -18 : 18);
+}> = React.memo(({posters, colIdx, borderColor, glassStrong}) => {
+  const drift = useSharedValue(colIdx % 2 === 0 ? -16 : 16);
 
   useEffect(() => {
     drift.value = withRepeat(
-      withTiming(colIdx % 2 === 0 ? 18 : -18, {
-        duration: 11000 + colIdx * 1200,
+      withTiming(colIdx % 2 === 0 ? 16 : -16, {
+        duration: 12000 + colIdx * 1400,
         easing: Easing.inOut(Easing.sin),
       }),
       -1,
@@ -47,7 +62,7 @@ const DriftingColumn: React.FC<{
     <Animated.View
       style={[
         {
-          width: 124,
+          width: 122,
           gap: 12,
           marginTop: colIdx % 2 === 1 ? 42 : -10,
         },
@@ -71,6 +86,8 @@ const DriftingColumn: React.FC<{
               <Image
                 source={{uri}}
                 resizeMode="cover"
+                resizeMethod="resize"
+                fadeDuration={0}
                 style={{width: '100%', height: '100%'}}
               />
             ) : null}
@@ -79,12 +96,15 @@ const DriftingColumn: React.FC<{
       })}
     </Animated.View>
   );
-};
+});
 
 export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({onComplete}) => {
   const theme = useLumeoTheme();
   const insets = useSafeAreaInsets();
   const [posters, setPosters] = useState<string[]>([]);
+  const [step, setStep] = useState<1 | 2>(1);
+  const [sourceInput, setSourceInput] = useState('');
+  const [syncing, setSyncing] = useState(false);
 
   useEffect(() => {
     fetchTrendingTop10('movie')
@@ -92,10 +112,40 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({onComplete}) => {
       .catch(() => {});
   }, []);
 
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (step === 2 && !syncing) {
+        setStep(1);
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [step, syncing]);
+
+  const handleFinishWithSource = async () => {
+    const clean = sourceInput.trim();
+    if (!clean) return;
+    setSyncing(true);
+    try {
+      const {source, providers} = await extensionManager.addAndSyncSource(clean);
+      const activeCount = providers.filter(p => !p.disabled).length;
+      showToast(`Connected ${source.author} (${activeCount} active providers)`);
+      settingsStorage.setCompletedOnboarding(true);
+      onComplete(true);
+    } catch (e: any) {
+      showToast(e?.message || 'Could not load provider source');
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   const cols = [0, 1, 2, 3];
 
   return (
-    <View style={{flex: 1, backgroundColor: theme.bg, overflow: 'hidden'}}>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={{flex: 1, backgroundColor: theme.bg, overflow: 'hidden'}}>
       {/* Tilted drifting poster collage matching movie app.html */}
       <View
         pointerEvents="none"
@@ -107,7 +157,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({onComplete}) => {
           flexDirection: 'row',
           gap: 12,
           transform: [{rotate: '-13deg'}],
-          opacity: 0.72,
+          opacity: step === 1 ? 0.72 : 0.34,
         }}>
         {cols.map(colIdx => (
           <DriftingColumn
@@ -123,84 +173,243 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({onComplete}) => {
       <LinearGradient
         pointerEvents="none"
         colors={['transparent', theme.bg]}
-        locations={[0.3, 0.72]}
+        locations={[0.25, 0.74]}
         style={{position: 'absolute', left: 0, right: 0, top: 0, bottom: 0}}
       />
 
-      {/* Animated bottom frosted sheet matching movie app.html */}
+      {/* Top Step Bar */}
+      <View
+        style={{
+          paddingTop: insets.top + 14,
+          paddingHorizontal: 20,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          zIndex: 10,
+        }}>
+        {step === 2 ? (
+          <AnimatedPressable
+            scaleTo={0.92}
+            onPress={() => setStep(1)}
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 20,
+              backgroundColor: theme.sheet,
+              borderWidth: 1,
+              borderColor: theme.border,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <ArrowLeft size={18} color={theme.text} />
+          </AnimatedPressable>
+        ) : (
+          <View style={{width: 40}} />
+        )}
+
+        {/* 2-Step Progress Pills */}
+        <View style={{flexDirection: 'row', alignItems: 'center', gap: 6}}>
+          <View
+            style={{
+              width: step === 1 ? 28 : 8,
+              height: 6,
+              borderRadius: 3,
+              backgroundColor: step === 1 ? theme.text : theme.border,
+            }}
+          />
+          <View
+            style={{
+              width: step === 2 ? 28 : 8,
+              height: 6,
+              borderRadius: 3,
+              backgroundColor: step === 2 ? theme.text : theme.border,
+            }}
+          />
+        </View>
+
+        <Pressable
+          hitSlop={10}
+          onPress={() => {
+            settingsStorage.setCompletedOnboarding(true);
+            onComplete(false);
+          }}>
+          <Text style={{color: theme.muted, fontSize: 13.5, fontWeight: '700'}}>
+            Skip
+          </Text>
+        </Pressable>
+      </View>
+
+      {/* Step Content */}
       <Animated.View
-        entering={FadeInUp.duration(480).springify().damping(22)}
+        entering={FadeInUp.duration(360)}
         style={{
           position: 'absolute',
           left: 14,
           right: 14,
-          bottom: Math.max(16, insets.bottom + 10),
+          bottom: Math.max(16, insets.bottom + 12),
           paddingHorizontal: 22,
-          paddingTop: 30,
+          paddingTop: 26,
           paddingBottom: 22,
-          borderRadius: 36,
+          borderRadius: 34,
           backgroundColor: theme.sheet,
           borderWidth: 1,
           borderColor: theme.border,
           borderTopColor: theme.topHighlight,
-          alignItems: 'center',
         }}>
-        <Text
-          style={{
-            color: theme.text,
-            fontSize: 30,
-            fontWeight: '800',
-            letterSpacing: -0.9,
-            lineHeight: 33,
-            textAlign: 'center',
-          }}>
-          Every source.{'\n'}One place to watch.
-        </Text>
-        <Text
-          style={{
-            color: theme.muted,
-            fontSize: 14.5,
-            lineHeight: 21,
-            textAlign: 'center',
-            marginTop: 12,
-            marginBottom: 24,
-            paddingHorizontal: 6,
-          }}>
-          Add your provider sources, stream in crisp quality, cast to TV, or download to watch offline.
-        </Text>
+        {step === 1 ? (
+          <Animated.View entering={FadeIn.duration(220)} style={{alignItems: 'center'}}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                paddingHorizontal: 12,
+                paddingVertical: 5,
+                borderRadius: 14,
+                backgroundColor: theme.glass,
+                borderWidth: 1,
+                borderColor: theme.border,
+                marginBottom: 14,
+              }}>
+              <Sparkles size={13} color={theme.text} />
+              <Text style={{color: theme.muted, fontSize: 12, fontWeight: '700'}}>
+                STEP 1 OF 2 · WELCOME TO LUMEO
+              </Text>
+            </View>
 
-        <AmberButton
-          label="Add Provider"
-          height={52}
-          style={{width: '100%'}}
-          onPress={() => {
-            settingsStorage.setCompletedOnboarding(true);
-            onComplete(true);
-          }}
-        />
+            <Text
+              style={{
+                color: theme.text,
+                fontSize: 30,
+                fontWeight: '800',
+                letterSpacing: -0.9,
+                lineHeight: 34,
+                textAlign: 'center',
+              }}>
+              Every source.{'\n'}One place to watch.
+            </Text>
+            <Text
+              style={{
+                color: theme.muted,
+                fontSize: 14.5,
+                lineHeight: 21,
+                textAlign: 'center',
+                marginTop: 12,
+                marginBottom: 24,
+                paddingHorizontal: 4,
+              }}>
+              Add community provider extensions, stream directly in landscape HD, save shows offline, or cast straight to TV.
+            </Text>
 
-        <AnimatedPressable
-          scaleTo={0.97}
-          onPress={() => {
-            settingsStorage.setCompletedOnboarding(true);
-            onComplete(false);
-          }}
-          style={{
-            width: '100%',
-            height: 48,
-            borderRadius: 24,
-            marginTop: 10,
-            backgroundColor: theme.glass,
-            borderWidth: 1,
-            borderColor: theme.border,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}>
-          <Text style={{color: theme.text, fontSize: 14.5, fontWeight: '700'}}>
-            Skip for now
-          </Text>
-        </AnimatedPressable>
+            <AmberButton
+              label="Continue"
+              height={52}
+              style={{width: '100%'}}
+              icon={<ArrowRight size={18} color={theme.amberInk} />}
+              onPress={() => setStep(2)}
+            />
+          </Animated.View>
+        ) : (
+          <Animated.View entering={FadeInRight.duration(240)}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                alignSelf: 'center',
+                gap: 6,
+                paddingHorizontal: 12,
+                paddingVertical: 5,
+                borderRadius: 14,
+                backgroundColor: theme.glass,
+                borderWidth: 1,
+                borderColor: theme.border,
+                marginBottom: 14,
+              }}>
+              <Layers size={13} color={theme.text} />
+              <Text style={{color: theme.muted, fontSize: 12, fontWeight: '700'}}>
+                STEP 2 OF 2 · CONNECT SOURCE
+              </Text>
+            </View>
+
+            <Text
+              style={{
+                color: theme.text,
+                fontSize: 26,
+                fontWeight: '800',
+                letterSpacing: -0.7,
+                lineHeight: 30,
+                textAlign: 'center',
+              }}>
+              Add your first source
+            </Text>
+            <Text
+              style={{
+                color: theme.muted,
+                fontSize: 14,
+                lineHeight: 20,
+                textAlign: 'center',
+                marginTop: 8,
+                marginBottom: 18,
+              }}>
+              Enter a source name like "lumeo" to fetch active providers, then install whichever libraries you watch.
+            </Text>
+
+            <TextInput
+              value={sourceInput}
+              onChangeText={setSourceInput}
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="done"
+              onSubmitEditing={() => void handleFinishWithSource()}
+              placeholder="Enter name (e.g. lumeo)"
+              placeholderTextColor={theme.muted}
+              style={{
+                height: 50,
+                borderRadius: 18,
+                paddingHorizontal: 16,
+                backgroundColor: theme.glass,
+                borderWidth: 1,
+                borderColor: theme.border,
+                color: theme.text,
+                fontSize: 16,
+                fontWeight: '600',
+                marginBottom: 12,
+              }}
+            />
+
+            <AmberButton
+              label={syncing ? 'Connecting...' : 'Add Provider'}
+              height={52}
+              style={{width: '100%'}}
+              disabled={syncing || !sourceInput.trim()}
+              icon={syncing ? <ActivityIndicator size="small" color={theme.amberInk} /> : undefined}
+              onPress={() => void handleFinishWithSource()}
+            />
+
+            <AnimatedPressable
+              scaleTo={0.97}
+              onPress={() => {
+                settingsStorage.setCompletedOnboarding(true);
+                onComplete(false);
+              }}
+              style={{
+                width: '100%',
+                height: 46,
+                borderRadius: 23,
+                marginTop: 10,
+                backgroundColor: theme.glass,
+                borderWidth: 1,
+                borderColor: theme.border,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Text style={{color: theme.text, fontSize: 14, fontWeight: '700'}}>
+                Explore app first
+              </Text>
+            </AnimatedPressable>
+          </Animated.View>
+        )}
       </Animated.View>
-    </View>
+    </KeyboardAvoidingView>
   );
 };

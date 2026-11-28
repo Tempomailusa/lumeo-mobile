@@ -4,6 +4,9 @@ const { withDangerousMod } = require('expo/config-plugins');
 
 const RULES = `
 # Add any project specific keep options here:
+-keep class com.swmansion.reanimated.** { *; }
+-keep class com.swmansion.gesturehandler.** { *; }
+-keep class com.facebook.react.turbomodule.** { *; }
 
 # libtorrent4j (Required for JNI to find the classes and methods)
 -keep class org.libtorrent4j.** { *; }
@@ -13,9 +16,20 @@ const RULES = `
 # Keep custom native modules (both com.omedvasi.lumeo and dynamic package)
 -keep class com.omedvasi.lumeo.** { *; }
 
+# Video player, Media3, FFmpeg decoder, Orientation, Volume, Brightness & Cast
+-keep class com.brentvatne.** { *; }
+-keep class androidx.media3.** { *; }
+-keep class org.jellyfin.media3.** { *; }
+-keep class org.wonday.orientation.** { *; }
+-keep class com.reactnativevolumemanager.** { *; }
+-keep class expo.modules.brightness.** { *; }
+-keep class com.reactnative.googlecast.** { *; }
+-keep class androidx.mediarouter.** { *; }
+
 # WebRTC optional native codec bindings (suppress R8 missing class error)
 -dontwarn org.webrtc.Dav1dDecoder$Natives
 -dontwarn org.webrtc.**
+-dontwarn org.jellyfin.media3.**
 `;
 
 module.exports = function withProguardRules(config) {

@@ -1,6 +1,6 @@
 import React from 'react';
-import {StyleSheet, View, type ViewProps} from 'react-native';
-import Svg, {Defs, RadialGradient, Rect, Stop} from 'react-native-svg';
+import {View, type ViewProps} from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import {useLumeoTheme} from '../ThemeProvider';
 
 export const AmbientCanvas: React.FC<ViewProps> = ({children, style, ...rest}) => {
@@ -8,24 +8,20 @@ export const AmbientCanvas: React.FC<ViewProps> = ({children, style, ...rest}) =
 
   return (
     <View style={[{flex: 1, backgroundColor: theme.bg}, style]} {...rest}>
-      <Svg
+      <LinearGradient
         pointerEvents="none"
-        style={StyleSheet.absoluteFill}
-        width="100%"
-        height="100%">
-        <Defs>
-          <RadialGradient id="g1" cx="105%" cy="48%" rx="65%" ry="45%">
-            <Stop offset="0%" stopColor={theme.glow1} stopOpacity="1" />
-            <Stop offset="100%" stopColor={theme.bg} stopOpacity="0" />
-          </RadialGradient>
-          <RadialGradient id="g2" cx="-5%" cy="95%" rx="55%" ry="35%">
-            <Stop offset="0%" stopColor={theme.glow2} stopOpacity="1" />
-            <Stop offset="100%" stopColor={theme.bg} stopOpacity="0" />
-          </RadialGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#g1)" />
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#g2)" />
-      </Svg>
+        colors={[theme.glow1, 'transparent']}
+        start={{x: 1, y: 0.15}}
+        end={{x: 0.15, y: 0.65}}
+        style={{position: 'absolute', left: 0, right: 0, top: 0, bottom: 0}}
+      />
+      <LinearGradient
+        pointerEvents="none"
+        colors={['transparent', theme.glow2]}
+        start={{x: 0.65, y: 0.45}}
+        end={{x: 0, y: 1}}
+        style={{position: 'absolute', left: 0, right: 0, top: 0, bottom: 0}}
+      />
       {children}
     </View>
   );

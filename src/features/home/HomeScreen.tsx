@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
+  FlatList,
   Image,
   Modal,
   Pressable,
@@ -292,7 +293,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   return (
     <AmbientCanvas>
-      {/* Crossfading Dual-Layer Ambient Blurred Backdrop */}
+      {/* Lightweight Dual-Layer Ambient Blurred Backdrop */}
       {(prevHeroImage || heroImage) ? (
         <Animated.View
           pointerEvents="none"
@@ -302,31 +303,35 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               left: 0,
               right: 0,
               top: 0,
-              height: 540,
+              height: 460,
             },
             backdropStyle,
           ]}>
           {prevHeroImage ? (
             <Image
               source={{uri: prevHeroImage}}
-              blurRadius={34}
+              blurRadius={8}
               resizeMode="cover"
+              resizeMethod="resize"
+              fadeDuration={0}
               style={{position: 'absolute', width: '100%', height: '100%'}}
             />
           ) : null}
           {heroImage ? (
             <Animated.Image
               key={heroImage}
-              entering={FadeIn.duration(450)}
+              entering={FadeIn.duration(320)}
               source={{uri: heroImage}}
-              blurRadius={34}
+              blurRadius={8}
               resizeMode="cover"
+              resizeMethod="resize"
+              fadeDuration={0}
               style={{position: 'absolute', width: '100%', height: '100%'}}
             />
           ) : null}
           <LinearGradient
-            colors={['rgba(11,12,16,0.1)', theme.bg]}
-            locations={[0.25, 1]}
+            colors={['rgba(11,12,16,0.18)', theme.bg]}
+            locations={[0.22, 1]}
             style={{position: 'absolute', left: 0, right: 0, top: 0, bottom: 0}}
           />
         </Animated.View>
@@ -567,15 +572,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </>
         ) : null}
 
-        {/* Provider Catalog Rails */}
-        {filteredCatalogs.map((cat, railIdx) => {
+        {/* Provider Catalog Rails (Virtualized FlatList for 60/120fps scroll) */}
+        {filteredCatalogs.map(cat => {
           const posts = rows[cat.filter] || [];
           if (posts.length === 0) return null;
           return (
-            <Animated.View
-              key={cat.filter}
-              entering={FadeInDown.delay(Math.min(railIdx * 50, 200)).duration(320)}
-              style={{marginTop: 28}}>
+            <View key={cat.filter} style={{marginTop: 28}}>
               <View
                 style={{
                   flexDirection: 'row',
@@ -601,15 +603,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </Pressable>
               </View>
 
-              <ScrollView
+              <FlatList
                 horizontal
+                data={posts}
+                keyExtractor={(p, idx) => `${p.link}_${idx}`}
                 showsHorizontalScrollIndicator={false}
+                removeClippedSubviews
+                initialNumToRender={4}
+                maxToRenderPerBatch={4}
+                windowSize={5}
                 style={{marginHorizontal: -18}}
-                contentContainerStyle={{paddingHorizontal: 18, gap: 13}}>
-                {posts.map((p, idx) => (
+                contentContainerStyle={{paddingHorizontal: 18, gap: 13}}
+                renderItem={({item: p}) => (
                   <PosterCard
-                    key={`${p.link}_${idx}`}
-                    index={idx}
                     title={p.title}
                     image={p.image}
                     rating={p.rating}
@@ -624,9 +630,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       })
                     }
                   />
-                ))}
-              </ScrollView>
-            </Animated.View>
+                )}
+              />
+            </View>
           );
         })}
 
@@ -647,14 +653,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 Tap to search
               </Text>
             </View>
-            <ScrollView
+            <FlatList
               horizontal
+              data={top10Movies}
+              keyExtractor={item => item.id}
               showsHorizontalScrollIndicator={false}
+              removeClippedSubviews
+              initialNumToRender={4}
+              maxToRenderPerBatch={4}
+              windowSize={5}
               style={{marginHorizontal: -18}}
-              contentContainerStyle={{paddingHorizontal: 18, gap: 10}}>
-              {top10Movies.map((item, idx) => (
+              contentContainerStyle={{paddingHorizontal: 18, gap: 10}}
+              renderItem={({item, index: idx}) => (
                 <AnimatedPressable
-                  key={item.id}
                   scaleTo={0.96}
                   onPress={() => onSearchTitle(item.title)}
                   style={{flexDirection: 'row', alignItems: 'flex-end', width: 146}}>
@@ -679,8 +690,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     />
                   </View>
                 </AnimatedPressable>
-              ))}
-            </ScrollView>
+              )}
+            />
           </View>
         ) : null}
 
@@ -690,23 +701,27 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <Text style={{color: theme.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.3, marginBottom: 12}}>
               Trending Anime
             </Text>
-            <ScrollView
+            <FlatList
               horizontal
+              data={animeTrending}
+              keyExtractor={a => a.id}
               showsHorizontalScrollIndicator={false}
+              removeClippedSubviews
+              initialNumToRender={4}
+              maxToRenderPerBatch={4}
+              windowSize={5}
               style={{marginHorizontal: -18}}
-              contentContainerStyle={{paddingHorizontal: 18, gap: 13}}>
-              {animeTrending.map((a, idx) => (
+              contentContainerStyle={{paddingHorizontal: 18, gap: 13}}
+              renderItem={({item: a}) => (
                 <PosterCard
-                  key={a.id}
-                  index={idx}
                   title={a.title}
                   image={a.poster}
                   rating={a.rating}
                   subtitle={a.year}
                   onPress={() => onSearchTitle(a.title)}
                 />
-              ))}
-            </ScrollView>
+              )}
+            />
           </View>
         ) : null}
 
@@ -719,14 +734,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <Text style={{color: theme.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.3, marginBottom: 12}}>
                 {col.name}
               </Text>
-              <ScrollView
+              <FlatList
                 horizontal
+                data={items}
+                keyExtractor={item => item.link}
                 showsHorizontalScrollIndicator={false}
+                removeClippedSubviews
+                initialNumToRender={4}
+                maxToRenderPerBatch={4}
+                windowSize={5}
                 style={{marginHorizontal: -18}}
-                contentContainerStyle={{paddingHorizontal: 18, gap: 13}}>
-                {items.map(item => (
+                contentContainerStyle={{paddingHorizontal: 18, gap: 13}}
+                renderItem={({item}) => (
                   <PosterCard
-                    key={item.link}
                     title={item.title}
                     image={item.poster}
                     rating={item.rating}
@@ -741,8 +761,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       })
                     }
                   />
-                ))}
-              </ScrollView>
+                )}
+              />
             </View>
           );
         })}

@@ -9,9 +9,13 @@ import {
 } from '@react-navigation/native';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
+import {enableFreeze, enableScreens} from 'react-native-screens';
 import BootSplash from 'react-native-bootsplash';
 import mobileAds from 'react-native-google-mobile-ads';
 import '../global.css';
+
+enableScreens(true);
+enableFreeze(true);
 
 import {LumeoThemeProvider, useLumeoTheme} from '../design-system/ThemeProvider';
 import {FloatingPillNav} from '../design-system/components/FloatingPillNav';
@@ -41,7 +45,7 @@ import {ProfileLockModal} from '../features/profiles/ProfileLockModal';
 import {ProviderManagerScreen} from '../features/providers/ProviderManagerScreen';
 import {SourceSwitcherSheet} from '../features/providers/SourceSwitcherSheet';
 import {SearchScreen} from '../features/search/SearchScreen';
-import {SettingsScreen} from '../features/settings/SettingsScreen';
+import {SettingsScreen, type SettingsSubPage} from '../features/settings/SettingsScreen';
 
 type RootStackParamList = {
   Welcome: undefined;
@@ -63,9 +67,62 @@ type RootStackParamList = {
   };
 };
 
+type SettingsStackParamList = {
+  SettingsRoot: undefined;
+  SettingsSub: {page: SettingsSubPage};
+};
+
 const RootStack = createNativeStackNavigator<RootStackParamList>();
+const SettingsStack = createNativeStackNavigator<SettingsStackParamList>();
 const Tab = createBottomTabNavigator();
 const navRef = createNavigationContainerRef<RootStackParamList>();
+
+const SettingsStackNavigator: React.FC<{
+  onOpenProviders: () => void;
+  onOpenDownloadSettings: () => void;
+  onOpenProfiles: () => void;
+}> = React.memo(({onOpenProviders, onOpenDownloadSettings, onOpenProfiles}) => {
+  const theme = useLumeoTheme();
+
+  return (
+    <SettingsStack.Navigator
+      screenOptions={{
+        headerShown: false,
+        animation: 'ios_from_right',
+        gestureEnabled: true,
+        contentStyle: {backgroundColor: theme.bg},
+      }}>
+      <SettingsStack.Screen name="SettingsRoot">
+        {({navigation}) => (
+          <SettingsScreen
+            subPage="root"
+            onNavigateSub={page => {
+              if (page !== 'root') navigation.navigate('SettingsSub', {page});
+            }}
+            onOpenProviders={onOpenProviders}
+            onOpenDownloadSettings={onOpenDownloadSettings}
+            onOpenProfiles={onOpenProfiles}
+          />
+        )}
+      </SettingsStack.Screen>
+      <SettingsStack.Screen name="SettingsSub">
+        {({route, navigation}) => (
+          <SettingsScreen
+            subPage={route.params.page}
+            onNavigateSub={page => {
+              if (page === 'root') navigation.goBack();
+              else navigation.push('SettingsSub', {page});
+            }}
+            onBack={() => navigation.goBack()}
+            onOpenProviders={onOpenProviders}
+            onOpenDownloadSettings={onOpenDownloadSettings}
+            onOpenProfiles={onOpenProfiles}
+          />
+        )}
+      </SettingsStack.Screen>
+    </SettingsStack.Navigator>
+  );
+});
 
 interface TabsNavigatorProps {
   searchSeed: string;
@@ -85,6 +142,8 @@ const TabsNavigator: React.FC<TabsNavigatorProps> = React.memo(
           tabBar={props => <FloatingPillNav {...props} />}
           screenOptions={{
             headerShown: false,
+            lazy: true,
+            freezeOnBlur: true,
             animation: 'fade',
             sceneStyle: {backgroundColor: theme.bg},
           }}>
@@ -130,7 +189,7 @@ const TabsNavigator: React.FC<TabsNavigatorProps> = React.memo(
           </Tab.Screen>
           <Tab.Screen name="SettingsTab">
             {() => (
-              <SettingsScreen
+              <SettingsStackNavigator
                 onOpenProviders={() => navRef.navigate('ProviderManager')}
                 onOpenDownloadSettings={() => navRef.navigate('DownloadSettings')}
                 onOpenProfiles={onOpenProfiles}
@@ -276,7 +335,14 @@ const LumeoShell: React.FC = () => {
           <RootStack.Screen name="DownloadSettings">
             {({navigation}) => <DownloadSettingsScreen onBack={() => navigation.goBack()} />}
           </RootStack.Screen>
-          <RootStack.Screen name="Player" options={{animation: 'fade'}}>
+          <RootStack.Screen
+            name="Player"
+            options={{
+              animation: 'fade',
+              orientation: 'landscape',
+              statusBarHidden: true,
+              navigationBarHidden: true,
+            }}>
             {({route, navigation}) => (
               <PlayerScreen
                 {...route.params}

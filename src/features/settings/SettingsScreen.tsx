@@ -59,13 +59,7 @@ import {
   type SubtitleStyleConfig,
 } from '../../engine/storage/settingsStore';
 
-interface SettingsScreenProps {
-  onOpenProviders: () => void;
-  onOpenDownloadSettings: () => void;
-  onOpenProfiles: () => void;
-}
-
-type SettingsSubPage =
+export type SettingsSubPage =
   | 'root'
   | 'appearance'
   | 'player'
@@ -73,6 +67,15 @@ type SettingsSubPage =
   | 'preferences'
   | 'data'
   | 'about';
+
+interface SettingsScreenProps {
+  subPage?: SettingsSubPage;
+  onNavigateSub?: (page: SettingsSubPage) => void;
+  onBack?: () => void;
+  onOpenProviders: () => void;
+  onOpenDownloadSettings: () => void;
+  onOpenProfiles: () => void;
+}
 
 const AUDIO_OPTIONS = [
   {label: 'Auto (Provider default)', value: 'auto'},
@@ -118,6 +121,9 @@ const SEEK_OPTIONS = [
 const ACCENT_LIST = Object.values(ACCENT_PRESETS);
 
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({
+  subPage: controlledSubPage,
+  onNavigateSub,
+  onBack,
   onOpenProviders,
   onOpenDownloadSettings,
   onOpenProfiles,
@@ -132,7 +138,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const clearHistory = useLibraryStore(s => s.clearHistory);
   const visibleProviders = getVisibleProviders();
 
-  const [subPage, setSubPage] = useState<SettingsSubPage>('root');
+  const [localSubPage, setLocalSubPage] = useState<SettingsSubPage>('root');
+  const subPage = controlledSubPage ?? localSubPage;
+  const setSubPage = (next: SettingsSubPage) => {
+    if (onNavigateSub) {
+      if (next === 'root' && onBack) onBack();
+      else onNavigateSub(next);
+    } else {
+      setLocalSubPage(next);
+    }
+  };
   const [query, setQuery] = useState('');
 
   // Network states
@@ -633,6 +648,21 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   </View>
                 </React.Fragment>
               ))}
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 16}} />
+              <AnimatedPressable
+                scaleTo={0.98}
+                onPress={() => {
+                  settingsStorage.setSeenPlayerGuide(false);
+                  showToast('Player walkthrough will show next time you press Play');
+                }}
+                style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><Info size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15, fontWeight: '700'}}>Replay player gesture guide</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>Show interactive tips on next Play</Text>
+                </View>
+                <ChevronRight size={18} color={theme.muted} />
+              </AnimatedPressable>
             </GlassSurface>
           </Animated.View>
         ) : subPage === 'subtitles' ? (
