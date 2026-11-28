@@ -12,6 +12,10 @@ const RULES = `
 
 # Keep custom native modules (both com.omedvasi.lumeo and dynamic package)
 -keep class com.omedvasi.lumeo.** { *; }
+
+# WebRTC optional native codec bindings (suppress R8 missing class error)
+-dontwarn org.webrtc.Dav1dDecoder$Natives
+-dontwarn org.webrtc.**
 `;
 
 module.exports = function withProguardRules(config) {
