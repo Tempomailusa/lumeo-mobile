@@ -19,6 +19,7 @@ import {syncWarpSettings} from '../engine/network/warpService';
 import {useMiniPlayerStore} from '../engine/player/playbackPrefsStore';
 import {extensionManager} from '../engine/providers/extensionManager';
 import type {EpisodeLink, Post} from '../engine/providers/types';
+import {ADS_ENABLED} from '../features/ads/adManager';
 import {SandboxHost} from '../engine/sandbox/SandboxHost';
 import {WafModal} from '../engine/sandbox/WafModal';
 import {settingsStorage} from '../engine/storage/settingsStore';
@@ -263,7 +264,9 @@ export default function LumeoApp() {
     void syncByeDpiSettings();
     extensionManager.startAutoUpdateLoop();
     const unsubNet = useDownloadStore.getState().initNetworkWatcher();
-    mobileAds().initialize().catch(() => {});
+    if (ADS_ENABLED) {
+      mobileAds().initialize().catch(() => {});
+    }
     return () => {
       extensionManager.stopAutoUpdateLoop();
       unsubNet();

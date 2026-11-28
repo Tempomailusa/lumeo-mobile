@@ -35,7 +35,7 @@ import {useProviderStore} from '../../engine/providers/activeProviderStore';
 import {cacheStorage} from '../../engine/storage/mmkv';
 import {useProfilesStore} from '../../engine/storage/profilesStore';
 import {settingsStorage, type DohPreset} from '../../engine/storage/settingsStore';
-import {isAdFreeActive, unlock24HourAdFreePass} from '../ads/adManager';
+import {ADS_ENABLED, isAdFreeActive, unlock24HourAdFreePass} from '../ads/adManager';
 
 interface SettingsScreenProps {
   onOpenProviders: () => void;
@@ -311,25 +311,29 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             <ChevronRight size={18} color={theme.muted} />
           </Pressable>
 
-          <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
-          <Pressable
-            onPress={async () => {
-              const ok = await unlock24HourAdFreePass();
-              setAdFree(isAdFreeActive());
-              showToast(ok ? 'Unlocked 24h Ad-Free Pass!' : 'Ad reward not completed');
-            }}
-            style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
-            <View style={{width: 38, height: 38, borderRadius: 12, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
-              <Award size={18} color={theme.amberEnd} />
-            </View>
-            <View style={{flex: 1}}>
-              <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>24h Ad-Free Pass</Text>
-              <Text style={{color: theme.muted, fontSize: 12}}>
-                {adFree ? 'Ad-Free pass is currently active' : 'Watch 1 short ad to hide banners for 24h'}
-              </Text>
-            </View>
-            <ChevronRight size={18} color={theme.muted} />
-          </Pressable>
+          {ADS_ENABLED ? (
+            <>
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              <Pressable
+                onPress={async () => {
+                  const ok = await unlock24HourAdFreePass();
+                  setAdFree(isAdFreeActive());
+                  showToast(ok ? 'Unlocked 24h Ad-Free Pass!' : 'Ad reward not completed');
+                }}
+                style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={{width: 38, height: 38, borderRadius: 12, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
+                  <Award size={18} color={theme.amberEnd} />
+                </View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>24h Ad-Free Pass</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>
+                    {adFree ? 'Ad-Free pass is currently active' : 'Watch 1 short ad to hide banners for 24h'}
+                  </Text>
+                </View>
+                <ChevronRight size={18} color={theme.muted} />
+              </Pressable>
+            </>
+          ) : null}
         </GlassSurface>
 
         {/* Preferences */}

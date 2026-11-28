@@ -11,6 +11,9 @@ import {
 } from 'react-native-google-mobile-ads';
 import {settingsStorage} from '../../engine/storage/settingsStore';
 
+/** Global kill-switch: ads remain off (including test ads) until EXPO_PUBLIC_ADS_ENABLED=true */
+export const ADS_ENABLED = process.env.EXPO_PUBLIC_ADS_ENABLED === 'true';
+
 const INTERSTITIAL_COOLDOWN_MS = 12 * 60 * 1000;
 let lastInterstitialShownAt = 0;
 
@@ -27,11 +30,11 @@ export const AD_UNITS = {
 };
 
 export const isAdFreeActive = (): boolean =>
-  Date.now() < settingsStorage.getAdFreeUntil();
+  !ADS_ENABLED || Date.now() < settingsStorage.getAdFreeUntil();
 
 /** Never triggers during playback. Frequency-capped to max 1 per 12 minutes on download start. */
 export const maybeShowDownloadInterstitial = (): void => {
-  if (isAdFreeActive()) return;
+  if (!ADS_ENABLED || isAdFreeActive()) return;
   if (Date.now() - lastInterstitialShownAt < INTERSTITIAL_COOLDOWN_MS) return;
   try {
     const ad = InterstitialAd.createForAdRequest(AD_UNITS.interstitial);
@@ -45,8 +48,9 @@ export const maybeShowDownloadInterstitial = (): void => {
 };
 
 /** Optional 24-hour Ad-Free Pass unlocked by watching 1 rewarded ad */
-export const unlock24HourAdFreePass = (): Promise<boolean> =>
-  new Promise(resolve => {
+export const unlock24HourAdFreePass = (): Promise<boolean> => {
+  if (!ADS_ENABLED) return Promise.resolve(false);
+  return new Promise(resolve => {
     try {
       const rewarded = RewardedAd.createForAdRequest(AD_UNITS.rewarded);
       let earned = false;
@@ -71,9 +75,10 @@ export const unlock24HourAdFreePass = (): Promise<boolean> =>
       resolve(false);
     }
   });
+};
 
 export const NonIntrusiveBanner: React.FC = () => {
-  if (isAdFreeActive()) return null;
+  if (!ADS_ENABLED || isAdFreeActive()) return null;
   return (
     <View style={{alignItems: 'center', marginVertical: 10}}>
       <BannerAd
