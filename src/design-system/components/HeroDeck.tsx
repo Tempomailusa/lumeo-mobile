@@ -13,7 +13,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import LinearGradient from 'react-native-linear-gradient';
-import {Bookmark, Check, Play, Plus} from 'lucide-react-native';
+import {Bookmark, Play, Plus} from 'lucide-react-native';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
 import {useLumeoTheme} from '../ThemeProvider';
 import {settingsStorage} from '../../engine/storage/settingsStore';
@@ -267,7 +267,7 @@ const DeckCardLayer: React.FC<DeckCardLayerProps> = React.memo(
                   }}>
                   {item.saved ? (
                     <>
-                      <Check size={16} color={navActiveText} strokeWidth={2.8} />
+                      <Bookmark size={16} color={navActiveText} fill={navActiveText} strokeWidth={2.2} />
                       <Text style={{color: navActiveText, fontSize: 12.5, fontWeight: '800'}}>
                         Saved
                       </Text>

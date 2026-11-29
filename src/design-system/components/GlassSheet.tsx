@@ -1,6 +1,6 @@
 import React from 'react';
 import {Modal, Pressable, Text, View, type ViewStyle} from 'react-native';
-import Animated, {FadeIn, SlideInDown} from 'react-native-reanimated';
+import Animated, {Easing, FadeIn, SlideInDown} from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useLumeoTheme} from '../ThemeProvider';
 
@@ -30,10 +30,11 @@ export const GlassSheet: React.FC<GlassSheetProps> = ({
       transparent
       animationType="none"
       statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={onClose}>
       <View style={{flex: 1, justifyContent: 'flex-end'}}>
         <Animated.View
-          entering={FadeIn.duration(220)}
+          entering={FadeIn.duration(200)}
           style={{
             position: 'absolute',
             top: 0,
@@ -45,7 +46,7 @@ export const GlassSheet: React.FC<GlassSheetProps> = ({
           <Pressable onPress={onClose} style={{flex: 1}} />
         </Animated.View>
         <Animated.View
-          entering={SlideInDown.springify().damping(22).stiffness(240).mass(0.8)}
+          entering={SlideInDown.duration(240).easing(Easing.out(Easing.cubic))}
           style={[
             {
               backgroundColor: theme.sheet,

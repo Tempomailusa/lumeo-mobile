@@ -532,7 +532,15 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}>
-                  <act.Icon size={20} color={act.active ? theme.navActiveText : theme.text} />
+                  <act.Icon
+                    size={20}
+                    color={act.active ? theme.navActiveText : theme.text}
+                    fill={
+                      act.active && (act.Icon === Bookmark || act.Icon === Bell)
+                        ? theme.navActiveText
+                        : 'transparent'
+                    }
+                  />
                 </View>
                 <Text style={{color: act.active ? theme.text : theme.muted, fontSize: 12, fontWeight: '600'}}>
                   {act.label}
@@ -739,7 +747,7 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
       />
 
       {/* Switch Source Modal */}
-      <Modal visible={showSwitchModal} transparent animationType="slide" statusBarTranslucent onRequestClose={() => setShowSwitchModal(false)}>
+      <Modal visible={showSwitchModal} transparent animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={() => setShowSwitchModal(false)}>
         <View style={{flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'flex-end'}}>
           <View
             style={{
@@ -749,6 +757,7 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
               borderTopWidth: 1,
               borderColor: theme.topHighlight,
               padding: 20,
+              paddingBottom: Math.max(24, insets.bottom + 14),
               maxHeight: '75%',
             }}>
             <View style={{width: 44, height: 5, borderRadius: 3, backgroundColor: theme.border, alignSelf: 'center', marginBottom: 14}} />

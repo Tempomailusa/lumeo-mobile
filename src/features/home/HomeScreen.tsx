@@ -318,6 +318,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     activeProviderValue,
     activeProvider,
     showBookmarkOnHero,
+    saved,
     isSaved,
     toggleSaved,
     onOpenTitle,

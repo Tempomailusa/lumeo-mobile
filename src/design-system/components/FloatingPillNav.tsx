@@ -1,6 +1,7 @@
 import React from 'react';
 import {Pressable, Text, View} from 'react-native';
 import Animated, {
+  Easing,
   FadeIn,
   FadeInDown,
   FadeOut,
@@ -67,7 +68,7 @@ export const FloatingPillNav: React.FC<BottomTabBarProps> = React.memo(
             return (
               <Animated.View
                 key={route.key}
-                layout={LinearTransition.springify().damping(19).stiffness(240)}>
+                layout={LinearTransition.duration(210).easing(Easing.out(Easing.cubic))}>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={meta.label}

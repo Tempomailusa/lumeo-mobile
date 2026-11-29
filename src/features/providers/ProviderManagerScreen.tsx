@@ -709,6 +709,7 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
         transparent
         animationType="slide"
         statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => setSettingsTarget(null)}>
         <View style={{flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'flex-end'}}>
           <View
@@ -719,6 +720,7 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
               borderTopWidth: 1,
               borderColor: theme.topHighlight,
               padding: 20,
+              paddingBottom: Math.max(24, insets.bottom + 14),
               maxHeight: '80%',
             }}>
             <View style={{width: 44, height: 5, borderRadius: 3, backgroundColor: theme.border, alignSelf: 'center', marginBottom: 14}} />
