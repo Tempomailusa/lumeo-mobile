@@ -1,9 +1,8 @@
 import React from 'react';
-import {Image, Text, View} from 'react-native';
+import {Image, Pressable, Text, View} from 'react-native';
 import {Check, Star} from 'lucide-react-native';
 import {useLumeoTheme} from '../ThemeProvider';
 import {RADIUS} from '../tokens';
-import {AnimatedPressable} from './AnimatedPressable';
 
 interface PosterCardProps {
   title: string;
@@ -35,12 +34,15 @@ export const PosterCard: React.FC<PosterCardProps> = React.memo(
     const theme = useLumeoTheme();
 
     return (
-      <AnimatedPressable
+      <Pressable
         onPress={onPress}
         onLongPress={onLongPress}
         onPressOut={onPressOut}
-        scaleTo={0.95}
-        style={{width}}>
+        style={({pressed}) => ({
+          width,
+          opacity: pressed ? 0.86 : 1,
+          transform: [{scale: pressed ? 0.97 : 1}],
+        })}>
         <View
           style={{
             width: '100%',
@@ -148,7 +150,7 @@ export const PosterCard: React.FC<PosterCardProps> = React.memo(
             {subtitle}
           </Text>
         ) : null}
-      </AnimatedPressable>
+      </Pressable>
     );
   },
 );

@@ -411,18 +411,6 @@ export const HeroDeck: React.FC<HeroDeckProps> = React.memo(
       [count, dragX, isAnimating, activeIdxSV],
     );
 
-    const deckScrollStyle = useAnimatedStyle(() => {
-      if (!scrollY) return {};
-      const p = interpolate(scrollY.value, [0, 360], [0, 1], Extrapolation.CLAMP);
-      return {
-        transform: [
-          {translateY: p * 32},
-          {scale: interpolate(p, [0, 1], [1, 0.92], Extrapolation.CLAMP)},
-        ],
-        opacity: interpolate(p, [0, 1], [1, 0.45], Extrapolation.CLAMP),
-      };
-    });
-
     const progressBarStyle = useAnimatedStyle(() => ({
       transform: [{scaleX: Math.max(0.02, dotFill.value)}],
     }));
@@ -434,8 +422,7 @@ export const HeroDeck: React.FC<HeroDeckProps> = React.memo(
     const showSave = settingsStorage.isShowHeroBookmark();
 
     return (
-      <Animated.View
-        style={[{marginTop: 32, alignItems: 'center'}, deckScrollStyle]}>
+      <View style={{marginTop: 32, alignItems: 'center'}}>
         <GestureDetector gesture={panGesture}>
           <View style={{width: CARD_W, height: CARD_H, position: 'relative'}}>
             {deckItems.map((item, idx) => (
@@ -501,7 +488,7 @@ export const HeroDeck: React.FC<HeroDeckProps> = React.memo(
             })}
           </View>
         ) : null}
-      </Animated.View>
+      </View>
     );
   },
 );

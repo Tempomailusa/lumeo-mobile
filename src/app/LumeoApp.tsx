@@ -145,7 +145,7 @@ const TabsNavigator: React.FC<TabsNavigatorProps> = React.memo(
             headerShown: false,
             lazy: true,
             freezeOnBlur: true,
-            animation: 'fade',
+            animation: 'none',
             sceneStyle: {backgroundColor: theme.bg},
           }}>
           <Tab.Screen name="HomeTab">
