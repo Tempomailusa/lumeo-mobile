@@ -25,6 +25,8 @@ import {
   MapPin,
   Play,
   Plus,
+  Sparkles,
+  Star,
   User,
   X,
 } from 'lucide-react-native';
@@ -37,6 +39,7 @@ import {PosterCard} from '../../design-system/components/PosterCard';
 import {PosterRailSkeleton} from '../../design-system/components/Skeleton';
 import {showToast} from '../../design-system/components/ToastHost';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
+import {appAnalytics} from '../../engine/analytics/appAnalytics';
 import {useAutoTranslatedMap, useT} from '../../engine/i18n/i18nStore';
 import {
   fetchAnimeTrending,
@@ -48,6 +51,7 @@ import {useLibraryStore, type HistoryEntry} from '../../engine/library/librarySt
 import {useProviderStore} from '../../engine/providers/activeProviderStore';
 import {providerManager} from '../../engine/providers/providerManager';
 import type {Catalog, Post} from '../../engine/providers/types';
+import {buildSmartPicks, type SmartPickCandidate} from '../../engine/recommendations/smartPicker';
 import {useProfilesStore} from '../../engine/storage/profilesStore';
 import {settingsStorage} from '../../engine/storage/settingsStore';
 import {NonIntrusiveBanner} from '../ads/adManager';
@@ -101,7 +105,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const {activeValue, installed, getActiveProvider} = useProviderStore();
   const activeProvider = getActiveProvider();
   const activeProviderValue = activeProvider?.value || '';
-  const {history, saved, collections, isWatched, isSaved, toggleSaved} = useLibraryStore();
+  const {history, saved, collections, watchedLinks, isWatched, isSaved, toggleSaved} = useLibraryStore();
 
   const [chip, setChip] = useState<string>('All');
   const [heroImage, setHeroImage] = useState<string | undefined>();
@@ -387,9 +391,23 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     [t],
   );
 
+  const smartPicks = useMemo(() => {
+    const historyLinks = new Set(history.map(h => h.link));
+    return buildSmartPicks({
+      providerRows: rows,
+      activeProvider: activeProviderValue,
+      top10Movies,
+      animeTrending,
+      watchedMap: watchedLinks,
+      historyLinks,
+      chipFilter: chip,
+    });
+  }, [rows, activeProviderValue, top10Movies, animeTrending, watchedLinks, history, chip]);
+
   type HomeRailSection =
     | {kind: 'mood'; key: string; title: string; items: PublicMetaItem[]}
     | {kind: 'catalog'; key: string; title: string; filter: string; posts: Post[]}
+    | {kind: 'smart_picks'; key: string; movieOfTheDay: SmartPickCandidate | null; picks: SmartPickCandidate[]}
     | {kind: 'top10'; key: string}
     | {kind: 'anime'; key: string}
     | {kind: 'collection'; key: string; id: string; name: string; items: typeof saved};
@@ -404,7 +422,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         items: moodMatches,
       });
     }
-    for (const cat of filteredCatalogs) {
+    let smartInserted = false;
+    const hasSmartContent = Boolean(smartPicks.movieOfTheDay || smartPicks.picks.length > 0);
+    filteredCatalogs.forEach((cat, idx) => {
       const posts = rows[cat.filter] || [];
       if (posts.length > 0) {
         out.push({
@@ -414,7 +434,24 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           filter: cat.filter,
           posts,
         });
+        if (idx === 0 && hasSmartContent && !smartInserted) {
+          out.push({
+            kind: 'smart_picks',
+            key: 'smart_picks',
+            movieOfTheDay: smartPicks.movieOfTheDay,
+            picks: smartPicks.picks,
+          });
+          smartInserted = true;
+        }
       }
+    });
+    if (!smartInserted && hasSmartContent) {
+      out.push({
+        kind: 'smart_picks',
+        key: 'smart_picks',
+        movieOfTheDay: smartPicks.movieOfTheDay,
+        picks: smartPicks.picks,
+      });
     }
     if (activeProvider && top10Movies.length > 0) {
       out.push({kind: 'top10', key: 'top10'});
@@ -440,6 +477,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     homeChipLabel,
     filteredCatalogs,
     rows,
+    smartPicks,
     activeProvider,
     top10Movies.length,
     chip,
@@ -931,6 +969,178 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     />
                   )}
                 />
+              </View>
+            );
+          }
+
+          if (sec.kind === 'smart_picks') {
+            const openPick = (pick: SmartPickCandidate, slot: 'movie_of_the_day' | 'selected_for_you') => {
+              appAnalytics.track('smart_pick_click', {
+                title: pick.cleanTitle,
+                slot,
+                media_type: pick.mediaType,
+                reason: pick.reason,
+              });
+              if (pick.isDiscovery) {
+                onSearchTitle(pick.cleanTitle);
+              } else {
+                onOpenTitle({
+                  link: pick.link,
+                  provider: pick.provider,
+                  poster: pick.poster,
+                  title: pick.title,
+                });
+              }
+            };
+            const spot = sec.movieOfTheDay;
+            return (
+              <View style={{marginTop: 28, gap: 16}}>
+                {spot ? (
+                  <View>
+                    <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10}}>
+                      <View style={{flexDirection: 'row', alignItems: 'center', gap: 7}}>
+                        <Sparkles size={17} color={theme.amberEnd} />
+                        <Text style={{color: theme.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.3}}>
+                          Movie of the Day
+                        </Text>
+                      </View>
+                      <Text style={{color: theme.muted, fontSize: 12, fontWeight: '600'}}>
+                        {spot.reason}
+                      </Text>
+                    </View>
+
+                    <AnimatedPressable
+                      scaleTo={0.985}
+                      onPress={() => openPick(spot, 'movie_of_the_day')}
+                      onLongPress={() =>
+                        openCardPreview({
+                          title: spot.cleanTitle,
+                          poster: spot.poster,
+                          subtitle: spot.reason,
+                          rating: spot.rating,
+                          link: spot.isDiscovery ? undefined : spot.link,
+                          provider: spot.isDiscovery ? undefined : spot.provider,
+                          isDiscovery: spot.isDiscovery,
+                        })
+                      }
+                      onPressOut={dismissHoldPreview}>
+                      <GlassSurface
+                        strong
+                        radius={26}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          padding: 12,
+                          gap: 14,
+                          borderColor: theme.topHighlight,
+                        }}>
+                        {spot.poster ? (
+                          <Image
+                            source={{uri: spot.poster}}
+                            style={{width: 78, height: 112, borderRadius: 16}}
+                            resizeMode="cover"
+                          />
+                        ) : null}
+                        <View style={{flex: 1, gap: 6}}>
+                          <View
+                            style={{
+                              alignSelf: 'flex-start',
+                              paddingHorizontal: 9,
+                              paddingVertical: 3,
+                              borderRadius: 999,
+                              backgroundColor: theme.accentSoft,
+                              borderWidth: 1,
+                              borderColor: `${theme.amberEnd}55`,
+                            }}>
+                            <Text style={{color: theme.amberEnd, fontSize: 10.5, fontWeight: '800', letterSpacing: 0.4}}>
+                              TODAY'S PICK
+                            </Text>
+                          </View>
+                          <Text numberOfLines={2} style={{color: theme.text, fontSize: 16.5, fontWeight: '800', letterSpacing: -0.2}}>
+                            {visiblePostTitleMap[spot.title] || spot.cleanTitle}
+                          </Text>
+                          <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
+                            {spot.rating ? (
+                              <View style={{flexDirection: 'row', alignItems: 'center', gap: 4}}>
+                                <Star size={12} color={theme.star} fill={theme.star} />
+                                <Text style={{color: theme.text, fontSize: 12.5, fontWeight: '700'}}>
+                                  {spot.rating}
+                                </Text>
+                              </View>
+                            ) : null}
+                            <Text numberOfLines={1} style={{color: theme.muted, fontSize: 12, fontWeight: '600', flex: 1}}>
+                              {spot.genres?.slice(0, 2).join(' · ') || spot.year || spot.mediaType.toUpperCase()}
+                            </Text>
+                          </View>
+                        </View>
+                        <View
+                          style={{
+                            width: 40,
+                            height: 40,
+                            borderRadius: 20,
+                            backgroundColor: theme.navActiveBg,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}>
+                          <Play size={16} color={theme.navActiveText} fill={theme.navActiveText} />
+                        </View>
+                      </GlassSurface>
+                    </AnimatedPressable>
+                  </View>
+                ) : null}
+
+                {sec.picks.length > 0 ? (
+                  <View>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        justifyContent: 'space-between',
+                        alignItems: 'baseline',
+                        marginBottom: 12,
+                      }}>
+                      <Text style={{color: theme.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.3}}>
+                        Selected for You
+                      </Text>
+                      <Text style={{color: theme.muted, fontSize: 12.5, fontWeight: '600'}}>
+                        {sec.picks.length} titles
+                      </Text>
+                    </View>
+                    <FlatList
+                      horizontal
+                      data={sec.picks}
+                      keyExtractor={p => `smart_${p.id}`}
+                      getItemLayout={posterItemLayout}
+                      showsHorizontalScrollIndicator={false}
+                      initialNumToRender={4}
+                      maxToRenderPerBatch={4}
+                      windowSize={5}
+                      style={{marginHorizontal: -18}}
+                      contentContainerStyle={{paddingHorizontal: 18, gap: 13}}
+                      renderItem={({item: pick}) => (
+                        <PosterCard
+                          title={visiblePostTitleMap[pick.title] || pick.cleanTitle}
+                          image={pick.poster}
+                          rating={pick.rating}
+                          subtitle={pick.reason}
+                          watched={isWatched(pick.link)}
+                          onPress={() => openPick(pick, 'selected_for_you')}
+                          onLongPress={() =>
+                            openCardPreview({
+                              title: visiblePostTitleMap[pick.title] || pick.cleanTitle,
+                              poster: pick.poster,
+                              subtitle: pick.reason,
+                              rating: pick.rating,
+                              link: pick.isDiscovery ? undefined : pick.link,
+                              provider: pick.isDiscovery ? undefined : pick.provider,
+                              isDiscovery: pick.isDiscovery,
+                            })
+                          }
+                          onPressOut={dismissHoldPreview}
+                        />
+                      )}
+                    />
+                  </View>
+                ) : null}
               </View>
             );
           }

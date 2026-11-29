@@ -2,6 +2,7 @@ import {create} from 'zustand';
 import {DeviceEventEmitter, NativeModules, Platform} from 'react-native';
 import * as RNFS from '@dr.pogodin/react-native-fs';
 import NetInfo from '@react-native-community/netinfo';
+import {appAnalytics} from '../analytics/appAnalytics';
 import {appStorage} from '../storage/mmkv';
 import {settingsStorage} from '../storage/settingsStore';
 
@@ -99,11 +100,25 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
     const next = [...get().items, task];
     persist(next);
     set({items: next});
+    appAnalytics.track('download_start', {
+      title: payload.seriesTitle || payload.title,
+      provider: payload.provider,
+      media_type: payload.kind,
+      quality: payload.quality,
+    });
     void startNextQueued(get, set);
   },
 
   pauseItem: id => {
     const item = get().items.find(i => i.id === id);
+    if (item) {
+      appAnalytics.track('download_pause', {
+        title: item.seriesTitle || item.title,
+        provider: item.provider,
+        media_type: item.kind,
+        progress_pct: Math.round(item.progress || 0),
+      });
+    }
     const rnfsJob = activeRnfsJobIds.get(id);
     if (rnfsJob !== undefined) {
       try {
@@ -222,6 +237,16 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
           }
         : i,
     );
+    const completedItem = next.find(i => i.id === id);
+    if (completedItem) {
+      appAnalytics.track('download_complete', {
+        title: completedItem.seriesTitle || completedItem.title,
+        provider: completedItem.provider,
+        media_type: completedItem.kind,
+        quality: completedItem.quality,
+        bytes: completedItem.totalBytes || totalBytes,
+      });
+    }
     persist(next);
     set({items: next});
     void startNextQueued(get, set);
@@ -231,6 +256,15 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
     activeRnfsJobIds.delete(id);
     activeNativeJobs.delete(id);
     lastProgressTickAt.delete(id);
+    const failedItem = get().items.find(i => i.id === id);
+    if (failedItem) {
+      appAnalytics.track('download_fail', {
+        title: failedItem.seriesTitle || failedItem.title,
+        provider: failedItem.provider,
+        media_type: failedItem.kind,
+        error,
+      });
+    }
     const next = get().items.map(i =>
       i.id === id ? {...i, status: 'failed' as const, error, speedBps: 0} : i,
     );

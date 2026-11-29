@@ -16,6 +16,7 @@ import {GlassSheet} from '../../design-system/components/GlassSheet';
 import {GlassSurface} from '../../design-system/components/GlassSurface';
 import {PosterCard} from '../../design-system/components/PosterCard';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
+import {appAnalytics} from '../../engine/analytics/appAnalytics';
 import {useAutoTranslatedMap, useT} from '../../engine/i18n/i18nStore';
 import {
   fetchImdbSuggestions,
@@ -25,6 +26,7 @@ import {
 import {useProviderStore} from '../../engine/providers/activeProviderStore';
 import {providerManager} from '../../engine/providers/providerManager';
 import type {Post} from '../../engine/providers/types';
+import {recordTasteSignal} from '../../engine/recommendations/smartPicker';
 import {appStorage} from '../../engine/storage/mmkv';
 import {NonIntrusiveBanner} from '../ads/adManager';
 
@@ -133,6 +135,12 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
         }),
       );
       setResults(merged);
+      recordTasteSignal({signal: 'search', title: clean});
+      appAnalytics.track('search_query', {
+        query: clean,
+        result_count: merged.length,
+        provider_count: providers.length,
+      });
     } finally {
       setSearching(false);
     }

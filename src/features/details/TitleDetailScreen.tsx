@@ -38,6 +38,7 @@ import {RadioPickerSheet} from '../../design-system/components/RadioPickerSheet'
 import {ShimmerBox} from '../../design-system/components/Skeleton';
 import {showToast} from '../../design-system/components/ToastHost';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
+import {appAnalytics} from '../../engine/analytics/appAnalytics';
 import {useDownloadStore} from '../../engine/downloader/downloadStore';
 import {
   useAutoTranslatedMap,
@@ -48,7 +49,14 @@ import {useLibraryStore} from '../../engine/library/libraryStore';
 import {fetchTitleExtras} from '../../engine/metadata/publicMetadata';
 import {useProviderStore} from '../../engine/providers/activeProviderStore';
 import {providerManager} from '../../engine/providers/providerManager';
+import {
+  cleanMediaTitle,
+  extractSearchIdentity,
+  MIN_SWITCH_SOURCE_SCORE,
+  scoreSourceMatch,
+} from '../../engine/providers/sourceMatcher';
 import type {EpisodeLink, LinkGroup, MediaInfo} from '../../engine/providers/types';
+import {recordTasteSignal} from '../../engine/recommendations/smartPicker';
 import {settingsStorage} from '../../engine/storage/settingsStore';
 import {maybeShowDownloadInterstitial} from '../ads/adManager';
 
@@ -57,14 +65,6 @@ const fmtDurationShort = (sec: number) => {
   const m = Math.floor(s / 60);
   const r = s % 60;
   return `${m}:${String(r).padStart(2, '0')}`;
-};
-
-const cleanMediaTitle = (raw?: string): string => {
-  if (!raw) return '';
-  return raw
-    .replace(/\s*[\[(]?(?:1080p|720p|480p|2160p|4K|UHD|HD|WEB-?DL|WEBRip|BluRay|HDRip|Dual Audio|Hindi Dubbed|Hindi|English|Complete|Season \d+|S\d{2}|Full Movie|Download).*$/i, '')
-    .replace(/\s+/g, ' ')
-    .trim() || raw.trim();
 };
 
 const parseSeasonEpNums = (epTitle: string, groupTitle?: string) => {
@@ -155,7 +155,8 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
   >([]);
   const {t} = useT();
   const [showSwitchModal, setShowSwitchModal] = useState(false);
-  const [altMatches, setAltMatches] = useState<Array<{title: string; link: string; poster: string; provider: string; providerName: string}>>([]);
+  const [altMatches, setAltMatches] = useState<Array<{title: string; link: string; poster: string; provider: string; providerName: string; year?: string; score: number}>>([]);
+  const [switchSearchTarget, setSwitchSearchTarget] = useState('');
   const [loadingSwitch, setLoadingSwitch] = useState(false);
   const [showCollectionModal, setShowCollectionModal] = useState(false);
 
@@ -167,6 +168,20 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
         link,
       });
       setInfo(data);
+      const effectiveTitle = cleanMediaTitle(data.title) || cleanMediaTitle(fallbackTitle) || '';
+      recordTasteSignal({
+        signal: 'open',
+        title: data.title || fallbackTitle,
+        tags: data.tags,
+        mediaType: data.type,
+        synopsis: data.synopsis,
+      });
+      appAnalytics.track('title_open', {
+        title: effectiveTitle || data.title || fallbackTitle || 'Unknown',
+        provider,
+        media_type: data.type || 'movie',
+        has_imdb: Boolean(data.imdbId),
+      });
       if (data.imdbId) {
         const mediaKind = data.type === 'series' ? 'series' : 'movie';
         fetchTitleExtras(data.imdbId, mediaKind)
@@ -456,31 +471,94 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
   };
 
   const handleSwitchProvider = async () => {
+    const rawTarget = info?.title || fallbackTitle || rawDisplayTitle;
+    const identity = extractSearchIdentity(
+      rawTarget,
+      info?.type === 'series' ? 'series' : 'movie',
+    );
+    setSwitchSearchTarget(identity.query);
     setShowSwitchModal(true);
     setLoadingSwitch(true);
     setAltMatches([]);
-    const list: typeof altMatches = [];
+
+    const candidates: Array<{
+      title: string;
+      link: string;
+      poster: string;
+      provider: string;
+      providerName: string;
+      year?: string;
+      score: number;
+    }> = [];
     const others = getVisibleProviders().filter(p => p.value !== provider);
+
     await Promise.allSettled(
       others.map(async p => {
-        const hits = await providerManager.getSearchPosts({
+        const primaryHits = await providerManager.getSearchPosts({
           providerValue: p.value,
-          searchQuery: rawDisplayTitle,
+          searchQuery: identity.query,
           page: 1,
         });
-        hits.slice(0, 2).forEach(h =>
-          list.push({
-            title: h.title,
-            link: h.link,
-            poster: h.image,
+
+        let matched = primaryHits
+          .map(h => ({
+            hit: h,
+            score: scoreSourceMatch(rawTarget, h.title, {
+              targetYear: identity.year,
+              candidateYear: h.year,
+            }),
+          }))
+          .filter(x => x.score >= MIN_SWITCH_SOURCE_SCORE);
+
+        // Retry shorter title stem ONLY if full cleaned query found zero qualifying matches
+        if (
+          matched.length === 0 &&
+          identity.shortQuery.length >= 4 &&
+          identity.shortQuery.toLowerCase() !== identity.query.toLowerCase()
+        ) {
+          const fallbackHits = await providerManager.getSearchPosts({
+            providerValue: p.value,
+            searchQuery: identity.shortQuery,
+            page: 1,
+          });
+          matched = fallbackHits
+            .map(h => ({
+              hit: h,
+              score: scoreSourceMatch(rawTarget, h.title, {
+                targetYear: identity.year,
+                candidateYear: h.year,
+              }),
+            }))
+            .filter(x => x.score >= MIN_SWITCH_SOURCE_SCORE);
+        }
+
+        const seenLinks = new Set<string>();
+        matched.sort((a, b) => b.score - a.score);
+        for (const item of matched) {
+          if (seenLinks.has(item.hit.link)) continue;
+          seenLinks.add(item.hit.link);
+          candidates.push({
+            title: cleanMediaTitle(item.hit.title) || item.hit.title,
+            link: item.hit.link,
+            poster: item.hit.image,
             provider: p.value,
             providerName: p.display_name,
-          }),
-        );
+            year: item.hit.year,
+            score: item.score,
+          });
+          if (seenLinks.size >= 2) break;
+        }
       }),
     );
-    setAltMatches(list);
+
+    candidates.sort((a, b) => b.score - a.score);
+    setAltMatches(candidates);
     setLoadingSwitch(false);
+    appAnalytics.track('source_switch', {
+      from_provider: provider,
+      title: identity.query,
+      matches_found: candidates.length,
+    });
   };
 
   const dynamicAccent = settingsStorage.isDynamicTitleAccent();
@@ -641,6 +719,14 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                     {link, title: displayTitle, poster: displayPoster || '', provider},
                     episodes.length,
                   );
+                  if (nowFol) {
+                    recordTasteSignal({
+                      signal: 'follow',
+                      title: info?.title || displayTitle,
+                      tags: info?.tags,
+                      mediaType: info?.type,
+                    });
+                  }
                   showToast(nowFol ? 'You will get episode updates' : 'Unfollowed');
                 },
               },
@@ -679,6 +765,14 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                     type: info?.type,
                     rating: info?.rating,
                   });
+                  if (nowSaved) {
+                    recordTasteSignal({
+                      signal: 'save',
+                      title: info?.title || displayTitle,
+                      tags: info?.tags,
+                      mediaType: info?.type,
+                    });
+                  }
                   showToast(nowSaved ? 'Saved to Library' : 'Removed from Library');
                 },
                 onLongPress: () => setShowCollectionModal(true),
@@ -1091,15 +1185,27 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
             {loadingSwitch ? (
               <ActivityIndicator size="large" color={theme.text} style={{marginVertical: 28}} />
             ) : altMatches.length === 0 ? (
-              <Text style={{color: theme.muted, fontSize: 14, marginBottom: 20}}>
-                No matches found on other installed providers.
-              </Text>
+              <View style={{paddingVertical: 14, gap: 6}}>
+                <Text style={{color: theme.text, fontSize: 15, fontWeight: '700'}}>
+                  No matching source found
+                </Text>
+                <Text style={{color: theme.muted, fontSize: 13.5, lineHeight: 19, marginBottom: 12}}>
+                  {switchSearchTarget
+                    ? `No other installed provider has a matching entry for "${switchSearchTarget}". Install additional Hindi/Bollywood or multi-server extensions in Provider Manager to compare more sources.`
+                    : 'No matches found on other installed providers.'}
+                </Text>
+              </View>
             ) : (
               <ScrollView contentContainerStyle={{gap: 10, paddingBottom: 20}}>
                 {altMatches.map((m, idx) => (
                   <Pressable
                     key={`${m.provider}_${idx}`}
                     onPress={() => {
+                      appAnalytics.track('source_switch', {
+                        from_provider: provider,
+                        selected_provider: m.provider,
+                        title: m.title,
+                      });
                       setShowSwitchModal(false);
                       onOpenOtherTitle({
                         link: m.link,
@@ -1117,7 +1223,7 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                           {m.title}
                         </Text>
                         <Text style={{color: theme.muted, fontSize: 12.5, fontWeight: '700', marginTop: 3}}>
-                          {m.providerName}
+                          {m.providerName}{m.year ? ` · ${m.year}` : ''}
                         </Text>
                       </View>
                     </GlassSurface>

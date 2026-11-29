@@ -28,6 +28,7 @@ import {AnimatedPressable} from '../../design-system/components/AnimatedPressabl
 import {GlassSurface} from '../../design-system/components/GlassSurface';
 import {GlassToggle} from '../../design-system/components/GlassToggle';
 import {showToast} from '../../design-system/components/ToastHost';
+import {appAnalytics} from '../../engine/analytics/appAnalytics';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
 import {useT} from '../../engine/i18n/i18nStore';
 import {extensionManager} from '../../engine/providers/extensionManager';
@@ -139,6 +140,10 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
     try {
       await extensionManager.installProvider(item);
       refreshActiveStore();
+      appAnalytics.track('provider_install', {
+        provider: item.value,
+        repo: item.source?.author || 'custom',
+      });
       showToast(`${item.display_name} installed`);
     } catch (e: any) {
       showToast(e?.message || `Failed to install ${item.display_name}`);

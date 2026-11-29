@@ -12,7 +12,7 @@
 
   <p>
     <a href="https://github.com/Tempomailusa/lumeo-mobile/releases/latest">
-      <img src="https://img.shields.io/badge/Release-v1.0.1-FFB52E?style=for-the-badge&logo=android&logoColor=0B0C10&labelColor=14161D" alt="Release v1.0.1" />
+      <img src="https://img.shields.io/badge/Release-v1.0.2-FFB52E?style=for-the-badge&logo=android&logoColor=0B0C10&labelColor=14161D" alt="Release v1.0.2" />
     </a>
     <a href="https://github.com/Tempomailusa/lumeo-mobile/stargazers">
       <img src="https://img.shields.io/github/stars/Tempomailusa/lumeo-mobile?style=for-the-badge&logo=github&color=FFE45C&labelColor=14161D" alt="GitHub Stars" />
@@ -27,7 +27,7 @@
 
   <p>
     <a href="https://github.com/Tempomailusa/lumeo-mobile/releases/latest">
-      <img src="https://img.shields.io/badge/Download_APK_(Universal)-v1.0.1-14161D?style=for-the-badge&logo=googleplay&logoColor=FFB52E" alt="Download Lumeo v1.0.1 APK" />
+      <img src="https://img.shields.io/badge/Download_APK_(Universal)-v1.0.2-14161D?style=for-the-badge&logo=googleplay&logoColor=FFB52E" alt="Download Lumeo v1.0.2 APK" />
     </a>
     &nbsp;
     <a href="https://github.com/Tempomailusa/lumeo-cast-web">
@@ -42,7 +42,7 @@
   <p>
     <a href="#highlights">Features</a> &bull;
     <a href="#screens">Real Emulator Screens</a> &bull;
-    <a href="#whats-new-in-v101">What's New in v1.0.1</a> &bull;
+    <a href="#whats-new-in-v102">What's New in v1.0.2</a> &bull;
     <a href="#ecosystem">Ecosystem</a> &bull;
     <a href="#build-from-source">Build from Source</a> &bull;
     <a href="#support">Support</a>
@@ -63,40 +63,32 @@
 
 ---
 
-<a id="whats-new-in-v101"></a>
-## What's New in `v1.0.1`
+<a id="whats-new-in-v102"></a>
+## What's New in `v1.0.2`
 
 <table>
   <thead>
     <tr>
       <th width="28%">Release Area</th>
-      <th width="72%">Changelog & Improvements</th>
+      <th width="72%">Changelog &amp; Improvements</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td><strong>Custom Brand &amp; Splash</strong></td>
-      <td>New obsidian-and-amber star-with-play-cutout launcher icon across every Android density, dark BootSplash (<code>#0B0C10</code>), and 60fps Reanimated launch sequence with micro-star sparkles and staggered <code>L u m e o</code> glyph reveal.</td>
+      <td><strong>Accurate Switch Source Matching</strong></td>
+      <td>Cleaned release noise (resolution, codecs, audio tags, region tags) and added strict multi-provider similarity scoring so switching sources on Bollywood or regional titles always finds true alternate streams instead of unrelated fallback cards.</td>
     </tr>
     <tr>
-      <td><strong>Discover &amp; Smooth Bar</strong></td>
-      <td>Refined bottom pill navigation (<code>60fps</code> eased transitions without rubber-band jitter) and balanced bottom inset spacing. Tapping any Continue Watching card now opens the Title Detail view cleanly instead of jumping straight into playback.</td>
+      <td><strong>Smart Picker (Movie of the Day &amp; Selected for You)</strong></td>
+      <td>Zero-prompt, privacy-preserving on-device taste ranking powers a daily <strong>Movie of the Day</strong> spotlight card and personalized <strong>Selected for You</strong> rail tailored naturally from what you open, bookmark, and watch.</td>
     </tr>
     <tr>
-      <td><strong>35 Languages + Auto-Translate</strong></td>
-      <td>Full pre-bundled UI localization across <strong>35 languages</strong> (including Hindi, Arabic RTL, Spanish, French, Japanese, Korean, German, Portuguese, Russian, Bengali, Urdu, Indonesian, and more) with automatic rate-limited provider metadata translation.</td>
+      <td><strong>Anonymous Telemetry &amp; Control</strong></td>
+      <td>Added lightweight batched session, funnel drop-off, playback completion, and download analytics with a clear opt-out toggle in <strong>Settings &rarr; Preferences &rarr; Usage analytics</strong>.</td>
     </tr>
     <tr>
-      <td><strong>Episode Cards &amp; Quality Picker</strong></td>
-      <td>Added inline <strong>Find episode</strong> search, compact episode cards with server thumbnails, batch Download All / Mark All actions, plus in-player video quality selector (<code>Auto / 1080p / 720p / 480p</code>) for movies and series alike.</td>
-    </tr>
-    <tr>
-      <td><strong>Reliable Downloads</strong></td>
-      <td>Fixed active pause/resume state syncing between detail screens and the Downloads queue using HTTP byte-range resumes (<code>Range: bytes=N-</code>) without losing queued progress.</td>
-    </tr>
-    <tr>
-      <td><strong>About &amp; Direct Support</strong></td>
-      <td>Dedicated developer card for <strong>Mo Waseem</strong> with 1-tap <strong>Open with UPI app</strong> (<code>mowaseem8085-1@okaxis</code>), copyable UPI pill, and direct <strong>Pay on website</strong> flow at <a href="https://tempomailusa.com/pay">tempomailusa.com/pay</a>.</td>
+      <td><strong>Custom Brand &amp; Animated Splash</strong></td>
+      <td>Amber star-with-play-cutout launcher icon across Android &amp; Android TV, dark BootSplash (<code>#0B0C10</code>), smooth eased bottom bar navigation, 35 pre-bundled languages, byte-range download pause/resume, and UPI/Web support links.</td>
     </tr>
   </tbody>
 </table>
@@ -161,7 +153,7 @@
     <tr>
       <td><a href="https://github.com/Tempomailusa/lumeo-mobile"><code>lumeo-mobile</code></a></td>
       <td>Android &amp; Android TV player, downloader, and provider runtime</td>
-      <td><a href="https://github.com/Tempomailusa/lumeo-mobile/releases/latest"><strong>v1.0.1 Live</strong></a></td>
+      <td><a href="https://github.com/Tempomailusa/lumeo-mobile/releases/latest"><strong>v1.0.2 Live</strong></a></td>
     </tr>
     <tr>
       <td><a href="https://github.com/Tempomailusa/lumeo-providers"><code>lumeo-providers</code></a></td>

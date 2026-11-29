@@ -21,6 +21,7 @@ import {LumeoThemeProvider, useLumeoTheme} from '../design-system/ThemeProvider'
 import {FloatingPillNav} from '../design-system/components/FloatingPillNav';
 import {LumeoSplashOverlay} from '../design-system/components/LumeoSplashOverlay';
 import {ToastHost} from '../design-system/components/ToastHost';
+import {appAnalytics} from '../engine/analytics/appAnalytics';
 import {useDownloadStore} from '../engine/downloader/downloadStore';
 import {checkFollowedShowsForUpdates} from '../engine/library/followedCheckService';
 import {syncByeDpiSettings} from '../engine/network/byeDpiService';
@@ -301,6 +302,14 @@ const LumeoShell: React.FC = () => {
         theme={navTheme}
         onReady={() => {
           BootSplash.hide({fade: true}).catch(() => {});
+        }}
+        onStateChange={() => {
+          try {
+            const current = navRef.getCurrentRoute();
+            if (current?.name) {
+              appAnalytics.trackScreen(current.name);
+            }
+          } catch {}
         }}>
         <RootStack.Navigator
           initialRouteName={initialRoute}
@@ -415,6 +424,7 @@ const LumeoShell: React.FC = () => {
 
 export default function LumeoApp() {
   useEffect(() => {
+    appAnalytics.init();
     void syncDohSettings();
     void syncWarpSettings();
     void syncByeDpiSettings();

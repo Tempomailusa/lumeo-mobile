@@ -172,6 +172,10 @@ export const settingsStorage = {
   getTmdbApiKey: () => appStorage.getString('lumeo.tmdbKey') || '',
   setTmdbApiKey: (v: string) => appStorage.setString('lumeo.tmdbKey', v),
 
+  // Anonymous Usage Diagnostics / Analytics
+  isAnalyticsEnabled: () => appStorage.getBool('lumeo.analyticsEnabled', true),
+  setAnalyticsEnabled: (v: boolean) => appStorage.setBool('lumeo.analyticsEnabled', v),
+
   // Ads Rewarded Pass
   getAdFreeUntil: () => Number(appStorage.getString('lumeo.adFreeUntil') || '0'),
   setAdFreeUntil: (ts: number) => appStorage.setString('lumeo.adFreeUntil', String(ts)),

@@ -79,6 +79,7 @@ import {GlassSurface} from '../../design-system/components/GlassSurface';
 import {GlassToggle} from '../../design-system/components/GlassToggle';
 import {showToast} from '../../design-system/components/ToastHost';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
+import {appAnalytics} from '../../engine/analytics/appAnalytics';
 import {castService} from '../../engine/cast/castService';
 import {useDownloadStore} from '../../engine/downloader/downloadStore';
 import {translateSubtitleFileToVtt} from '../../engine/i18n/autoTranslator';
@@ -93,6 +94,7 @@ import {
 } from '../../engine/player/playbackPrefsStore';
 import {providerManager} from '../../engine/providers/providerManager';
 import type {EpisodeLink, Stream} from '../../engine/providers/types';
+import {recordTasteSignal} from '../../engine/recommendations/smartPicker';
 import {settingsStorage} from '../../engine/storage/settingsStore';
 
 interface PlayerScreenProps {
@@ -491,6 +493,15 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
         );
         const finalStreams = filtered.length > 0 ? filtered : list;
         setStreams(finalStreams);
+        appAnalytics.track('play_start', {
+          title,
+          provider,
+          media_type: type,
+          quality: finalStreams[0]?.quality || 'Auto',
+          is_offline:
+            provider === 'local' ||
+            Boolean(finalStreams[0]?.link?.startsWith('file://')),
+        });
 
         if (settingsStorage.isExternalPlayer() && finalStreams[0]?.link) {
           void Linking.openURL(finalStreams[0].link).catch(() => {});
@@ -519,6 +530,41 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
       cancelled = true;
     };
   }, [provider, episodeLink, type, title, episodeTitle, poster]);
+
+  // Track playback duration, drop-off %, and silent local taste reinforcement on exit
+  useEffect(() => {
+    return () => {
+      const watchedSec = Math.max(0, Math.round(positionRef.current - resumePosRef.current));
+      const durSec = Math.max(0, Math.round(durationRef.current));
+      const completionPct =
+        durSec > 0 ? Math.min(100, Math.round((positionRef.current / durSec) * 100)) : 0;
+
+      appAnalytics.track('play_exit', {
+        title,
+        provider,
+        media_type: type,
+        watched_sec: watchedSec,
+        duration_sec: durSec,
+        completion_pct: completionPct,
+        exit_reason: completionPct >= 90 ? 'completed' : 'back',
+      });
+
+      if (completionPct >= 25 || watchedSec >= 120) {
+        recordTasteSignal({
+          signal: 'watch',
+          title,
+          mediaType: type,
+          progressRatio: completionPct / 100,
+        });
+      } else if (watchedSec >= 8 && completionPct < 10) {
+        recordTasteSignal({
+          signal: 'bounce',
+          title,
+          mediaType: type,
+        });
+      }
+    };
+  }, [title, provider, type]);
 
   // Auto-hide controls after 4.5s
   const resetControlsTimer = useCallback(() => {

@@ -249,6 +249,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [holdOnlyWhile, setHoldOnlyWhile] = useState(() => settingsStorage.isHoldOnlyWhileHolding());
   const [skipWebview, setSkipWebview] = useState(() => settingsStorage.isSkipWebView());
   const [extDownloader, setExtDownloader] = useState(() => settingsStorage.isExternalDownloader());
+  const [analyticsEnabled, setAnalyticsEnabled] = useState(() => settingsStorage.isAnalyticsEnabled());
 
   // Player states
   const [audioLang, setAudioLang] = useState(() => settingsStorage.getPreferredAudioLang());
@@ -541,7 +542,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   {label: t('navDownloads'), sub: t('downloadsSub'), Icon: Download, onPress: onOpenDownloadSettings},
                   {label: t('preferences'), sub: t('preferencesSub'), Icon: SlidersHorizontal, onPress: () => setSubPage('preferences')},
                   {label: t('dataManagement'), sub: t('dataManagementSub'), Icon: Database, onPress: () => setSubPage('data')},
-                  {label: t('aboutLumeo'), sub: 'v1.0.1', Icon: Info, onPress: () => setSubPage('about')},
+                  {label: t('aboutLumeo'), sub: 'v1.0.2', Icon: Info, onPress: () => setSubPage('about')},
                 ]
                   .filter(r => matches(`${r.label} ${r.sub}`))
                   .map((row, idx) => (
@@ -1134,6 +1135,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 {label: t('autoUpdateProviders'), sub: t('autoUpdateProvidersSub'), Icon: RefreshCw, val: autoUpd, set: (v: boolean) => { setAutoUpd(v); settingsStorage.setAutoUpdateProviders(v); }},
                 {label: t('skipWebView'), sub: t('skipWebViewSub'), Icon: Globe, val: skipWebview, set: (v: boolean) => { setSkipWebview(v); settingsStorage.setSkipWebView(v); }},
                 {label: t('externalDownloader'), sub: t('externalDownloaderSub'), Icon: Download, val: extDownloader, set: (v: boolean) => { setExtDownloader(v); settingsStorage.setExternalDownloader(v); }},
+                {label: 'Usage analytics', sub: 'Anonymous crash, playback & download metrics', Icon: Database, val: analyticsEnabled, set: (v: boolean) => { setAnalyticsEnabled(v); settingsStorage.setAnalyticsEnabled(v); }},
               ].map((item, idx) => (
                 <React.Fragment key={item.label}>
                   {idx > 0 ? <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} /> : null}
@@ -1795,7 +1797,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 <View style={iconBoxStyle}><Info size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
                   <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Version</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>Lumeo v1.0.1 · Apache 2.0 Core</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>Lumeo v1.0.2 · Apache 2.0 Core</Text>
                 </View>
               </View>
               <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
@@ -1807,8 +1809,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   try {
                     const res = await fetch('https://api.github.com/repos/Tempomailusa/lumeo-mobile/releases/latest');
                     if (res.status === 404) {
-                      setLatestReleaseTag('v1.0.1');
-                      showToast('You are on the latest version (v1.0.1)');
+                      setLatestReleaseTag('v1.0.2');
+                      showToast('You are on the latest version (v1.0.2)');
                       return;
                     }
                     if (!res.ok) {
@@ -1816,15 +1818,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       return;
                     }
                     const json: any = await res.json();
-                    const tag = String(json?.tag_name || 'v1.0.1');
+                    const tag = String(json?.tag_name || 'v1.0.2');
                     setLatestReleaseTag(tag);
-                    if (tag !== 'v1.0.1' && tag !== '1.0.1') {
+                    if (tag !== 'v1.0.2' && tag !== '1.0.2') {
                       showToast(`Update available: ${tag}`);
                       if (json?.html_url) {
                         void Linking.openURL(json.html_url);
                       }
                     } else {
-                      showToast('Lumeo is up to date (v1.0.1)');
+                      showToast('Lumeo is up to date (v1.0.2)');
                     }
                   } catch {
                     showToast('Failed to check for updates');
