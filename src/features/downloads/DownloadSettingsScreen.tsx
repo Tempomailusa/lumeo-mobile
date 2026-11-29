@@ -9,10 +9,12 @@ import {GlassSurface} from '../../design-system/components/GlassSurface';
 import {GlassToggle} from '../../design-system/components/GlassToggle';
 import {showToast} from '../../design-system/components/ToastHost';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
+import {useT} from '../../engine/i18n/i18nStore';
 import {settingsStorage} from '../../engine/storage/settingsStore';
 
 export const DownloadSettingsScreen: React.FC<{onBack: () => void}> = ({onBack}) => {
   const theme = useLumeoTheme();
+  const {t} = useT();
   const insets = useSafeAreaInsets();
 
   const [folder, setFolder] = useState(() => settingsStorage.getDownloadFolderUri());
@@ -69,11 +71,11 @@ export const DownloadSettingsScreen: React.FC<{onBack: () => void}> = ({onBack})
             }}>
             <ArrowLeft size={20} color={theme.text} />
           </Pressable>
-          <Text style={{color: theme.text, fontSize: 30, fontWeight: '800'}}>Downloads</Text>
+          <Text style={{color: theme.text, fontSize: 30, fontWeight: '800'}}>{t('downloadsTitle')}</Text>
         </View>
 
         <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginBottom: 8}}>
-          Location
+          {t('locationLabel')}
         </Text>
         <GlassSurface radius={24} style={{overflow: 'hidden'}}>
           <Pressable
@@ -83,7 +85,7 @@ export const DownloadSettingsScreen: React.FC<{onBack: () => void}> = ({onBack})
               <Folder size={18} color={theme.text} />
             </View>
             <View style={{flex: 1}}>
-              <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Download location</Text>
+              <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('downloadLocation')}</Text>
               <Text numberOfLines={1} style={{color: theme.muted, fontSize: 12.5}}>
                 {folder || 'Internal storage/Android/data/com.omedvasi.lumeo/LumeoDownloads'}
               </Text>
@@ -94,27 +96,27 @@ export const DownloadSettingsScreen: React.FC<{onBack: () => void}> = ({onBack})
             onPress={() => {
               settingsStorage.setDownloadFolderUri('');
               setFolder('');
-              showToast('Reset to default download folder');
+              showToast(t('resetDefaultFolder'));
             }}
             style={{flexDirection: 'row', alignItems: 'center', padding: 16, gap: 14}}>
             <View style={{width: 38, height: 38, borderRadius: 12, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
               <RefreshCw size={18} color={theme.text} />
             </View>
             <View style={{flex: 1}}>
-              <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Reset download location</Text>
-              <Text style={{color: theme.muted, fontSize: 12.5}}>Restore default storage folder</Text>
+              <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('downloadLocation')}</Text>
+              <Text style={{color: theme.muted, fontSize: 12.5}}>{t('resetDefaultFolder')}</Text>
             </View>
           </Pressable>
         </GlassSurface>
 
         <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginTop: 22, marginBottom: 8}}>
-          Speed & Queue
+          {t('queueSpeed')}
         </Text>
         <GlassSurface radius={24} style={{padding: 16, gap: 18}}>
           <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
             <View style={{flex: 1, paddingRight: 12}}>
-              <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Concurrent downloads</Text>
-              <Text style={{color: theme.muted, fontSize: 12.5}}>Extra items wait in priority queue</Text>
+              <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('concurrentDownloads')}</Text>
+              <Text style={{color: theme.muted, fontSize: 12.5}}>{t('yourDownloadsQueue')}</Text>
             </View>
             <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
               <Pressable
@@ -143,8 +145,8 @@ export const DownloadSettingsScreen: React.FC<{onBack: () => void}> = ({onBack})
 
           <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
             <View style={{flex: 1, paddingRight: 12}}>
-              <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Connections per download</Text>
-              <Text style={{color: theme.muted, fontSize: 12.5}}>Faster on multi-part servers</Text>
+              <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('parallelConnections')}</Text>
+              <Text style={{color: theme.muted, fontSize: 12.5}}>{t('queueSpeed')}</Text>
             </View>
             <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
               <Pressable
@@ -171,7 +173,7 @@ export const DownloadSettingsScreen: React.FC<{onBack: () => void}> = ({onBack})
         </GlassSurface>
 
         <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginTop: 22, marginBottom: 8}}>
-          Automation
+          {t('queueSpeed')}
         </Text>
         <GlassSurface radius={24} style={{overflow: 'hidden'}}>
           <View style={{flexDirection: 'row', alignItems: 'center', padding: 16, gap: 14}}>
@@ -179,8 +181,8 @@ export const DownloadSettingsScreen: React.FC<{onBack: () => void}> = ({onBack})
               <Wifi size={18} color={theme.text} />
             </View>
             <View style={{flex: 1}}>
-              <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Download on Wi-Fi only</Text>
-              <Text style={{color: theme.muted, fontSize: 12.5}}>Auto-pause on cellular data</Text>
+              <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('wifiOnlyDownloads')}</Text>
+              <Text style={{color: theme.muted, fontSize: 12.5}}>{t('wifiOnlySub')}</Text>
             </View>
             <GlassToggle
               value={wifiOnly}
@@ -196,8 +198,8 @@ export const DownloadSettingsScreen: React.FC<{onBack: () => void}> = ({onBack})
               <Sparkles size={18} color={theme.text} />
             </View>
             <View style={{flex: 1}}>
-              <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Auto-clean watched downloads</Text>
-              <Text style={{color: theme.muted, fontSize: 12.5}}>Remove completed files once finished watching</Text>
+              <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('autoCleanWatched')}</Text>
+              <Text style={{color: theme.muted, fontSize: 12.5}}>{t('autoCleanWatchedSub')}</Text>
             </View>
             <GlassToggle
               value={autoClean}

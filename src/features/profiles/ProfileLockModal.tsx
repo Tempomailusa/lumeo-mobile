@@ -10,6 +10,7 @@ import {
 import * as LocalAuthentication from 'expo-local-authentication';
 import {Fingerprint, Lock, Pencil, Plus, ShieldCheck, Trash2, User, X} from 'lucide-react-native';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
+import {useT} from '../../engine/i18n/i18nStore';
 import {AmberButton} from '../../design-system/components/AmberButton';
 import {GlassSurface} from '../../design-system/components/GlassSurface';
 import {GlassToggle} from '../../design-system/components/GlassToggle';
@@ -27,6 +28,7 @@ export const ProfileLockModal: React.FC<ProfileLockModalProps> = ({
   onClose,
 }) => {
   const theme = useLumeoTheme();
+  const {t} = useT();
   const {
     profiles,
     activeProfileId,
@@ -185,10 +187,10 @@ export const ProfileLockModal: React.FC<ProfileLockModalProps> = ({
                 : pinSetupTarget
                   ? `${pinSetupTarget.pinHash ? 'Manage' : 'Set'} PIN · ${pinSetupTarget.name}`
                   : editTarget
-                    ? `Edit ${editTarget.name}`
+                    ? editTarget.name
                     : creating
-                      ? 'New Profile'
-                      : 'Profiles & Lock'}
+                      ? t('profilesPin')
+                      : t('profilesPin')}
             </Text>
             <Pressable
               onPress={() => {
@@ -423,8 +425,8 @@ export const ProfileLockModal: React.FC<ProfileLockModalProps> = ({
               />
               <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'}}>
                 <View>
-                  <Text style={{color: theme.text, fontSize: 15, fontWeight: '700'}}>Kids Mode</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>Hides 18+ providers automatically</Text>
+                  <Text style={{color: theme.text, fontSize: 15, fontWeight: '700'}}>{t('kidsMode')}</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{t('hideAdultProvidersSub')}</Text>
                 </View>
                 <GlassToggle value={newKids} onValueChange={setNewKids} />
               </View>

@@ -77,10 +77,10 @@ const AnimatedTabButton: React.FC<AnimatedTabButtonProps> = React.memo(
       if (isFocused && showLabels) {
         labelSV.value = withDelay(
           75,
-          withTiming(1, {duration: 300, easing: EASE_BOTTOM_BAR}),
+          withTiming(1, {duration: 280, easing: EASE_BOTTOM_BAR}),
         );
       } else {
-        labelSV.value = withTiming(0, {duration: 160, easing: Easing.out(Easing.quad)});
+        labelSV.value = withTiming(0, {duration: 140, easing: Easing.out(Easing.quad)});
       }
     }, [targetWidth, isFocused, showLabels, immediate, widthSV, labelSV]);
 
@@ -90,35 +90,45 @@ const AnimatedTabButton: React.FC<AnimatedTabButtonProps> = React.memo(
 
     const labelAnimStyle = useAnimatedStyle(() => ({
       opacity: labelSV.value,
-      transform: [
-        {translateX: interpolate(labelSV.value, [0, 1], [-6, 0])},
-      ],
+      transform: [{translateX: interpolate(labelSV.value, [0, 1], [-6, 0])}],
     }));
 
+    const showActiveText = isFocused && showLabels;
+
     return (
-      <Animated.View style={[{height: SLOT_IDLE, borderRadius: 23, overflow: 'hidden'}, btnAnimStyle]}>
+      <Animated.View
+        style={[
+          {
+            height: SLOT_IDLE,
+            borderRadius: 23,
+            overflow: 'hidden',
+            backgroundColor: isFocused ? 'transparent' : idleBg,
+          },
+          btnAnimStyle,
+        ]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={label}
           accessibilityState={isFocused ? {selected: true} : {}}
           onPress={onPress}
-          style={({pressed}) => ({
-            flex: 1,
+          style={{
+            width: '100%',
             height: SLOT_IDLE,
             borderRadius: 23,
             flexDirection: 'row',
             alignItems: 'center',
-            paddingLeft: isFocused && showLabels ? 15 : 13,
-            gap: 8,
-            backgroundColor: isFocused ? 'transparent' : idleBg,
-            transform: [{scale: pressed ? 0.94 : 1}],
-          })}>
-          <Icon
-            size={20}
-            color={isFocused ? activeColor : idleColor}
-            strokeWidth={isFocused ? 2.3 : 1.9}
-          />
-          {showLabels ? (
+            justifyContent: showActiveText ? 'flex-start' : 'center',
+            paddingHorizontal: showActiveText ? 15 : 0,
+            gap: showActiveText ? 8 : 0,
+          }}>
+          <View style={{width: 22, height: 22, alignItems: 'center', justifyContent: 'center', flexShrink: 0}}>
+            <Icon
+              size={20}
+              color={isFocused ? activeColor : idleColor}
+              strokeWidth={isFocused ? 2.3 : 1.9}
+            />
+          </View>
+          {showActiveText ? (
             <Animated.Text
               allowFontScaling={false}
               numberOfLines={1}
@@ -128,6 +138,7 @@ const AnimatedTabButton: React.FC<AnimatedTabButtonProps> = React.memo(
                   fontSize: 13.5,
                   fontWeight: '700',
                   letterSpacing: -0.2,
+                  flexShrink: 0,
                 },
                 labelAnimStyle,
               ]}>
@@ -179,9 +190,9 @@ export const FloatingPillNav: React.FC<BottomTabBarProps> = React.memo(
           if (!showLabels || idx !== activeVisualIndex) return SLOT_IDLE;
           const lbl = routeLabels[idx] || '';
           const measured =
-            labelWidths[`${lang}:${r.name}`] ??
-            Math.max(36, Math.ceil(lbl.length * 8.2));
-          return Math.round(15 + 20 + 8 + measured + 16);
+            labelWidths[`${lang}:${r.name}:${lbl}`] ??
+            Math.max(38, Math.ceil(lbl.length * 8.6));
+          return Math.round(15 + 22 + 8 + measured + 16);
         }),
       [visibleRoutes, showLabels, activeVisualIndex, routeLabels, labelWidths, lang],
     );
@@ -231,7 +242,7 @@ export const FloatingPillNav: React.FC<BottomTabBarProps> = React.memo(
     }));
 
     const isDark = theme.mode === 'dark';
-    const barBg = isDark ? 'rgba(28, 28, 33, 0.86)' : 'rgba(255, 255, 255, 0.90)';
+    const barBg = isDark ? 'rgba(28, 28, 33, 0.88)' : 'rgba(255, 255, 255, 0.92)';
     const barBorder = isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(22, 22, 28, 0.10)';
     const tabIdleBg = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(22, 22, 28, 0.06)';
 
@@ -250,21 +261,24 @@ export const FloatingPillNav: React.FC<BottomTabBarProps> = React.memo(
         <View
           pointerEvents="none"
           style={{position: 'absolute', opacity: 0, left: -9999, top: 0}}>
-          {visibleRoutes.map((r, idx) => (
-            <Text
-              key={`m_${lang}_${r.name}`}
-              allowFontScaling={false}
-              style={{fontSize: 13.5, fontWeight: '700', letterSpacing: -0.2}}
-              onLayout={e => {
-                const w = Math.ceil(e.nativeEvent.layout.width);
-                const k = `${lang}:${r.name}`;
-                if (w > 0 && labelWidths[k] !== w) {
-                  setLabelWidths(prev => ({...prev, [k]: w}));
-                }
-              }}>
-              {routeLabels[idx]}
-            </Text>
-          ))}
+          {visibleRoutes.map((r, idx) => {
+            const lbl = routeLabels[idx];
+            return (
+              <Text
+                key={`m_${lang}_${r.name}_${lbl}`}
+                allowFontScaling={false}
+                style={{fontSize: 13.5, fontWeight: '700', letterSpacing: -0.2}}
+                onLayout={e => {
+                  const w = Math.ceil(e.nativeEvent.layout.width);
+                  const k = `${lang}:${r.name}:${lbl}`;
+                  if (w > 0 && labelWidths[k] !== w) {
+                    setLabelWidths(prev => ({...prev, [k]: w}));
+                  }
+                }}>
+                {lbl}
+              </Text>
+            );
+          })}
         </View>
 
         <Animated.View

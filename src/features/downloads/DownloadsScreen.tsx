@@ -112,10 +112,10 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
         <GlassSurface radius={24} style={{padding: 16}}>
           <View style={{flexDirection: 'row', justifyContent: 'space-between'}}>
             <Text style={{color: theme.text, fontSize: 15, fontWeight: '700'}}>
-              {fmtBytes(breakdown.totalBytes)} used
+              {fmtBytes(breakdown.totalBytes)} {t('usedLabel')}
             </Text>
             <Text style={{color: theme.muted, fontSize: 14}}>
-              {items.length} item{items.length === 1 ? '' : 's'}
+              {items.length} {t('itemsCount')}
             </Text>
           </View>
           <View style={{height: 7, borderRadius: 4, backgroundColor: theme.glassStrong, marginTop: 12, overflow: 'hidden', flexDirection: 'row'}}>
@@ -136,23 +136,23 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
           </View>
           <View style={{flexDirection: 'row', gap: 14, marginTop: 10}}>
             <Text style={{color: theme.muted, fontSize: 12}}>
-              Movies: {fmtBytes(breakdown.moviesBytes)}
+              {t('movies')}: {fmtBytes(breakdown.moviesBytes)}
             </Text>
             <Text style={{color: theme.muted, fontSize: 12}}>
-              Series: {fmtBytes(breakdown.seriesBytes)}
+              {t('series')}: {fmtBytes(breakdown.seriesBytes)}
             </Text>
           </View>
         </GlassSurface>
 
         <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginTop: 22, marginBottom: 10, marginLeft: 4}}>
-          Your downloads & queue
+          {t('yourDownloadsQueue')}
         </Text>
 
         {sorted.length === 0 ? (
           <Animated.View entering={FadeInDown.duration(320)} style={{alignItems: 'center', marginTop: 48}}>
-            <Text style={{color: theme.text, fontSize: 22, fontWeight: '800', letterSpacing: -0.4}}>No downloads</Text>
+            <Text style={{color: theme.text, fontSize: 22, fontWeight: '800', letterSpacing: -0.4}}>{t('noDownloads')}</Text>
             <Text style={{color: theme.muted, fontSize: 14, marginTop: 6}}>
-              Downloaded titles play offline anytime.
+              {t('noDownloadsSub')}
             </Text>
           </Animated.View>
         ) : (

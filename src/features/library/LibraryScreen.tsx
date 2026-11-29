@@ -104,16 +104,16 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
               gap: 6,
             }}>
             <Plus size={16} color={theme.text} />
-            <Text style={{color: theme.text, fontSize: 13, fontWeight: '700'}}>New list</Text>
+            <Text style={{color: theme.text, fontSize: 13, fontWeight: '700'}}>{t('newCollection')}</Text>
           </AnimatedPressable>
         </View>
 
         {/* Segmented Control matching movie app.html */}
         <GlassSurface radius={24} style={{flexDirection: 'row', padding: 4, gap: 4}}>
           {[
-            {id: 'all' as const, label: `Saved (${saved.length})`},
-            {id: 'lists' as const, label: `Lists (${collections.length})`},
-            {id: 'history' as const, label: `History (${history.length})`},
+            {id: 'all' as const, label: `${t('saved')} (${saved.length})`},
+            {id: 'lists' as const, label: `${t('listsTab')} (${collections.length})`},
+            {id: 'history' as const, label: `${t('history')} (${history.length})`},
           ].map(item => {
             const on = tab === item.id;
             return (
@@ -219,12 +219,12 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                 </View>
               </View>
               <Text style={{color: theme.text, fontSize: 24, fontWeight: '800', letterSpacing: -0.5}}>
-                Nothing here yet
+                {t('nothingHereYet')}
               </Text>
               <Text style={{color: theme.muted, fontSize: 14.5, textAlign: 'center', marginTop: 8, marginBottom: 22, lineHeight: 20}}>
-                Tap Save on any title{'\n'}and it will show up here.
+                {t('tapSaveHint')}
               </Text>
-              <AmberButton label="Browse titles" onPress={onBrowseHome} />
+              <AmberButton label={t('browseHome')} onPress={onBrowseHome} />
             </Animated.View>
           ) : (
             <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 20}}>
@@ -254,7 +254,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
           <View style={{marginTop: 20, gap: 12}}>
             {collections.length === 0 ? (
               <Text style={{color: theme.muted, fontSize: 14, textAlign: 'center', marginTop: 32}}>
-                Tap "+ New list" to create custom playlists and pin them to Home.
+                {t('newListHint')}
               </Text>
             ) : (
               collections.map((c, idx) => (
@@ -263,7 +263,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                     <View style={{flex: 1}}>
                       <Text style={{color: theme.text, fontSize: 16, fontWeight: '700'}}>{c.name}</Text>
                       <Text style={{color: theme.muted, fontSize: 12.5}}>
-                        {c.itemLinks.length} items {c.pinnedToHome ? '· Pinned to Home' : ''}
+                        {c.itemLinks.length} {t('itemsCount')} {c.pinnedToHome ? `· ${t('pinnedToHome')}` : ''}
                       </Text>
                     </View>
                     <AnimatedPressable
@@ -304,13 +304,13 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                 onPress={clearHistory}
                 style={{alignSelf: 'flex-end', marginBottom: 4}}>
                 <Text style={{color: theme.danger, fontSize: 13, fontWeight: '700'}}>
-                  Clear History
+                  {t('clearHistory')}
                 </Text>
               </Pressable>
             ) : null}
             {history.length === 0 ? (
               <Text style={{color: theme.muted, fontSize: 14, textAlign: 'center', marginTop: 32}}>
-                Your watch timeline will appear here as you play titles.
+                {t('historyEmptyHint')}
               </Text>
             ) : (
               history.map((h, i) => (
@@ -334,7 +334,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                           {h.title}
                         </Text>
                         <Text numberOfLines={1} style={{color: theme.muted, fontSize: 12}}>
-                          {h.episodeTitle || 'Movie'} · {h.watched ? 'Watched' : `${Math.round((h.position / Math.max(1, h.duration)) * 100)}%`}
+                          {h.episodeTitle || t('movies')} · {h.watched ? t('watched') : `${Math.round((h.position / Math.max(1, h.duration)) * 100)}%`}
                         </Text>
                         <View style={{flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4}}>
                           <Clock size={12} color={theme.muted} />
@@ -361,7 +361,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
           <Animated.View entering={ZoomIn.springify().damping(20).stiffness(260)}>
             <GlassSurface strong radius={26} style={{backgroundColor: theme.sheet, padding: 20, gap: 14}}>
               <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                <Text style={{color: theme.text, fontSize: 20, fontWeight: '800'}}>New Collection</Text>
+                <Text style={{color: theme.text, fontSize: 20, fontWeight: '800'}}>{t('newCollection')}</Text>
                 <Pressable onPress={() => setShowNewCol(false)}>
                   <X size={20} color={theme.text} />
                 </Pressable>
@@ -369,7 +369,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
               <TextInput
                 value={colName}
                 onChangeText={setColName}
-                placeholder="e.g. Weekend Watch, Family"
+                placeholder={t('listNamePlaceholder')}
                 placeholderTextColor={theme.muted}
                 style={{
                   height: 48,
@@ -383,10 +383,10 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                 }}
               />
               <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'}}>
-                <Text style={{color: theme.text, fontWeight: '700'}}>Pin to Home screen</Text>
+                <Text style={{color: theme.text, fontWeight: '700'}}>{t('pinnedToHome')}</Text>
                 <GlassToggle value={pinHome} onValueChange={setPinHome} />
               </View>
-              <AmberButton label="Create Playlist" onPress={handleCreate} />
+              <AmberButton label={t('createList')} onPress={handleCreate} />
             </GlassSurface>
           </Animated.View>
         </Animated.View>

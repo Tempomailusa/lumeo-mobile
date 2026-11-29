@@ -356,7 +356,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <TextInput
                 value={query}
                 onChangeText={setQuery}
-                placeholder="Search settings"
+                placeholder={t('searchSettings')}
                 placeholderTextColor={theme.muted}
                 style={{flex: 1, color: theme.text, fontSize: 16, fontWeight: '600'}}
               />
@@ -371,7 +371,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             {!q ? (
               <Animated.View entering={FadeInDown.duration(260)}>
                 <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginBottom: 10, marginLeft: 4}}>
-                  Content provider
+                  {t('contentProvider')}
                 </Text>
                 {visibleProviders.length > 0 ? (
                   <ScrollView
@@ -425,8 +425,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       <Layers size={18} color={theme.text} />
                     </View>
                     <View style={{flex: 1}}>
-                      <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Provider Manager</Text>
-                      <Text style={{color: theme.muted, fontSize: 12}}>Install, update, and add sources</Text>
+                      <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('providerManager')}</Text>
+                      <Text style={{color: theme.muted, fontSize: 12}}>{t('providerManagerSub')}</Text>
                     </View>
                     <ChevronRight size={18} color={theme.muted} />
                   </AnimatedPressable>
@@ -439,9 +439,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       <Power size={18} color={theme.text} />
                     </View>
                     <View style={{flex: 1}}>
-                      <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Enable / disable providers</Text>
+                      <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('toggleProviders')}</Text>
                       <Text style={{color: theme.muted, fontSize: 12}}>
-                        {enabledProvidersCount} of {installed.length} active
+                        {enabledProvidersCount} / {installed.length} {t('activeLower')}
                       </Text>
                     </View>
                     <ChevronRight size={18} color={theme.muted} />
@@ -451,18 +451,18 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             ) : null}
 
             {/* Network */}
-            {(matches('WARP Mode') || matches('AntiDPI Mode') || matches('DNS over HTTPS')) ? (
+            {(matches(`${t('warpMode')} WARP Mode`) || matches(`${t('antiDpiMode')} AntiDPI Mode`) || matches(`${t('dnsOverHttps')} DNS over HTTPS`)) ? (
               <Animated.View entering={FadeInDown.delay(30).duration(260)}>
                 <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginTop: 24, marginBottom: 10, marginLeft: 4}}>
-                  Network
+                  {t('network')}
                 </Text>
                 <GlassSurface radius={26} style={{overflow: 'hidden'}}>
-                  {matches('WARP Mode') ? (
+                  {matches(`${t('warpMode')} WARP Mode`) ? (
                     <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                       <View style={iconBoxStyle}><Cloud size={18} color={theme.text} /></View>
                       <View style={{flex: 1}}>
-                        <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>WARP Mode</Text>
-                        <Text style={{color: theme.muted, fontSize: 12}}>Bypass ISP blocks with Cloudflare WARP</Text>
+                        <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('warpMode')}</Text>
+                        <Text style={{color: theme.muted, fontSize: 12}}>{t('warpModeSub')}</Text>
                       </View>
                       <GlassToggle
                         value={warp}
@@ -474,14 +474,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       />
                     </View>
                   ) : null}
-                  {matches('AntiDPI Mode') ? (
+                  {matches(`${t('antiDpiMode')} AntiDPI Mode`) ? (
                     <>
                       <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
                       <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                         <View style={iconBoxStyle}><Shield size={18} color={theme.text} /></View>
                         <View style={{flex: 1}}>
-                          <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>AntiDPI Mode</Text>
-                          <Text style={{color: theme.muted, fontSize: 12}}>Bypass ISP blocking without VPN</Text>
+                          <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('antiDpiMode')}</Text>
+                          <Text style={{color: theme.muted, fontSize: 12}}>{t('antiDpiModeSub')}</Text>
                         </View>
                         <GlassToggle
                           value={byedpi}
@@ -494,7 +494,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       </View>
                     </>
                   ) : null}
-                  {matches('DNS over HTTPS') ? (
+                  {matches(`${t('dnsOverHttps')} DNS over HTTPS`) ? (
                     <>
                       <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
                       <AnimatedPressable
@@ -503,7 +503,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                         style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                         <View style={iconBoxStyle}><Globe size={18} color={theme.text} /></View>
                         <View style={{flex: 1}}>
-                          <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>DNS over HTTPS</Text>
+                          <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('dnsOverHttps')}</Text>
                           <Text style={{color: theme.muted, fontSize: 12}}>{DOH_PRESETS[doh].label}</Text>
                         </View>
                         <ChevronRight size={18} color={theme.muted} />
@@ -521,15 +521,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               </Text>
               <GlassSurface radius={26} style={{overflow: 'hidden'}}>
                 {[
-                  {label: t('languageSettings'), sub: `${activeLangMeta.nativeName} (${activeLangMeta.name}) · 35 languages`, Icon: Globe, onPress: () => setSubPage('language')},
-                  {label: t('appearance'), sub: `${mode === 'light' ? 'Light' : 'Dark'} · ${accentName}`, Icon: Palette, onPress: () => setSubPage('appearance')},
-                  {label: t('playerSettings'), sub: 'Audio, subtitles, buffer, gestures & fit', Icon: Play, onPress: () => setSubPage('player')},
-                  {label: t('followedShows'), sub: `${followed.length} followed${unseenFollowCount > 0 ? ` · ${unseenFollowCount} new` : ''}`, Icon: Bell, onPress: () => setSubPage('followed')},
-                  {label: t('profilesPin'), sub: `${activeProfile.name}${activeProfile.isKids ? ' · Kids Mode' : ''}`, Icon: UserCheck, onPress: onOpenProfiles},
-                  {label: t('navDownloads'), sub: 'Location, speed & queue automation', Icon: Download, onPress: onOpenDownloadSettings},
-                  {label: t('preferences'), sub: 'Haptics, 18+ filter, WebView & TMDB', Icon: SlidersHorizontal, onPress: () => setSubPage('preferences')},
-                  {label: t('dataManagement'), sub: 'Sync code, backup JSON, cache & reset', Icon: Database, onPress: () => setSubPage('data')},
-                  {label: t('aboutLumeo'), sub: 'v1.0.0 · Repositories & runtime', Icon: Info, onPress: () => setSubPage('about')},
+                  {label: t('languageSettings'), sub: `${activeLangMeta.nativeName} (${activeLangMeta.name}) · ${t('languagesAvailable')}`, Icon: Globe, onPress: () => setSubPage('language')},
+                  {label: t('appearance'), sub: `${mode === 'light' ? t('light') : mode === 'system' ? t('system') : t('dark')} · ${accentName}`, Icon: Palette, onPress: () => setSubPage('appearance')},
+                  {label: t('playerSettings'), sub: t('playerSettingsSub'), Icon: Play, onPress: () => setSubPage('player')},
+                  {label: t('followedShows'), sub: `${followed.length} · ${t('followedShowsSub')}`, Icon: Bell, onPress: () => setSubPage('followed')},
+                  {label: t('profilesPin'), sub: `${activeProfile.name}${activeProfile.isKids ? ` · ${t('kidsMode')}` : ''}`, Icon: UserCheck, onPress: onOpenProfiles},
+                  {label: t('navDownloads'), sub: t('downloadsSub'), Icon: Download, onPress: onOpenDownloadSettings},
+                  {label: t('preferences'), sub: t('preferencesSub'), Icon: SlidersHorizontal, onPress: () => setSubPage('preferences')},
+                  {label: t('dataManagement'), sub: t('dataManagementSub'), Icon: Database, onPress: () => setSubPage('data')},
+                  {label: t('aboutLumeo'), sub: 'v1.0.0', Icon: Info, onPress: () => setSubPage('about')},
                 ]
                   .filter(r => matches(`${r.label} ${r.sub}`))
                   .map((row, idx) => (
@@ -552,26 +552,26 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </Animated.View>
 
             {/* Quick Audio / Subtitle Access right here too (opens popup radio sheets, never blind cycling) */}
-            {(matches('Preferred Audio Language') || matches('Preferred Subtitle Language')) ? (
+            {(matches(`${t('prefAudioLang')} Preferred Audio Language`) || matches(`${t('prefSubLang')} Preferred Subtitle Language`)) ? (
               <Animated.View entering={FadeInDown.delay(90).duration(260)}>
                 <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginTop: 24, marginBottom: 10, marginLeft: 4}}>
-                  Language Defaults
+                  {t('languageDefaults')}
                 </Text>
                 <GlassSurface radius={26} style={{overflow: 'hidden'}}>
-                  {matches('Preferred Audio Language') ? (
+                  {matches(`${t('prefAudioLang')} Preferred Audio Language`) ? (
                     <AnimatedPressable
                       scaleTo={0.98}
                       onPress={() => setPicker('audio')}
                       style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                       <View style={iconBoxStyle}><Play size={18} color={theme.text} /></View>
                       <View style={{flex: 1}}>
-                        <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Preferred Audio Language</Text>
+                        <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('prefAudioLang')}</Text>
                         <Text style={{color: theme.muted, fontSize: 12}}>{labelOf(AUDIO_OPTIONS, audioLang)}</Text>
                       </View>
                       <ChevronRight size={18} color={theme.muted} />
                     </AnimatedPressable>
                   ) : null}
-                  {matches('Preferred Subtitle Language') ? (
+                  {matches(`${t('prefSubLang')} Preferred Subtitle Language`) ? (
                     <>
                       <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
                       <AnimatedPressable
@@ -580,7 +580,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                         style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                         <View style={iconBoxStyle}><Subtitles size={18} color={theme.text} /></View>
                         <View style={{flex: 1}}>
-                          <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Preferred Subtitle Language</Text>
+                          <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('prefSubLang')}</Text>
                           <Text style={{color: theme.muted, fontSize: 12}}>{labelOf(SUB_OPTIONS, subLang)}</Text>
                         </View>
                         <ChevronRight size={18} color={theme.muted} />
@@ -593,8 +593,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </>
         ) : subPage === 'appearance' ? (
           <Animated.View entering={FadeInDown.duration(240)}>
-            {renderHeader('Appearance', 'Theme, accent colors and home layout')}
-            <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginBottom: 8, marginLeft: 4}}>Theme</Text>
+            {renderHeader(t('appearance'), t('appearanceSub'))}
+            <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginBottom: 8, marginLeft: 4}}>{t('themeLabel')}</Text>
             <GlassSurface radius={24} style={{flexDirection: 'row', padding: 4, gap: 4}}>
               {(['dark', 'light', 'system'] as const).map(m => (
                 <Pressable
@@ -608,15 +608,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}>
-                  <Text style={{color: mode === m ? theme.navActiveText : theme.muted, fontWeight: '700', fontSize: 13.5, textTransform: 'capitalize'}}>
-                    {m}
+                  <Text style={{color: mode === m ? theme.navActiveText : theme.muted, fontWeight: '700', fontSize: 13.5}}>
+                    {t(m)}
                   </Text>
                 </Pressable>
               ))}
             </GlassSurface>
 
             <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginTop: 22, marginBottom: 8, marginLeft: 4}}>
-              Accent color
+              {t('accentColor')}
             </Text>
             <GlassSurface radius={24} style={{padding: 16, flexDirection: 'row', gap: 12, flexWrap: 'wrap'}}>
               {ACCENT_LIST.map(preset => {
@@ -647,14 +647,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </GlassSurface>
 
             <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginTop: 22, marginBottom: 8, marginLeft: 4}}>
-              Home & Navigation
+              {t('homeNavigation')}
             </Text>
             <GlassSurface radius={26} style={{overflow: 'hidden'}}>
               <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                 <View style={iconBoxStyle}><Play size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Continue watching row</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>Show resume playback card on Home</Text>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('continueWatchingRow')}</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{t('continueWatchingRowSub')}</Text>
                 </View>
                 <GlassToggle value={showCw} onValueChange={v => { setShowCw(v); settingsStorage.setShowContinueWatching(v); }} />
               </View>
@@ -662,8 +662,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                 <View style={iconBoxStyle}><Sparkles size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Hero save button</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>Quick Save button beside Watch Now</Text>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('heroSaveBtn')}</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{t('heroSaveBtnSub')}</Text>
                 </View>
                 <GlassToggle value={showHeroAdd} onValueChange={v => { setShowHeroAdd(v); settingsStorage.setShowHeroBookmark(v); }} />
               </View>
@@ -671,8 +671,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                 <View style={iconBoxStyle}><Layers size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Tab bar labels</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>Show text label inside active bottom tab</Text>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('tabBarLabels')}</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{t('tabBarLabelsSub')}</Text>
                 </View>
                 <GlassToggle
                   value={showTabLabels}
@@ -687,8 +687,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                 <View style={iconBoxStyle}><EyeOff size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Hide Downloads tab</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>Remove Downloads shortcut from bottom bar</Text>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('hideDownloadsTab')}</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{t('hideDownloadsTabSub')}</Text>
                 </View>
                 <GlassToggle
                   value={hideDownloadsTab}
@@ -703,8 +703,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                 <View style={iconBoxStyle}><Palette size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Dynamic title accent</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>Blend poster glow & accent tint on details page</Text>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('dynamicTitleAccent')}</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{t('dynamicTitleAccentSub')}</Text>
                 </View>
                 <GlassToggle
                   value={dynamicTitleAccent}
@@ -718,16 +718,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </Animated.View>
         ) : subPage === 'player' ? (
           <Animated.View entering={FadeInDown.duration(240)}>
-            {renderHeader('Player settings', 'Playback, controls, subtitles & casting')}
+            {renderHeader(t('playerSettings'), t('playerSettingsSub'))}
 
             <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginBottom: 8, marginLeft: 4}}>
-              Tracks & Subtitles
+              {t('tracksSubtitles')}
             </Text>
             <GlassSurface radius={26} style={{overflow: 'hidden'}}>
               <AnimatedPressable scaleTo={0.98} onPress={() => setPicker('audio')} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                 <View style={iconBoxStyle}><Play size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Preferred audio language</Text>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('prefAudioLang')}</Text>
                   <Text style={{color: theme.muted, fontSize: 12}}>{labelOf(AUDIO_OPTIONS, audioLang)}</Text>
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
@@ -736,7 +736,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <AnimatedPressable scaleTo={0.98} onPress={() => setPicker('sub')} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                 <View style={iconBoxStyle}><Subtitles size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Preferred subtitle language</Text>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('prefSubLang')}</Text>
                   <Text style={{color: theme.muted, fontSize: 12}}>{labelOf(SUB_OPTIONS, subLang)}</Text>
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
@@ -745,7 +745,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <AnimatedPressable scaleTo={0.98} onPress={() => setSubPage('subtitles')} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                 <View style={iconBoxStyle}><Palette size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Subtitle style</Text>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('subtitleStyleTitle')}</Text>
                   <Text style={{color: theme.muted, fontSize: 12}}>{subStyle.fontSize}px · {subStyle.edgeType}</Text>
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
@@ -753,13 +753,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </GlassSurface>
 
             <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginTop: 22, marginBottom: 8, marginLeft: 4}}>
-              Playback & Gestures
+              {t('playbackGestures')}
             </Text>
             <GlassSurface radius={26} style={{overflow: 'hidden'}}>
               <AnimatedPressable scaleTo={0.98} onPress={() => setPicker('fit')} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                 <View style={iconBoxStyle}><Layers size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Default video fit</Text>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('defaultVideoFit')}</Text>
                   <Text style={{color: theme.muted, fontSize: 12}}>{labelOf(FIT_OPTIONS, defaultFit)}</Text>
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
@@ -768,7 +768,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <AnimatedPressable scaleTo={0.98} onPress={() => setPicker('speed')} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                 <View style={iconBoxStyle}><Play size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Default playback speed</Text>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('defaultPlaybackSpeed')}</Text>
                   <Text style={{color: theme.muted, fontSize: 12}}>{playbackSpeed.toFixed(2)}x</Text>
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
@@ -777,8 +777,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <AnimatedPressable scaleTo={0.98} onPress={() => setPicker('seek')} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                 <View style={iconBoxStyle}><RefreshCw size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Seek interval</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>{seekInt} seconds double-tap & buttons</Text>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('seekInterval')}</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{seekInt}s</Text>
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
               </AnimatedPressable>
@@ -786,33 +786,33 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <AnimatedPressable scaleTo={0.98} onPress={() => setPicker('buffer')} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                 <View style={iconBoxStyle}><Database size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Buffer preset</Text>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('bufferPreset')}</Text>
                   <Text style={{color: theme.muted, fontSize: 12}}>{labelOf(BUFFER_OPTIONS, bufferPreset)}</Text>
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
               </AnimatedPressable>
 
               {[
-                {label: 'Ask for local file first', sub: 'Play finished offline downloads before streaming', val: askLocalFirst, set: (v: boolean) => { setAskLocalFirst(v); settingsStorage.setAskLocalFileFirst(v); }},
-                {label: 'Auto-play next episode', sub: 'Advance automatically when episode finishes', val: autoNext, set: (v: boolean) => { setAutoNext(v); settingsStorage.setAutoNextEnabled(v); }},
-                {label: 'Auto-rotate player', sub: 'Match device orientation', val: autoRotate, set: (v: boolean) => { setAutoRotate(v); settingsStorage.setAutoRotatePlayer(v); }},
-                {label: 'Show remaining time', sub: 'Display countdown instead of total duration', val: showRemain, set: (v: boolean) => { setShowRemain(v); settingsStorage.setShowRemainingTime(v); }},
-                {label: 'Swipe gestures', sub: 'Left brightness & right volume drag', val: swipeGestures, set: (v: boolean) => { setSwipeGestures(v); settingsStorage.setSwipeGesturesEnabled(v); }},
-                {label: 'Hide seek buttons', sub: 'Cleaner transport controls overlay', val: hideSeek, set: (v: boolean) => { setHideSeek(v); settingsStorage.setHideSeekButtons(v); }},
-                {label: 'Volume boost', sub: 'Amplify quiet audio streams', val: volumeBoost, set: (v: boolean) => { setVolumeBoost(v); settingsStorage.setVolumeBoostEnabled(v); }},
-                {label: 'Ambient lighting', sub: 'Soft diffused glow beneath video', val: ambientGlow, set: (v: boolean) => { setAmbientGlow(v); settingsStorage.setAmbientGlowEnabled(v); }},
-                {label: 'Notification media controls', sub: 'Control playback from Android shade', val: notifControls, set: (v: boolean) => { setNotifControls(v); settingsStorage.setNotificationControlsEnabled(v); }},
-                {label: 'External player', sub: 'Open streams in VLC / MX Player', val: externalPlayer, set: (v: boolean) => { setExternalPlayer(v); settingsStorage.setExternalPlayer(v); }},
-                {label: 'Always cast mode', sub: 'Prefer connected Cast device automatically', val: alwaysCast, set: (v: boolean) => { setAlwaysCast(v); settingsStorage.setAlwaysCastEnabled(v); }},
-              ].map(t => (
-                <React.Fragment key={t.label}>
+                {label: t('askLocalFileFirst'), sub: t('askLocalFileFirstSub'), val: askLocalFirst, set: (v: boolean) => { setAskLocalFirst(v); settingsStorage.setAskLocalFileFirst(v); }},
+                {label: t('autoPlayNext'), sub: t('autoPlayNextSub'), val: autoNext, set: (v: boolean) => { setAutoNext(v); settingsStorage.setAutoNextEnabled(v); }},
+                {label: t('autoRotatePlayer'), sub: t('autoRotatePlayerSub'), val: autoRotate, set: (v: boolean) => { setAutoRotate(v); settingsStorage.setAutoRotatePlayer(v); }},
+                {label: t('showRemainingTime'), sub: t('showRemainingTimeSub'), val: showRemain, set: (v: boolean) => { setShowRemain(v); settingsStorage.setShowRemainingTime(v); }},
+                {label: t('swipeGestures'), sub: t('swipeGesturesSub'), val: swipeGestures, set: (v: boolean) => { setSwipeGestures(v); settingsStorage.setSwipeGesturesEnabled(v); }},
+                {label: t('hideSeekButtons'), sub: t('hideSeekButtonsSub'), val: hideSeek, set: (v: boolean) => { setHideSeek(v); settingsStorage.setHideSeekButtons(v); }},
+                {label: t('volumeBoost'), sub: t('volumeBoostSub'), val: volumeBoost, set: (v: boolean) => { setVolumeBoost(v); settingsStorage.setVolumeBoostEnabled(v); }},
+                {label: t('ambientLighting'), sub: t('ambientLightingSub'), val: ambientGlow, set: (v: boolean) => { setAmbientGlow(v); settingsStorage.setAmbientGlowEnabled(v); }},
+                {label: t('notifMediaControls'), sub: t('notifMediaControlsSub'), val: notifControls, set: (v: boolean) => { setNotifControls(v); settingsStorage.setNotificationControlsEnabled(v); }},
+                {label: t('externalPlayer'), sub: t('externalPlayerSub'), val: externalPlayer, set: (v: boolean) => { setExternalPlayer(v); settingsStorage.setExternalPlayer(v); }},
+                {label: t('alwaysCastMode'), sub: t('alwaysCastModeSub'), val: alwaysCast, set: (v: boolean) => { setAlwaysCast(v); settingsStorage.setAlwaysCastEnabled(v); }},
+              ].map(row => (
+                <React.Fragment key={row.label}>
                   <View style={{height: 1, backgroundColor: theme.border, marginLeft: 16}} />
                   <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 12}}>
                     <View style={{flex: 1}}>
-                      <Text style={{color: theme.text, fontSize: 15, fontWeight: '700'}}>{t.label}</Text>
-                      <Text style={{color: theme.muted, fontSize: 12}}>{t.sub}</Text>
+                      <Text style={{color: theme.text, fontSize: 15, fontWeight: '700'}}>{row.label}</Text>
+                      <Text style={{color: theme.muted, fontSize: 12}}>{row.sub}</Text>
                     </View>
-                    <GlassToggle value={t.val} onValueChange={t.set} />
+                    <GlassToggle value={row.val} onValueChange={row.set} />
                   </View>
                 </React.Fragment>
               ))}
@@ -821,13 +821,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 scaleTo={0.98}
                 onPress={() => {
                   settingsStorage.setSeenPlayerGuide(false);
-                  showToast('Player walkthrough will show next time you press Play');
+                  showToast(t('replayGestureGuideSub'));
                 }}
                 style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                 <View style={iconBoxStyle}><Info size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15, fontWeight: '700'}}>Replay player gesture guide</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>Show interactive tips on next Play</Text>
+                  <Text style={{color: theme.text, fontSize: 15, fontWeight: '700'}}>{t('replayGestureGuide')}</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{t('replayGestureGuideSub')}</Text>
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
               </AnimatedPressable>
@@ -835,7 +835,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </Animated.View>
         ) : subPage === 'subtitles' ? (
           <Animated.View entering={FadeInDown.duration(240)}>
-            {renderHeader('Subtitle style', 'Live preview & customization')}
+            {renderHeader(t('subtitleStyleTitle'), t('subtitleStyleSub'))}
             <GlassSurface radius={24} style={{height: 150, alignItems: 'center', justifyContent: 'flex-end', padding: 18, marginBottom: 18, backgroundColor: '#101218'}}>
               <View style={{paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, backgroundColor: `rgba(0,0,0,${subStyle.bgOpacity / 100})`}}>
                 <Text
@@ -861,7 +861,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
             <GlassSurface radius={26} style={{padding: 16, gap: 16}}>
               <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>Font size</Text>
+                <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>{t('fontSize')}</Text>
                 <View style={{flexDirection: 'row', alignItems: 'center', gap: 12}}>
                   <Pressable onPress={() => { const next = {...subStyle, fontSize: Math.max(12, subStyle.fontSize - 2)}; setSubStyle(next); settingsStorage.setSubtitleStyle(next); }} style={{width: 32, height: 32, borderRadius: 16, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
                     <Text style={{color: theme.text, fontWeight: '800'}}>-</Text>
@@ -876,14 +876,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <View style={{height: 1, backgroundColor: theme.border}} />
 
               <AnimatedPressable scaleTo={0.98} onPress={() => setPicker('subfont')} style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>Font family</Text>
+                <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>{t('fontFamily')}</Text>
                 <Text style={{color: theme.muted, fontWeight: '700'}}>{labelOf(SUB_FONT_OPTIONS, subStyle.fontFamily || 'default')} ▾</Text>
               </AnimatedPressable>
 
               <View style={{height: 1, backgroundColor: theme.border}} />
 
               <View style={{gap: 10}}>
-                <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>Text color</Text>
+                <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>{t('textColor')}</Text>
                 <View style={{flexDirection: 'row', gap: 12}}>
                   {['#FFFFFF', '#FFE14A', '#7CF5FF', '#8DFF9A', '#FF8AC2'].map(c => (
                     <Pressable
@@ -898,14 +898,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <View style={{height: 1, backgroundColor: theme.border}} />
 
               <AnimatedPressable scaleTo={0.98} onPress={() => setPicker('edge')} style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>Edge effect</Text>
+                <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>{t('edgeEffect')}</Text>
                 <Text style={{color: theme.muted, fontWeight: '700'}}>{subStyle.edgeType} ▾</Text>
               </AnimatedPressable>
 
               <View style={{height: 1, backgroundColor: theme.border}} />
 
               <View style={{gap: 10}}>
-                <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>Edge color</Text>
+                <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>{t('edgeColor')}</Text>
                 <View style={{flexDirection: 'row', gap: 12}}>
                   {['#000000', '#111827', '#FFFFFF', '#FF3B30', '#FFD60A'].map(c => (
                     <Pressable
@@ -920,7 +920,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <View style={{height: 1, backgroundColor: theme.border}} />
 
               <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>Outline width</Text>
+                <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>{t('outlineWidth')}</Text>
                 <View style={{flexDirection: 'row', alignItems: 'center', gap: 12}}>
                   <Pressable onPress={() => { const next = {...subStyle, outlineWidth: Math.max(0, (subStyle.outlineWidth ?? 2) - 1)}; setSubStyle(next); settingsStorage.setSubtitleStyle(next); }} style={{width: 32, height: 32, borderRadius: 16, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
                     <Text style={{color: theme.text, fontWeight: '800'}}>-</Text>
@@ -935,7 +935,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <View style={{height: 1, backgroundColor: theme.border}} />
 
               <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>Text opacity</Text>
+                <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>{t('textOpacity')}</Text>
                 <View style={{flexDirection: 'row', alignItems: 'center', gap: 12}}>
                   <Pressable onPress={() => { const next = {...subStyle, textOpacity: Math.max(30, subStyle.textOpacity - 10)}; setSubStyle(next); settingsStorage.setSubtitleStyle(next); }} style={{width: 32, height: 32, borderRadius: 16, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
                     <Text style={{color: theme.text, fontWeight: '800'}}>-</Text>
@@ -950,7 +950,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <View style={{height: 1, backgroundColor: theme.border}} />
 
               <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>Background opacity</Text>
+                <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>{t('bgOpacity')}</Text>
                 <View style={{flexDirection: 'row', alignItems: 'center', gap: 12}}>
                   <Pressable onPress={() => { const next = {...subStyle, bgOpacity: Math.max(0, subStyle.bgOpacity - 10)}; setSubStyle(next); settingsStorage.setSubtitleStyle(next); }} style={{width: 32, height: 32, borderRadius: 16, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
                     <Text style={{color: theme.text, fontWeight: '800'}}>-</Text>
@@ -965,7 +965,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <View style={{height: 1, backgroundColor: theme.border}} />
 
               <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>Bottom offset</Text>
+                <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>{t('bottomOffset')}</Text>
                 <View style={{flexDirection: 'row', alignItems: 'center', gap: 12}}>
                   <Pressable onPress={() => { const next = {...subStyle, bottomOffset: Math.max(4, subStyle.bottomOffset - 4)}; setSubStyle(next); settingsStorage.setSubtitleStyle(next); }} style={{width: 32, height: 32, borderRadius: 16, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
                     <Text style={{color: theme.text, fontWeight: '800'}}>-</Text>
@@ -980,16 +980,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </Animated.View>
         ) : subPage === 'preferences' ? (
           <Animated.View entering={FadeInDown.duration(240)}>
-            {renderHeader('Preferences', 'Experience, providers & metadata')}
+            {renderHeader(t('preferences'), t('preferencesSub'))}
             <GlassSurface radius={26} style={{overflow: 'hidden'}}>
               {[
-                {label: 'Haptic feedback', sub: 'Subtle vibration for interactions', Icon: Smartphone, val: haptic, set: (v: boolean) => { setHaptic(v); settingsStorage.setHapticEnabled(v); }},
-                {label: 'Hold to preview', sub: 'Long-press cards to inspect info', Icon: Play, val: holdPrev, set: (v: boolean) => { setHoldPrev(v); settingsStorage.setHoldPreviewEnabled(v); }},
-                {label: 'Only while holding preview', sub: 'Close quick preview card on finger release', Icon: Play, val: holdOnlyWhile, set: (v: boolean) => { setHoldOnlyWhile(v); settingsStorage.setHoldOnlyWhileHolding(v); }},
-                {label: 'Hide 18+ providers', sub: 'Filter adult extensions from browsing', Icon: EyeOff, val: hideAdult, set: (v: boolean) => { setHideAdult(v); settingsStorage.setHideAdultProviders(v); useProviderStore.getState().refresh(); }},
-                {label: 'Auto update providers', sub: 'Update installed scripts automatically', Icon: RefreshCw, val: autoUpd, set: (v: boolean) => { setAutoUpd(v); settingsStorage.setAutoUpdateProviders(v); }},
-                {label: 'Skip in-app WebView', sub: 'Open verification checks in default browser', Icon: Globe, val: skipWebview, set: (v: boolean) => { setSkipWebview(v); settingsStorage.setSkipWebView(v); }},
-                {label: 'External downloader', sub: 'Send downloads to external manager', Icon: Download, val: extDownloader, set: (v: boolean) => { setExtDownloader(v); settingsStorage.setExternalDownloader(v); }},
+                {label: t('hapticFeedback'), sub: t('hapticFeedbackSub'), Icon: Smartphone, val: haptic, set: (v: boolean) => { setHaptic(v); settingsStorage.setHapticEnabled(v); }},
+                {label: t('holdToPreview'), sub: t('holdToPreviewSub'), Icon: Play, val: holdPrev, set: (v: boolean) => { setHoldPrev(v); settingsStorage.setHoldPreviewEnabled(v); }},
+                {label: t('onlyWhileHolding'), sub: t('onlyWhileHoldingSub'), Icon: Play, val: holdOnlyWhile, set: (v: boolean) => { setHoldOnlyWhile(v); settingsStorage.setHoldOnlyWhileHolding(v); }},
+                {label: t('hideAdultProviders'), sub: t('hideAdultProvidersSub'), Icon: EyeOff, val: hideAdult, set: (v: boolean) => { setHideAdult(v); settingsStorage.setHideAdultProviders(v); useProviderStore.getState().refresh(); }},
+                {label: t('autoUpdateProviders'), sub: t('autoUpdateProvidersSub'), Icon: RefreshCw, val: autoUpd, set: (v: boolean) => { setAutoUpd(v); settingsStorage.setAutoUpdateProviders(v); }},
+                {label: t('skipWebView'), sub: t('skipWebViewSub'), Icon: Globe, val: skipWebview, set: (v: boolean) => { setSkipWebview(v); settingsStorage.setSkipWebView(v); }},
+                {label: t('externalDownloader'), sub: t('externalDownloaderSub'), Icon: Download, val: extDownloader, set: (v: boolean) => { setExtDownloader(v); settingsStorage.setExternalDownloader(v); }},
               ].map((item, idx) => (
                 <React.Fragment key={item.label}>
                   {idx > 0 ? <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} /> : null}
@@ -1007,7 +1007,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <AnimatedPressable scaleTo={0.98} onPress={() => setPicker('follow')} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                 <View style={iconBoxStyle}><RefreshCw size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Followed shows check interval</Text>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('followIntervalSetting')}</Text>
                   <Text style={{color: theme.muted, fontSize: 12}}>{labelOf(FOLLOW_INTERVAL_OPTIONS, followInterval)}</Text>
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
@@ -1016,7 +1016,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <AnimatedPressable scaleTo={0.98} onPress={() => setShowDpiArgsModal(true)} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                 <View style={iconBoxStyle}><Shield size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>AntiDPI custom arguments</Text>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('antiDpiArgs')}</Text>
                   <Text numberOfLines={1} style={{color: theme.muted, fontSize: 12}}>{dpiArgsInput}</Text>
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
@@ -1025,8 +1025,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <AnimatedPressable scaleTo={0.98} onPress={() => setShowExcludedSheet(true)} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                 <View style={iconBoxStyle}><SlidersHorizontal size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Excluded qualities</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>{excluded.length ? excluded.join(', ') : 'None excluded'}</Text>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('excludedQualities')}</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{excluded.length ? excluded.join(', ') : '—'}</Text>
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
               </AnimatedPressable>
@@ -1034,8 +1034,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <AnimatedPressable scaleTo={0.98} onPress={() => setShowTmdbModal(true)} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                 <View style={iconBoxStyle}><Database size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Custom TMDB API key</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>{tmdbInput ? 'Configured' : 'Using public discovery feeds'}</Text>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('customTmdbKey')}</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{tmdbInput ? 'Configured' : 'TMDB'}</Text>
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
               </AnimatedPressable>
@@ -1043,7 +1043,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </Animated.View>
         ) : subPage === 'language' ? (
           <Animated.View entering={FadeInDown.duration(240)}>
-            {renderHeader(t('languageSettings'), `${SUPPORTED_LANGUAGES.length} languages supported · Free & cached`)}
+            {renderHeader(t('languageSettings'), t('languagesAvailable'))}
             <GlassSurface radius={26} style={{overflow: 'hidden', marginBottom: 18}}>
               <AnimatedPressable
                 scaleTo={0.98}
@@ -1056,7 +1056,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   </Text>
                   <Text style={{color: theme.muted, fontSize: 12}}>
                     {activeLangMeta.nativeName} · {activeLangMeta.name}
-                    {translatingUi ? ' (updating UI...)' : ''}
+                    {translatingUi ? ` (${t('translating')})` : ''}
                   </Text>
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
@@ -1076,7 +1076,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   value={autoTranslateContent}
                   onValueChange={v => {
                     setAutoTranslateContent(v);
-                    showToast(v ? 'Auto-translate content enabled' : 'Auto-translate content paused');
                   }}
                 />
               </View>
@@ -1095,45 +1094,32 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   value={autoTranslateTitles}
                   onValueChange={v => {
                     setAutoTranslateTitles(v);
-                    showToast(v ? 'Auto-translate titles enabled' : 'Original movie titles kept');
                   }}
                 />
               </View>
             </GlassSurface>
-            <GlassSurface radius={22} style={{padding: 16, gap: 6}}>
-              <Text style={{color: theme.text, fontSize: 14, fontWeight: '700'}}>
-                How free auto-translation works
-              </Text>
-              <Text style={{color: theme.muted, fontSize: 12.5, lineHeight: 18}}>
-                TMDB feeds fetch native metadata in your chosen language when available, and all provider sections, genres, synopses, cards, and subtitles use batched keyless translation cached locally on device with zero API charges.
-              </Text>
-            </GlassSurface>
           </Animated.View>
         ) : subPage === 'followed' ? (
           <Animated.View entering={FadeInDown.duration(240)}>
-            {renderHeader('Followed shows', 'Episode alerts & check frequency')}
+            {renderHeader(t('followedShows'), t('followedShowsSub'))}
             <GlassSurface radius={26} style={{padding: 16, gap: 14, marginBottom: 18}}>
               <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'}}>
                 <View>
                   <Text style={{color: theme.text, fontSize: 16, fontWeight: '800'}}>
-                    {followed.length} {followed.length === 1 ? 'Show' : 'Shows'} Tracked
+                    {followed.length} · {t('series')}
                   </Text>
                   <Text style={{color: theme.muted, fontSize: 12.5}}>
-                    {unseenFollowCount > 0 ? `${unseenFollowCount} with new episodes` : 'All caught up'}
+                    {unseenFollowCount > 0 ? `${unseenFollowCount} ${t('followedShows')}` : t('followedShowsSub')}
                   </Text>
                 </View>
                 <AmberButton
-                  label={checkingFollow ? 'Checking...' : 'Check Now'}
+                  label={checkingFollow ? t('checking') : t('checkNow')}
                   onPress={async () => {
                     if (checkingFollow) return;
                     setCheckingFollow(true);
                     try {
                       const res = await checkFollowedShowsForUpdates(true);
-                      showToast(
-                        res.newEpisodes > 0
-                          ? `Found updates on ${res.newEpisodes} followed show${res.newEpisodes > 1 ? 's' : ''}`
-                          : `Checked ${res.checked} followed show${res.checked === 1 ? '' : 's'} · up to date`,
-                      );
+                      showToast(`${res.newEpisodes} / ${res.checked}`);
                     } finally {
                       setCheckingFollow(false);
                     }
@@ -1145,7 +1131,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 scaleTo={0.98}
                 onPress={() => setPicker('follow')}
                 style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'}}>
-                <Text style={{color: theme.text, fontSize: 14.5, fontWeight: '700'}}>Check frequency</Text>
+                <Text style={{color: theme.text, fontSize: 14.5, fontWeight: '700'}}>{t('checkFrequency')}</Text>
                 <Text style={{color: theme.muted, fontSize: 13.5, fontWeight: '700'}}>
                   {labelOf(FOLLOW_INTERVAL_OPTIONS, followInterval)} ▾
                 </Text>
@@ -1156,10 +1142,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <GlassSurface radius={24} style={{padding: 24, alignItems: 'center', gap: 6}}>
                 <Bell size={26} color={theme.muted} />
                 <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700', marginTop: 4}}>
-                  No followed shows yet
+                  {t('noFollowedShows')}
                 </Text>
                 <Text style={{color: theme.muted, fontSize: 12.5, textAlign: 'center'}}>
-                  Tap Follow on any series page to get notified when new episodes drop.
+                  {t('noFollowedShowsSub')}
                 </Text>
               </GlassSurface>
             ) : (
@@ -1191,16 +1177,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                           ) : null}
                         </View>
                         <Text style={{color: theme.muted, fontSize: 12}}>
-                          {item.knownEpisodeCount} episode{item.knownEpisodeCount === 1 ? '' : 's'} tracked
+                          {item.knownEpisodeCount} {t('episodes')}
                         </Text>
                       </View>
                       <Pressable
                         onPress={() => {
                           toggleFollow(item);
-                          showToast(`Unfollowed ${item.title}`);
+                          showToast(item.title);
                         }}
                         style={{paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, backgroundColor: theme.glassStrong}}>
-                        <Text style={{color: theme.text, fontSize: 12, fontWeight: '700'}}>Remove</Text>
+                        <Text style={{color: theme.text, fontSize: 12, fontWeight: '700'}}>{t('removeBtn')}</Text>
                       </Pressable>
                     </Pressable>
                   </React.Fragment>
@@ -1210,27 +1196,27 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </Animated.View>
         ) : subPage === 'providers_toggle' ? (
           <Animated.View entering={FadeInDown.duration(240)}>
-            {renderHeader('Enable / disable sources', `${enabledProvidersCount} of ${installed.length} active`)}
+            {renderHeader(t('toggleProviders'), `${enabledProvidersCount} / ${installed.length} ${t('activeLower')}`)}
             <GlassSurface radius={26} style={{padding: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18}}>
               <View style={{flex: 1, paddingRight: 10}}>
-                <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '800'}}>Quick Provider Toggles</Text>
-                <Text style={{color: theme.muted, fontSize: 12}}>Hide sources temporarily without deleting scripts</Text>
+                <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '800'}}>{t('quickProviderToggles')}</Text>
+                <Text style={{color: theme.muted, fontSize: 12}}>{t('toggleProvidersSub')}</Text>
               </View>
               <Pressable
                 onPress={() => {
                   enableAll();
-                  showToast('All installed providers enabled');
+                  showToast(t('enableAll'));
                 }}
                 style={{paddingHorizontal: 14, paddingVertical: 8, borderRadius: 16, backgroundColor: theme.navActiveBg}}>
-                <Text style={{color: theme.navActiveText, fontSize: 12.5, fontWeight: '800'}}>Enable All</Text>
+                <Text style={{color: theme.navActiveText, fontSize: 12.5, fontWeight: '800'}}>{t('enableAll')}</Text>
               </Pressable>
             </GlassSurface>
 
             {installed.length === 0 ? (
               <GlassSurface radius={24} style={{padding: 24, alignItems: 'center', gap: 6}}>
                 <Layers size={26} color={theme.muted} />
-                <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700', marginTop: 4}}>No providers installed</Text>
-                <Text style={{color: theme.muted, fontSize: 12.5, textAlign: 'center'}}>Install sources from Provider Manager first.</Text>
+                <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700', marginTop: 4}}>{t('noProvidersInstalled')}</Text>
+                <Text style={{color: theme.muted, fontSize: 12.5, textAlign: 'center'}}>{t('providerManagerSub')}</Text>
               </GlassSurface>
             ) : (
               <GlassSurface radius={26} style={{overflow: 'hidden'}}>
@@ -1266,16 +1252,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </Animated.View>
         ) : subPage === 'data' ? (
           <Animated.View entering={FadeInDown.duration(240)}>
-            {renderHeader('Data management', 'Sync code, backup & reset')}
+            {renderHeader(t('dataManagement'), t('dataManagementSub'))}
 
             <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginBottom: 8, marginLeft: 4}}>
-              Desktop History Sync Code
+              {t('desktopSyncCode')}
             </Text>
             <GlassSurface radius={26} style={{padding: 16, gap: 12, marginBottom: 20}}>
               <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'}}>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15, fontWeight: '700'}}>Pairing Sync Code</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>Share this code to sync watch history with Lumeo Desktop</Text>
+                  <Text style={{color: theme.text, fontSize: 15, fontWeight: '700'}}>{t('pairingSyncCode')}</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{t('pairingSyncCodeSub')}</Text>
                 </View>
               </View>
               <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
@@ -1300,7 +1286,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   onPress={() => {
                     const next = settingsStorage.regenerateDesktopSyncCode();
                     setSyncCode(next);
-                    showToast(`New code: ${next}`);
+                    showToast(next);
                   }}
                   style={{width: 46, height: 46, borderRadius: 16, backgroundColor: theme.glassStrong, borderWidth: 1, borderColor: theme.border, alignItems: 'center', justifyContent: 'center'}}>
                   <Copy size={17} color={theme.text} />
@@ -1309,11 +1295,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </GlassSurface>
 
             <GlassSurface radius={26} style={{overflow: 'hidden'}}>
-              <AnimatedPressable scaleTo={0.98} onPress={() => { cacheStorage.clearAll(); showToast('Metadata cache cleared'); }} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+              <AnimatedPressable scaleTo={0.98} onPress={() => { cacheStorage.clearAll(); showToast(t('clearCache')); }} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                 <View style={iconBoxStyle}><Database size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Clear metadata cache</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>Free up cached catalog & poster memory</Text>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('clearCache')}</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{t('clearCacheSub')}</Text>
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
               </AnimatedPressable>
@@ -1323,16 +1309,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 onPress={async () => {
                   try {
                     await CookieManager.clearAll(true);
-                    showToast('WebView cookies & sessions cleared');
+                    showToast(t('clearCookies'));
                   } catch {
-                    showToast('Cookies cleared');
+                    showToast(t('clearCookies'));
                   }
                 }}
                 style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                 <View style={iconBoxStyle}><Globe size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Clear WebView cookies</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>Reset Cloudflare & site sessions</Text>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('clearCookies')}</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{t('clearCookiesSub')}</Text>
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
               </AnimatedPressable>
@@ -1368,14 +1354,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     );
                     await Share.share({title: 'Lumeo Backup', message: payload});
                   } catch {
-                    showToast('Could not export backup');
+                    showToast(t('exportBackup'));
                   }
                 }}
                 style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                 <View style={iconBoxStyle}><ExternalLink size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Export library & settings backup</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>Share full JSON snapshot of history, lists & prefs</Text>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('exportBackup')}</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{t('exportBackupSub')}</Text>
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
               </AnimatedPressable>
@@ -1421,16 +1407,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       settingsStorage.setSubtitleStyle(parsed.prefs.subStyle);
                       setSubStyle(settingsStorage.getSubtitleStyle());
                     }
-                    showToast('Full backup restored');
+                    showToast(t('importBackup'));
                   } catch {
-                    showToast('Invalid backup JSON file');
+                    showToast(t('importBackup'));
                   }
                 }}
                 style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                 <View style={iconBoxStyle}><Download size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Import backup JSON</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>Restore history, lists & player settings</Text>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('importBackup')}</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{t('importBackupSub')}</Text>
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
               </AnimatedPressable>
@@ -1446,31 +1432,31 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       removed += 1;
                     }
                   }
-                  showToast(removed > 0 ? `Cleaned ${removed} watched download${removed > 1 ? 's' : ''}` : 'No watched downloads to clean');
+                  showToast(`${t('cleanWatchedDownloads')} (${removed})`);
                 }}
                 style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                 <View style={iconBoxStyle}><Trash2 size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Clean watched downloads</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>Delete offline files already marked watched</Text>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('cleanWatchedDownloads')}</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{t('cleanWatchedDownloadsSub')}</Text>
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
               </AnimatedPressable>
               <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
-              <AnimatedPressable scaleTo={0.98} onPress={() => { clearHistory(); showToast('Watch progress cleared'); }} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+              <AnimatedPressable scaleTo={0.98} onPress={() => { clearHistory(); showToast(t('clearWatchProgress')); }} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                 <View style={iconBoxStyle}><RefreshCw size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Clear watch progress</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>Reset Continue Watching positions</Text>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('clearWatchProgress')}</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{t('clearWatchProgressSub')}</Text>
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
               </AnimatedPressable>
               <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
-              <AnimatedPressable scaleTo={0.98} onPress={() => { appStorage.clearAll(); cacheStorage.clearAll(); showToast('All local data erased'); }} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+              <AnimatedPressable scaleTo={0.98} onPress={() => { appStorage.clearAll(); cacheStorage.clearAll(); showToast(t('eraseAllData')); }} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                 <View style={iconBoxStyle}><Trash2 size={18} color={theme.danger} /></View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.danger, fontSize: 15.5, fontWeight: '700'}}>Erase all local data</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>Clear settings, sources and saved lists</Text>
+                  <Text style={{color: theme.danger, fontSize: 15.5, fontWeight: '700'}}>{t('eraseAllData')}</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{t('eraseAllDataSub')}</Text>
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
               </AnimatedPressable>
@@ -1478,7 +1464,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </Animated.View>
         ) : (
           <Animated.View entering={FadeInDown.duration(240)}>
-            {renderHeader('About Lumeo', 'v1.0.0')}
+            {renderHeader(t('aboutLumeo'), 'v1.0.0')}
             <GlassSurface radius={26} style={{padding: 22, alignItems: 'center', marginBottom: 18, gap: 6}}>
               <Text style={{color: theme.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.7}}>Lumeo</Text>
               <Text style={{color: theme.muted, fontSize: 13.5}}>Version 1.0.0 · Apache 2.0 Core</Text>
@@ -1509,7 +1495,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       {/* Frosted Glass Radio Picker Modals */}
       <RadioPickerSheet
         visible={picker === 'audio'}
-        title="Preferred Audio Language"
+        title={t('prefAudioLang')}
         options={AUDIO_OPTIONS}
         selectedValue={audioLang}
         onSelect={v => {
@@ -1521,7 +1507,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       <RadioPickerSheet
         visible={picker === 'sub'}
-        title="Preferred Subtitle Language"
+        title={t('prefSubLang')}
         options={SUB_OPTIONS}
         selectedValue={subLang}
         onSelect={v => {
@@ -1533,7 +1519,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       <RadioPickerSheet
         visible={picker === 'doh'}
-        title="DNS over HTTPS"
+        title={t('dnsOverHttps')}
         options={DOH_OPTIONS}
         selectedValue={doh}
         onSelect={v => {
@@ -1546,7 +1532,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       <RadioPickerSheet
         visible={picker === 'fit'}
-        title="Default Video Fit"
+        title={t('defaultVideoFit')}
         options={FIT_OPTIONS}
         selectedValue={defaultFit}
         onSelect={v => {
@@ -1558,7 +1544,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       <RadioPickerSheet
         visible={picker === 'speed'}
-        title="Default Playback Speed"
+        title={t('defaultPlaybackSpeed')}
         options={SPEED_OPTIONS}
         selectedValue={playbackSpeed}
         onSelect={v => {
@@ -1571,7 +1557,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       <RadioPickerSheet
         visible={picker === 'follow'}
-        title="Followed Shows Update Interval"
+        title={t('followIntervalSetting')}
         options={FOLLOW_INTERVAL_OPTIONS}
         selectedValue={followInterval}
         onSelect={v => {
@@ -1584,7 +1570,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       <RadioPickerSheet
         visible={picker === 'seek'}
-        title="Seek Interval"
+        title={t('seekInterval')}
         options={SEEK_OPTIONS}
         selectedValue={seekInt}
         onSelect={v => {
@@ -1596,7 +1582,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       <RadioPickerSheet
         visible={picker === 'edge'}
-        title="Subtitle Edge Effect"
+        title={t('edgeEffect')}
         options={[
           {label: 'Outline', value: 'Outline'},
           {label: 'Shadow', value: 'Shadow'},
@@ -1614,7 +1600,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       <RadioPickerSheet
         visible={picker === 'buffer'}
-        title="Playback Buffer Preset"
+        title={t('bufferPreset')}
         options={BUFFER_OPTIONS}
         selectedValue={bufferPreset}
         onSelect={v => {
@@ -1627,7 +1613,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       <RadioPickerSheet
         visible={picker === 'subfont'}
-        title="Subtitle Font Family"
+        title={t('fontFamily')}
         options={SUB_FONT_OPTIONS}
         selectedValue={(subStyle.fontFamily || 'default') as SubFontFamily}
         onSelect={v => {
@@ -1643,7 +1629,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         visible={showLangPicker}
         onClose={() => setShowLangPicker(false)}
         title={t('appLanguage')}
-        subtitle={`${SUPPORTED_LANGUAGES.length} languages available`}>
+        subtitle={`${SUPPORTED_LANGUAGES.length} ${t('languagesAvailable')}`}>
         <GlassSurface
           radius={18}
           style={{
@@ -1658,7 +1644,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <TextInput
             value={langSearch}
             onChangeText={setLangSearch}
-            placeholder="Search language..."
+            placeholder={t('searchLanguagePlaceholder')}
             placeholderTextColor={theme.muted}
             style={{flex: 1, color: theme.text, fontSize: 15, fontWeight: '600'}}
           />

@@ -3,16 +3,16 @@ import {create} from 'zustand';
 import {appStorage, cacheStorage} from '../storage/mmkv';
 import {translateBatchFree} from './autoTranslator';
 import {getLanguageMeta} from './languages';
+import {GENERATED_LOCALE_BUNDLES} from './generatedLocales';
 import {
   BASE_EN_STRINGS,
-  SEEDED_UI_DICTIONARIES,
   type UiKey,
 } from './translations';
 
 const LANG_KEY = 'lumeo.i18n.lang';
 const AUTO_CONTENT_KEY = 'lumeo.i18n.autoContent';
 const AUTO_TITLES_KEY = 'lumeo.i18n.autoTitles';
-const UI_BUNDLE_PREFIX = 'lumeo.uiBundle.v1.';
+const UI_BUNDLE_PREFIX = 'lumeo.uiBundle.v2.';
 
 interface I18nState {
   lang: string;
@@ -31,7 +31,7 @@ const loadStoredUiBundle = (code: string): Partial<Record<UiKey, string>> => {
     `${UI_BUNDLE_PREFIX}${code}`,
   );
   return {
-    ...(SEEDED_UI_DICTIONARIES[code] || {}),
+    ...(GENERATED_LOCALE_BUNDLES[code] || {}),
     ...(cached || {}),
   };
 };

@@ -29,6 +29,7 @@ import {GlassSurface} from '../../design-system/components/GlassSurface';
 import {GlassToggle} from '../../design-system/components/GlassToggle';
 import {showToast} from '../../design-system/components/ToastHost';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
+import {useT} from '../../engine/i18n/i18nStore';
 import {extensionManager} from '../../engine/providers/extensionManager';
 import {extensionStorage} from '../../engine/providers/extensionStorage';
 import {providerManager} from '../../engine/providers/providerManager';
@@ -46,6 +47,7 @@ const providerKey = (author: string | undefined, value: string) =>
 
 export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) => {
   const theme = useLumeoTheme();
+  const {t} = useT();
   const insets = useSafeAreaInsets();
 
   const installedProviders = useProviderStore(s => s.installed);
@@ -372,7 +374,7 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
                   }}>
                   {isActive ? <Check size={16} color={theme.success} /> : null}
                   <Text style={{color: isActive ? theme.success : theme.text, fontWeight: '800', fontSize: 13}}>
-                    {isActive ? 'Selected' : 'Use Source'}
+                    {isActive ? t('activeBadge') : t('activateBtn')}
                   </Text>
                 </AnimatedPressable>
 
@@ -389,7 +391,7 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
                       justifyContent: 'center',
                     }}>
                     <Text style={{color: theme.navActiveText, fontWeight: '800', fontSize: 13}}>
-                      Update
+                      {t('updateBtn')}
                     </Text>
                   </AnimatedPressable>
                 ) : null}
@@ -440,7 +442,7 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
                 }}>
                 <Download size={16} color={theme.navActiveText} />
                 <Text style={{color: theme.navActiveText, fontWeight: '800', fontSize: 14}}>
-                  Install
+                  {t('installBtn')}
                 </Text>
               </AnimatedPressable>
             )}
@@ -448,7 +450,7 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
         </GlassSurface>
       );
     },
-    [busyKey, installedByKey, activeValue, theme, setActiveProvider],
+    [busyKey, installedByKey, activeValue, theme, setActiveProvider, t],
   );
 
   return (
@@ -481,7 +483,7 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
             <ArrowLeft size={19} color={theme.text} />
           </AnimatedPressable>
           <Text style={{color: theme.text, fontSize: 24, fontWeight: '800', letterSpacing: -0.5}}>
-            Providers
+            {t('providersTitle')}
           </Text>
         </View>
 
@@ -516,7 +518,7 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
             }}>
             <Plus size={17} color={theme.navActiveText} strokeWidth={2.5} />
             <Text style={{color: theme.navActiveText, fontWeight: '800', fontSize: 13.5}}>
-              Add
+              {t('addProviderBtn')}
             </Text>
           </AnimatedPressable>
         </View>
@@ -575,8 +577,8 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
         <View style={{paddingHorizontal: 18, marginBottom: 12}}>
           <GlassSurface radius={22} style={{flexDirection: 'row', padding: 4, gap: 4}}>
             {[
-              {id: 'available' as const, label: `Available (${availableList.length})`},
-              {id: 'installed' as const, label: `Installed (${installedList.length})`},
+              {id: 'available' as const, label: `${t('availableTab')} (${availableList.length})`},
+              {id: 'installed' as const, label: `${t('installedTab')} (${installedList.length})`},
             ].map(item => {
               const on = tab === item.id;
               return (
@@ -614,20 +616,16 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
         <View style={{flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32}}>
           <Text style={{color: theme.text, fontSize: 22, fontWeight: '800', textAlign: 'center', letterSpacing: -0.4}}>
             {sources.length === 0
-              ? 'No Provider Source'
+              ? t('noProviderSourceTitle')
               : tab === 'available'
-                ? 'All Active Providers Installed'
-                : 'Nothing Installed Yet'}
+                ? t('allInstalledTitle')
+                : t('nothingInstalledTitle')}
           </Text>
           <Text style={{color: theme.muted, fontSize: 14, textAlign: 'center', marginTop: 8, marginBottom: 22, lineHeight: 20}}>
-            {sources.length === 0
-              ? 'Tap Add and type "lumeo" to fetch all active providers.'
-              : tab === 'available'
-                ? 'Switch to the Installed tab to activate, configure, or manage providers.'
-                : 'Switch to Available to install active extensions from your source.'}
+            {t('addSourceSub')}
           </Text>
           {sources.length === 0 ? (
-            <AmberButton label="Add Provider" onPress={() => setShowAdd(true)} />
+            <AmberButton label={t('addProviderBtn')} onPress={() => setShowAdd(true)} />
           ) : null}
         </View>
       ) : (
@@ -663,7 +661,7 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
             <GlassSurface strong radius={28} style={{backgroundColor: theme.sheet, padding: 22, gap: 16}}>
               <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
                 <Text style={{color: theme.text, fontSize: 20, fontWeight: '800', letterSpacing: -0.4}}>
-                  Add Provider
+                  {t('addProviderModalTitle')}
                 </Text>
                 <Pressable hitSlop={8} onPress={() => setShowAdd(false)}>
                   <X size={20} color={theme.text} />
@@ -678,7 +676,7 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
                 autoCorrect={false}
                 returnKeyType="done"
                 onSubmitEditing={() => void handleAddSource()}
-                placeholder="Enter name (e.g. lumeo)"
+                placeholder={t('addProviderPlaceholder')}
                 placeholderTextColor={theme.muted}
                 style={{
                   height: 50,

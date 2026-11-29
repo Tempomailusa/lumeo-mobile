@@ -4,6 +4,7 @@ import {Plus} from 'lucide-react-native';
 import {AnimatedPressable} from '../../design-system/components/AnimatedPressable';
 import {GlassSheet} from '../../design-system/components/GlassSheet';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
+import {useT} from '../../engine/i18n/i18nStore';
 import {useProviderStore} from '../../engine/providers/activeProviderStore';
 import {showToast} from '../../design-system/components/ToastHost';
 
@@ -21,6 +22,7 @@ export const SourceSwitcherSheet: React.FC<SourceSwitcherSheetProps> = ({
   onOpenManager,
 }) => {
   const theme = useLumeoTheme();
+  const {t} = useT();
   const {activeValue, setActive, getVisibleProviders} = useProviderStore();
   const providers = getVisibleProviders();
 
@@ -28,12 +30,12 @@ export const SourceSwitcherSheet: React.FC<SourceSwitcherSheetProps> = ({
     <GlassSheet
       visible={visible}
       onClose={onClose}
-      title="Choose source"
-      subtitle="Titles and downloads come from the provider you pick.">
+      title={t('chooseSource')}
+      subtitle={t('providerManagerSub')}>
       {providers.length === 0 ? (
         <View style={{alignItems: 'center', paddingVertical: 18}}>
           <Text style={{color: theme.muted, fontSize: 14, marginBottom: 14, textAlign: 'center'}}>
-            No providers installed yet. Add a source to fetch providers.
+            {t('noProvidersInstalled')}
           </Text>
           <AnimatedPressable
             scaleTo={0.95}
@@ -52,7 +54,7 @@ export const SourceSwitcherSheet: React.FC<SourceSwitcherSheetProps> = ({
             }}>
             <Plus size={18} color={theme.navActiveText} />
             <Text style={{color: theme.navActiveText, fontWeight: '800', fontSize: 14.5}}>
-              Open Provider Manager
+              {t('providerManager')}
             </Text>
           </AnimatedPressable>
         </View>

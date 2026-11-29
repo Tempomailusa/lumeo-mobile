@@ -2,8 +2,10 @@ import axios from 'axios';
 import * as RNFS from '@dr.pogodin/react-native-fs';
 import {cacheStorage} from '../storage/mmkv';
 
-const TR_CACHE_PREFIX = 'lumeo.tr.v1.';
-const SEP = '\n[[~]]\n';
+const TR_CACHE_PREFIX = 'lumeo.tr.v2.';
+const SEP = '\n@@@\n';
+const MOBILE_UA =
+  'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36';
 
 const memCache = new Map<string, string>();
 let rateLimitedUntil = 0;
@@ -51,50 +53,68 @@ const enqueue = <T>(work: () => Promise<T>): Promise<T> => {
   return run;
 };
 
-const translateSingleViaGtx = async (
-  joined: string,
+const translateViaClients5 = async (
+  q: string,
   targetLang: string,
 ): Promise<string | null> => {
   try {
-    const res = await axios.get('https://translate.googleapis.com/translate_a/single', {
-      params: {
-        client: 'gtx',
-        sl: 'auto',
-        tl: targetLang,
-        dt: 't',
-        q: joined,
-      },
+    const res = await axios.get('https://clients5.google.com/translate_a/t', {
+      params: {client: 'dict-chrome-ex', sl: 'auto', tl: targetLang, q},
+      headers: {'User-Agent': MOBILE_UA},
       timeout: 8000,
     });
-    if (Array.isArray(res.data?.[0])) {
-      return res.data[0].map((seg: any) => seg?.[0] || '').join('');
+    if (Array.isArray(res.data)) {
+      const first = res.data[0];
+      if (typeof first === 'string' && first.trim()) return first.trim();
+      if (Array.isArray(first) && first[0]) return String(first.join('')).trim();
     }
   } catch (err: any) {
     if (err?.response?.status === 429) {
-      rateLimitedUntil = Date.now() + 15000;
+      rateLimitedUntil = Date.now() + 10000;
     }
   }
   return null;
 };
 
-const translateViaLingvaFallback = async (
+const translateViaGtx = async (
+  q: string,
+  targetLang: string,
+): Promise<string | null> => {
+  try {
+    const res = await axios.get('https://translate.googleapis.com/translate_a/single', {
+      params: {client: 'gtx', sl: 'auto', tl: targetLang, dt: 't', q},
+      headers: {'User-Agent': MOBILE_UA},
+      timeout: 8000,
+    });
+    if (Array.isArray(res.data?.[0])) {
+      return res.data[0].map((seg: any) => seg?.[0] || '').join('').trim();
+    }
+  } catch (err: any) {
+    if (err?.response?.status === 429) {
+      rateLimitedUntil = Date.now() + 10000;
+    }
+  }
+  return null;
+};
+
+const translateViaMyMemory = async (
   text: string,
   targetLang: string,
 ): Promise<string | null> => {
   try {
-    const res = await axios.get(
-      `https://lingva.ml/api/v1/auto/${encodeURIComponent(targetLang)}/${encodeURIComponent(text)}`,
-      {timeout: 7000},
-    );
-    if (typeof res.data?.translation === 'string' && res.data.translation.trim()) {
-      return res.data.translation.trim();
-    }
+    const res = await axios.get('https://api.mymemory.translated.net/get', {
+      params: {q: text, langpair: `en|${targetLang}`},
+      headers: {'User-Agent': MOBILE_UA},
+      timeout: 7000,
+    });
+    const out = res.data?.responseData?.translatedText;
+    if (typeof out === 'string' && out.trim()) return out.trim();
   } catch {}
   return null;
 };
 
 /**
- * Free keyless batched translation with persistent MMKV caching + rate-limit protection.
+ * Free keyless batched translation with persistent MMKV caching + rate-limit resilience.
  */
 export const translateBatchFree = async (
   inputs: string[],
@@ -131,15 +151,18 @@ export const translateBatchFree = async (
   }
 
   await enqueue(async () => {
-    const CHUNK_SIZE = 14;
+    const CHUNK_SIZE = 18;
     for (let i = 0; i < missing.length; i += CHUNK_SIZE) {
-      if (Date.now() < rateLimitedUntil) break;
       const chunk = missing.slice(i, i + CHUNK_SIZE);
       const joined = chunk.join(SEP);
-      let translatedBlock = await translateSingleViaGtx(joined, targetLang);
+      const translatedBlock =
+        (Date.now() >= rateLimitedUntil
+          ? (await translateViaClients5(joined, targetLang)) ||
+            (await translateViaGtx(joined, targetLang))
+          : null);
 
       if (translatedBlock) {
-        const parts = translatedBlock.split(/\n?\[\[\s*~\s*\]\]\n?/);
+        const parts = translatedBlock.split(/\s*@@@\s*/);
         if (parts.length === chunk.length) {
           chunk.forEach((orig, idx) => {
             const val = parts[idx]?.trim() || orig;
@@ -150,15 +173,13 @@ export const translateBatchFree = async (
         }
       }
 
-      // Single-item fallback if delimiter split differed
+      // Per-item fallback using Chrome clients5 -> gtx -> MyMemory
       for (const item of chunk) {
-        if (Date.now() < rateLimitedUntil) {
-          out[item] = item;
-          continue;
-        }
         const single =
-          (await translateSingleViaGtx(item, targetLang)) ||
-          (await translateViaLingvaFallback(item, targetLang));
+          (Date.now() >= rateLimitedUntil
+            ? (await translateViaClients5(item, targetLang)) ||
+              (await translateViaGtx(item, targetLang))
+            : null) || (await translateViaMyMemory(item, targetLang));
         const val = single?.trim() || item;
         out[item] = val;
         if (single) saveTranslation(item, targetLang, val);
@@ -219,6 +240,7 @@ export const translateSubtitleFileToVtt = async (
   if (sourceUri.startsWith('http://') || sourceUri.startsWith('https://')) {
     const res = await axios.get<string>(sourceUri, {
       responseType: 'text',
+      headers: {'User-Agent': MOBILE_UA},
       timeout: 12000,
     });
     raw = typeof res.data === 'string' ? res.data : String(res.data || '');

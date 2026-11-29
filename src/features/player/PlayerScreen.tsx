@@ -82,7 +82,7 @@ import {useLumeoTheme} from '../../design-system/ThemeProvider';
 import {castService} from '../../engine/cast/castService';
 import {useDownloadStore} from '../../engine/downloader/downloadStore';
 import {translateSubtitleFileToVtt} from '../../engine/i18n/autoTranslator';
-import {useI18nStore} from '../../engine/i18n/i18nStore';
+import {useI18nStore, useT} from '../../engine/i18n/i18nStore';
 import {getLanguageMeta} from '../../engine/i18n/languages';
 import {useLibraryStore} from '../../engine/library/libraryStore';
 import {
@@ -217,6 +217,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
   onSwitchEpisode,
 }) => {
   const theme = useLumeoTheme();
+  const {t} = useT();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const {width: winW, height: winH} = useWindowDimensions();
@@ -1196,7 +1197,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
 
               <View style={{alignItems: 'center', gap: 4, paddingHorizontal: 28}}>
                 <Text style={{color: '#FFFFFF', fontSize: 17, fontWeight: '800', letterSpacing: -0.2}}>
-                  {provider === 'local' ? 'Loading local video...' : 'Loading stream...'}
+                  {provider === 'local' ? t('loadingLocalVideo') : t('loadingStream')}
                 </Text>
                 <Text numberOfLines={1} style={{color: 'rgba(255,255,255,0.62)', fontSize: 13, fontWeight: '600'}}>
                   {episodeTitle ? `${title} · ${episodeTitle}` : title}
@@ -1580,7 +1581,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                     label={
                       selectedVideoIdx !== 'auto' && videoTracks[selectedVideoIdx]?.height
                         ? `${videoTracks[selectedVideoIdx].height}p`
-                        : activeStream?.quality?.match(/\d{3,4}p|4K|HD/i)?.[0] || 'Quality'
+                        : activeStream?.quality?.match(/\d{3,4}p|4K|HD/i)?.[0] || t('quality')
                     }
                     Icon={SlidersHorizontal}
                     active={activeDrawer === 'quality' || selectedVideoIdx !== 'auto'}
@@ -1590,20 +1591,20 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                     label={
                       selectedAudioIdx !== undefined && audioTracks[selectedAudioIdx]?.language
                         ? String(audioTracks[selectedAudioIdx].language).toUpperCase()
-                        : 'Audio'
+                        : t('audio')
                     }
                     Icon={Headphones}
                     active={activeDrawer === 'audio'}
                     onPress={() => setActiveDrawer('audio')}
                   />
                   <VegaBottomBtn
-                    label={subDisabled ? 'Off' : 'Subtitles'}
+                    label={subDisabled ? t('subtitles') : t('subtitles')}
                     Icon={Subtitles}
                     active={activeDrawer === 'subtitles'}
                     onPress={() => setActiveDrawer('subtitles')}
                   />
                   <VegaBottomBtn
-                    label={activeStream?.server ? activeStream.server.slice(0, 12) : 'Server'}
+                    label={activeStream?.server ? activeStream.server.slice(0, 12) : t('server')}
                     Icon={Server}
                     active={activeDrawer === 'servers'}
                     onPress={() => setActiveDrawer('servers')}
@@ -1616,7 +1617,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                   />
                   {allEpisodes.length > 1 ? (
                     <VegaBottomBtn
-                      label="Episodes"
+                      label={t('episodes')}
                       Icon={ListVideo}
                       active={activeDrawer === 'episodes'}
                       onPress={() => setActiveDrawer('episodes')}
@@ -1624,24 +1625,24 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                   ) : null}
                   {nextEpisode ? (
                     <VegaBottomBtn
-                      label="Next"
+                      label={t('next')}
                       Icon={SkipForward}
                       onPress={() => onSwitchEpisode(nextEpisode)}
                     />
                   ) : null}
                   <VegaBottomBtn
-                    label="PiP"
+                    label={t('pipLabel')}
                     Icon={Minimize2}
                     onPress={handleMinimize}
                   />
                   <VegaBottomBtn
-                    label={fitMode.charAt(0).toUpperCase() + fitMode.slice(1)}
+                    label={t('fit')}
                     Icon={Maximize2}
                     active={activeDrawer === 'fit'}
                     onPress={() => setActiveDrawer('fit')}
                   />
                   <VegaBottomBtn
-                    label={landscape ? 'Portrait' : 'Landscape'}
+                    label={landscape ? t('portrait') : t('landscape')}
                     Icon={RotateCw}
                     onPress={() => {
                       const next = !landscape;
@@ -1650,7 +1651,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                     }}
                   />
                   <VegaBottomBtn
-                    label="Settings"
+                    label={t('moreSettings')}
                     Icon={Cpu}
                     active={activeDrawer === 'more'}
                     onPress={() => setActiveDrawer('more')}
@@ -1679,7 +1680,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                 gap: 7,
               }}>
               <Unlock size={15} color="#FFF" />
-              <Text style={{color: '#FFF', fontWeight: '800', fontSize: 13}}>Unlock Screen</Text>
+              <Text style={{color: '#FFF', fontWeight: '800', fontSize: 13}}>{t('unlockScreen')}</Text>
             </Pressable>
           ) : null}
 
@@ -1812,14 +1813,24 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14}}>
               <Text style={{color: '#FFF', fontSize: 18, fontWeight: '800', textTransform: 'capitalize'}}>
                 {activeDrawer === 'servers'
-                  ? `Servers (${streams.length})`
+                  ? `${t('server')} (${streams.length})`
                   : activeDrawer === 'quality'
-                    ? 'Video Quality'
+                    ? t('quality')
                     : activeDrawer === 'decoder'
-                      ? 'Video Quality & Decoder'
-                      : activeDrawer === 'more'
-                        ? 'Player Quick Settings'
-                        : activeDrawer}
+                      ? t('quality')
+                      : activeDrawer === 'audio'
+                        ? t('audio')
+                        : activeDrawer === 'subtitles'
+                          ? t('subtitles')
+                          : activeDrawer === 'speed'
+                            ? t('speed')
+                            : activeDrawer === 'fit'
+                              ? t('fit')
+                              : activeDrawer === 'episodes'
+                                ? t('episodes')
+                                : activeDrawer === 'more'
+                                  ? t('moreSettings')
+                                  : activeDrawer}
               </Text>
               <Pressable onPress={() => setActiveDrawer(null)} hitSlop={10}>
                 <X size={20} color="#FFF" />
@@ -1830,7 +1841,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
               {activeDrawer === 'audio' ? (
                 <>
                   <Text style={{color: 'rgba(255,255,255,0.62)', fontSize: 12, fontWeight: '700'}}>
-                    Audio Profile & Night Mode
+                    {t('audioProfile')}
                   </Text>
                   <View style={{flexDirection: 'row', gap: 8}}>
                     {(
@@ -2089,11 +2100,11 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
               ) : activeDrawer === 'more' ? (
                 <>
                   <GlassSurface radius={16} style={{padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                    <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13}}>Swipe Gestures</Text>
+                    <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13}}>{t('swipeGestures')}</Text>
                     <GlassToggle value={swipeEnabled} onValueChange={v => { setSwipeEnabled(v); settingsStorage.setSwipeGesturesEnabled(v); }} />
                   </GlassSurface>
                   <Text style={{color: 'rgba(255,255,255,0.62)', fontSize: 12, fontWeight: '700', marginTop: 4}}>
-                    Video Picture Filter
+                    {t('pictureMode')}
                   </Text>
                   <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8}}>
                     {(
@@ -2398,7 +2409,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                         alignItems: 'center',
                       }}>
                       <Text style={{color: '#FFF', fontWeight: '800', fontSize: 12}}>
-                        Load Device File
+                        {t('localSubtitle')}
                       </Text>
                     </Pressable>
                     <Pressable
@@ -2414,7 +2425,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                         const targetLangCode = appLang === 'en' ? 'hi' : appLang;
                         const targetMeta = getLanguageMeta(targetLangCode);
                         setTranslatingSub(true);
-                        showToast(`Translating subtitles to ${targetMeta.name}...`);
+                        showToast(`${t('translating')} ${targetMeta.name}`);
                         try {
                           const vttUri = await translateSubtitleFileToVtt(
                             targetTrack.uri,
@@ -2423,7 +2434,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                           setSubDisabled(false);
                           setExtraSubUri(vttUri);
                           setSelectedSubIdx(Math.max(0, activeStream?.subtitles?.length || 0));
-                          showToast(`Subtitles translated (${targetMeta.nativeName})`);
+                          showToast(`${t('subtitles')} (${targetMeta.nativeName})`);
                         } catch {
                           showToast('Could not translate this subtitle file');
                         } finally {
@@ -2441,8 +2452,8 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                       }}>
                       <Text style={{color: '#111', fontWeight: '800', fontSize: 12}}>
                         {translatingSub
-                          ? 'Translating...'
-                          : `Translate (${appLang === 'en' ? 'Hindi' : appLangMeta.nativeName})`}
+                          ? t('translating')
+                          : `${t('translateSubtitles')} (${appLang === 'en' ? 'Hindi' : appLangMeta.nativeName})`}
                       </Text>
                     </Pressable>
                   </View>
