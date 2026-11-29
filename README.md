@@ -12,7 +12,7 @@
 
   <p>
     <a href="https://github.com/Tempomailusa/lumeo-mobile/releases/latest">
-      <img src="https://img.shields.io/badge/Release-v1.0.2-FFB52E?style=for-the-badge&logo=android&logoColor=0B0C10&labelColor=14161D" alt="Release v1.0.2" />
+      <img src="https://img.shields.io/badge/Release-v1.0.3-FFB52E?style=for-the-badge&logo=android&logoColor=0B0C10&labelColor=14161D" alt="Release v1.0.3" />
     </a>
     <a href="https://github.com/Tempomailusa/lumeo-mobile/stargazers">
       <img src="https://img.shields.io/github/stars/Tempomailusa/lumeo-mobile?style=for-the-badge&logo=github&color=FFE45C&labelColor=14161D" alt="GitHub Stars" />
@@ -27,7 +27,7 @@
 
   <p>
     <a href="https://github.com/Tempomailusa/lumeo-mobile/releases/latest">
-      <img src="https://img.shields.io/badge/Download_APK_(Universal)-v1.0.2-14161D?style=for-the-badge&logo=googleplay&logoColor=FFB52E" alt="Download Lumeo v1.0.2 APK" />
+      <img src="https://img.shields.io/badge/Download_APK_(Universal)-v1.0.3-14161D?style=for-the-badge&logo=googleplay&logoColor=FFB52E" alt="Download Lumeo v1.0.3 APK" />
     </a>
     &nbsp;
     <a href="https://github.com/Tempomailusa/lumeo-cast-web">
@@ -42,7 +42,7 @@
   <p>
     <a href="#highlights">Features</a> &bull;
     <a href="#screens">Real Emulator Screens</a> &bull;
-    <a href="#whats-new-in-v102">What's New in v1.0.2</a> &bull;
+    <a href="#whats-new-in-v102">What's New in v1.0.3</a> &bull;
     <a href="#ecosystem">Ecosystem</a> &bull;
     <a href="#build-from-source">Build from Source</a> &bull;
     <a href="#support">Support</a>
@@ -74,6 +74,14 @@
     </tr>
   </thead>
   <tbody>
+    <tr>
+      <td><strong>Live Foreground Download Notification (DATA_SYNC)</strong></td>
+      <td>Added native <code>DownloadForegroundService</code> (API 36 <code>dataSync</code>) with a live Android notification progress bar (percentage, transferred MB, and speed) plus completion alerts so offline transfers stay visible outside the app.</td>
+    </tr>
+    <tr>
+      <td><strong>Home App Update Card &amp; In-App Installer</strong></td>
+      <td>Added automatic GitHub Releases update detection on Discover with a dismissible amber update card, unknown-app install permission prompt, ABI-matched APK download progress bar, and native <code>FileProvider</code> install handoff (automatically replaced with Google Play Store updates when built with <code>APP_VARIANT=playstore</code>).</td>
+    </tr>
     <tr>
       <td><strong>Accurate Switch Source Matching</strong></td>
       <td>Cleaned release noise (resolution, codecs, audio tags, region tags) and added strict multi-provider similarity scoring so switching sources on Bollywood or regional titles always finds true alternate streams instead of unrelated fallback cards.</td>

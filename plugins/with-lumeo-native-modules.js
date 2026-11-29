@@ -75,6 +75,7 @@ function withCustomNativeModules(config) {
       'ProviderHttpPackage()',
       'RemoteDeliveryPackage()',
       'DlnaPackage()',
+      'AppUpdatePackage()',
     ];
 
     for (const pkg of packagesToAdd) {

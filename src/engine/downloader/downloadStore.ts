@@ -3,6 +3,7 @@ import {DeviceEventEmitter, NativeModules, Platform} from 'react-native';
 import * as RNFS from '@dr.pogodin/react-native-fs';
 import NetInfo from '@react-native-community/netinfo';
 import {appAnalytics} from '../analytics/appAnalytics';
+import {notificationCenter} from '../notifications/notificationCenter';
 import {appStorage} from '../storage/mmkv';
 import {settingsStorage} from '../storage/settingsStore';
 
@@ -137,6 +138,9 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
     );
     persist(next);
     set({items: next});
+    if (Platform.OS === 'android') {
+      void notificationCenter.syncDownloadForeground(next);
+    }
   },
 
   resumeItem: id => {
@@ -186,6 +190,9 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
     const next = get().items.filter(i => i.id !== id);
     persist(next);
     set({items: next});
+    if (Platform.OS === 'android') {
+      void notificationCenter.syncDownloadForeground(next);
+    }
   },
 
   movePriority: (id, direction) => {
@@ -219,6 +226,9 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
         : i,
     );
     set({items: next});
+    if (Platform.OS === 'android') {
+      void notificationCenter.syncDownloadForeground(next);
+    }
   },
 
   markCompleted: (id, totalBytes) => {
@@ -249,6 +259,14 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
     }
     persist(next);
     set({items: next});
+    if (Platform.OS === 'android') {
+      void notificationCenter.syncDownloadForeground(next);
+      if (completedItem) {
+        void notificationCenter.notifyDownloadComplete(
+          completedItem.seriesTitle || completedItem.title,
+        );
+      }
+    }
     void startNextQueued(get, set);
   },
 
@@ -270,6 +288,9 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
     );
     persist(next);
     set({items: next});
+    if (Platform.OS === 'android') {
+      void notificationCenter.syncDownloadForeground(next);
+    }
     void startNextQueued(get, set);
   },
 
@@ -350,6 +371,9 @@ async function startNextQueued(
   );
   persist(updated);
   set({items: updated});
+  if (Platform.OS === 'android') {
+    void notificationCenter.syncDownloadForeground(updated);
+  }
 
   try {
     if (Platform.OS === 'android' && HttpDownloadModule?.start) {

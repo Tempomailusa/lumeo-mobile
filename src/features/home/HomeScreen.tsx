@@ -32,6 +32,7 @@ import {
 } from 'lucide-react-native';
 import {AmbientCanvas} from '../../design-system/components/AmbientCanvas';
 import {AnimatedPressable} from '../../design-system/components/AnimatedPressable';
+import {AppUpdateCard} from '../../design-system/components/AppUpdateCard';
 import {GlassChip} from '../../design-system/components/GlassChip';
 import {GlassSurface} from '../../design-system/components/GlassSurface';
 import {HeroDeck, type HeroDeckItem} from '../../design-system/components/HeroDeck';
@@ -54,6 +55,7 @@ import type {Catalog, Post} from '../../engine/providers/types';
 import {buildSmartPicks, type SmartPickCandidate} from '../../engine/recommendations/smartPicker';
 import {useProfilesStore} from '../../engine/storage/profilesStore';
 import {settingsStorage} from '../../engine/storage/settingsStore';
+import {useAppUpdateStore} from '../../engine/updater/appUpdater';
 import {NonIntrusiveBanner} from '../ads/adManager';
 
 const HOME_CHIPS = [
@@ -131,6 +133,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [, setPrefsTick] = useState(0);
 
   const loadedProviderRef = useRef<string>('');
+  const checkForAppUpdates = useAppUpdateStore(s => s.checkForUpdates);
+
+  useEffect(() => {
+    void checkForAppUpdates();
+  }, [checkForAppUpdates]);
 
   const loadDiscovery = useCallback(async () => {
     setLoadingDiscovery(true);
@@ -623,6 +630,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </AnimatedPressable>
           </GlassSurface>
         </View>
+
+        {/* Automatic App Update Card (Vega-style GitHub APK / Play Store updater) */}
+        <AppUpdateCard />
 
         {/* Category Filter Chips & HeroDeck (shown only once a provider source is connected) */}
         {activeProvider ? (

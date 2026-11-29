@@ -23,6 +23,7 @@ module.exports = () => {
     './plugins/with-release-gradle.js',
     './plugins/with-android-signing.js',
     './plugins/with-okhttp-client.js',
+    './plugins/with-app-updater.js',
     [
       'expo-camera',
       {
@@ -141,14 +142,14 @@ module.exports = () => {
       autolinking: {exclude: ['expo-splash-screen']},
       plugins,
       slug: 'lumeo',
-      version: '1.0.2',
+      version: '1.0.3',
       userInterfaceStyle: 'automatic',
       experiments: {
         reactCompiler: true,
       },
       android: {
         package: PACKAGE_NAME,
-        versionCode: 102,
+        versionCode: 103,
         permissions: [
           'FOREGROUND_SERVICE',
           'FOREGROUND_SERVICE_DATA_SYNC',
@@ -163,7 +164,9 @@ module.exports = () => {
           'USE_BIOMETRIC',
           'USE_FINGERPRINT',
           'com.google.android.gms.permission.AD_ID',
-          ...(!IS_PLAYSTORE ? ['REQUEST_IGNORE_BATTERY_OPTIMIZATIONS'] : []),
+          ...(!IS_PLAYSTORE
+            ? ['REQUEST_IGNORE_BATTERY_OPTIMIZATIONS', 'REQUEST_INSTALL_PACKAGES']
+            : []),
         ],
         blockedPermissions: [
           'android.permission.RECORD_AUDIO',

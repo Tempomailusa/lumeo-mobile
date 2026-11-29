@@ -57,9 +57,11 @@ import {GlassSurface} from '../../design-system/components/GlassSurface';
 import {GlassToggle} from '../../design-system/components/GlassToggle';
 import {RadioPickerSheet} from '../../design-system/components/RadioPickerSheet';
 import {showToast} from '../../design-system/components/ToastHost';
-import {useLumeoTheme, useThemeStore} from '../../design-system/ThemeProvider';
+import {useThemeStore, useLumeoTheme} from '../../design-system/ThemeProvider';
 import {ACCENT_PRESETS, type AccentName} from '../../design-system/tokens';
+import {APP_VERSION} from '../../config/appInfo';
 import {useDownloadStore} from '../../engine/downloader/downloadStore';
+import {useAppUpdateStore} from '../../engine/updater/appUpdater';
 import {checkFollowedShowsForUpdates} from '../../engine/library/followedCheckService';
 import {useI18nStore, useT} from '../../engine/i18n/i18nStore';
 import {getLanguageMeta, SUPPORTED_LANGUAGES} from '../../engine/i18n/languages';
@@ -269,8 +271,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [ambientIntensity, setAmbientIntensity] = useState(() => settingsStorage.getAmbientIntensity());
   const [ambientSpread, setAmbientSpread] = useState(() => settingsStorage.getAmbientSpread());
   const [hiddenControls, setHiddenControls] = useState<string[]>(() => settingsStorage.getHiddenPlayerControls());
-  const [checkingUpdate, setCheckingUpdate] = useState(false);
-  const [latestReleaseTag, setLatestReleaseTag] = useState<string | null>(null);
+  const {
+    status: updateStatus,
+    lastCheckedTag: latestReleaseTag,
+    updateInfo,
+    checkForUpdates,
+    startUpdateFlow,
+  } = useAppUpdateStore();
+  const checkingUpdate = updateStatus === 'checking';
   const [notifControls, setNotifControls] = useState(() => settingsStorage.isNotificationControlsEnabled());
   const [externalPlayer, setExternalPlayer] = useState(() => settingsStorage.isExternalPlayer());
   const [alwaysCast, setAlwaysCast] = useState(() => settingsStorage.isAlwaysCastEnabled());
@@ -542,7 +550,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   {label: t('navDownloads'), sub: t('downloadsSub'), Icon: Download, onPress: onOpenDownloadSettings},
                   {label: t('preferences'), sub: t('preferencesSub'), Icon: SlidersHorizontal, onPress: () => setSubPage('preferences')},
                   {label: t('dataManagement'), sub: t('dataManagementSub'), Icon: Database, onPress: () => setSubPage('data')},
-                  {label: t('aboutLumeo'), sub: 'v1.0.2', Icon: Info, onPress: () => setSubPage('about')},
+                  {label: t('aboutLumeo'), sub: `v${APP_VERSION}`, Icon: Info, onPress: () => setSubPage('about')},
                 ]
                   .filter(r => matches(`${r.label} ${r.sub}`))
                   .map((row, idx) => (
@@ -1797,7 +1805,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 <View style={iconBoxStyle}><Info size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
                   <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Version</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>Lumeo v1.0.2 · Apache 2.0 Core</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>Lumeo v{APP_VERSION} · Apache 2.0 Core</Text>
                 </View>
               </View>
               <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
@@ -1805,33 +1813,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 scaleTo={0.98}
                 onPress={async () => {
                   if (checkingUpdate) return;
-                  setCheckingUpdate(true);
-                  try {
-                    const res = await fetch('https://api.github.com/repos/Tempomailusa/lumeo-mobile/releases/latest');
-                    if (res.status === 404) {
-                      setLatestReleaseTag('v1.0.2');
-                      showToast('You are on the latest version (v1.0.2)');
-                      return;
-                    }
-                    if (!res.ok) {
-                      showToast('Could not check updates right now');
-                      return;
-                    }
-                    const json: any = await res.json();
-                    const tag = String(json?.tag_name || 'v1.0.2');
-                    setLatestReleaseTag(tag);
-                    if (tag !== 'v1.0.2' && tag !== '1.0.2') {
-                      showToast(`Update available: ${tag}`);
-                      if (json?.html_url) {
-                        void Linking.openURL(json.html_url);
-                      }
-                    } else {
-                      showToast('Lumeo is up to date (v1.0.2)');
-                    }
-                  } catch {
-                    showToast('Failed to check for updates');
-                  } finally {
-                    setCheckingUpdate(false);
+                  const result = await checkForUpdates({manual: true});
+                  if (result === 'update') {
+                    const latest = useAppUpdateStore.getState().updateInfo;
+                    showToast(`Update available: ${latest?.tagName || 'New version'}`);
+                    await startUpdateFlow();
+                  } else if (result === 'up_to_date') {
+                    showToast(`Lumeo is up to date (v${APP_VERSION})`);
+                  } else {
+                    showToast('Could not check updates right now');
                   }
                 }}
                 style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
@@ -1839,7 +1829,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 <View style={{flex: 1}}>
                   <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Check for updates</Text>
                   <Text style={{color: theme.muted, fontSize: 12}}>
-                    {latestReleaseTag ? `Latest: ${latestReleaseTag}` : 'Compare this build with latest release'}
+                    {updateInfo
+                      ? `Update ready: ${updateInfo.tagName} (Tap to install)`
+                      : latestReleaseTag
+                        ? `Latest: ${latestReleaseTag}`
+                        : 'Compare this build with latest release'}
                   </Text>
                 </View>
                 {checkingUpdate ? (
