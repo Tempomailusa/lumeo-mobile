@@ -541,7 +541,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   {label: t('navDownloads'), sub: t('downloadsSub'), Icon: Download, onPress: onOpenDownloadSettings},
                   {label: t('preferences'), sub: t('preferencesSub'), Icon: SlidersHorizontal, onPress: () => setSubPage('preferences')},
                   {label: t('dataManagement'), sub: t('dataManagementSub'), Icon: Database, onPress: () => setSubPage('data')},
-                  {label: t('aboutLumeo'), sub: 'v1.0.0', Icon: Info, onPress: () => setSubPage('about')},
+                  {label: t('aboutLumeo'), sub: 'v1.0.1', Icon: Info, onPress: () => setSubPage('about')},
                 ]
                   .filter(r => matches(`${r.label} ${r.sub}`))
                   .map((row, idx) => (
@@ -1795,7 +1795,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 <View style={iconBoxStyle}><Info size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
                   <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Version</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>Lumeo v1.0.0 · Apache 2.0 Core</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>Lumeo v1.0.1 · Apache 2.0 Core</Text>
                 </View>
               </View>
               <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
@@ -1807,8 +1807,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   try {
                     const res = await fetch('https://api.github.com/repos/Tempomailusa/lumeo-mobile/releases/latest');
                     if (res.status === 404) {
-                      setLatestReleaseTag('v1.0.0');
-                      showToast('You are on the latest version (v1.0.0)');
+                      setLatestReleaseTag('v1.0.1');
+                      showToast('You are on the latest version (v1.0.1)');
                       return;
                     }
                     if (!res.ok) {
@@ -1816,15 +1816,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       return;
                     }
                     const json: any = await res.json();
-                    const tag = String(json?.tag_name || 'v1.0.0');
+                    const tag = String(json?.tag_name || 'v1.0.1');
                     setLatestReleaseTag(tag);
-                    if (tag !== 'v1.0.0' && tag !== '1.0.0') {
+                    if (tag !== 'v1.0.1' && tag !== '1.0.1') {
                       showToast(`Update available: ${tag}`);
                       if (json?.html_url) {
                         void Linking.openURL(json.html_url);
                       }
                     } else {
-                      showToast('Lumeo is up to date (v1.0.0)');
+                      showToast('Lumeo is up to date (v1.0.1)');
                     }
                   } catch {
                     showToast('Failed to check for updates');

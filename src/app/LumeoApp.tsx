@@ -19,6 +19,7 @@ enableFreeze(true);
 
 import {LumeoThemeProvider, useLumeoTheme} from '../design-system/ThemeProvider';
 import {FloatingPillNav} from '../design-system/components/FloatingPillNav';
+import {LumeoSplashOverlay} from '../design-system/components/LumeoSplashOverlay';
 import {ToastHost} from '../design-system/components/ToastHost';
 import {useDownloadStore} from '../engine/downloader/downloadStore';
 import {checkFollowedShowsForUpdates} from '../engine/library/followedCheckService';
@@ -248,6 +249,7 @@ const TabsNavigator: React.FC<TabsNavigatorProps> = React.memo(
 
 const LumeoShell: React.FC = () => {
   const theme = useLumeoTheme();
+  const [showSplash, setShowSplash] = useState(true);
   const [showSources, setShowSources] = useState(false);
   const [showProfiles, setShowProfiles] = useState(false);
   const [searchSeed, setSearchSeed] = useState('');
@@ -404,6 +406,9 @@ const LumeoShell: React.FC = () => {
       <WafModal />
       <SandboxHost />
       <ToastHost />
+      {showSplash ? (
+        <LumeoSplashOverlay onFinish={() => setShowSplash(false)} />
+      ) : null}
     </>
   );
 };

@@ -141,14 +141,14 @@ module.exports = () => {
       autolinking: {exclude: ['expo-splash-screen']},
       plugins,
       slug: 'lumeo',
-      version: '1.0.0',
+      version: '1.0.1',
       userInterfaceStyle: 'automatic',
       experiments: {
         reactCompiler: true,
       },
       android: {
         package: PACKAGE_NAME,
-        versionCode: 100,
+        versionCode: 101,
         permissions: [
           'FOREGROUND_SERVICE',
           'FOREGROUND_SERVICE_DATA_SYNC',
@@ -177,6 +177,7 @@ module.exports = () => {
           {action: 'VIEW', data: {scheme: 'http'}},
           {action: 'VIEW', data: {scheme: 'https'}},
           {action: 'VIEW', data: {scheme: 'vlc'}},
+          {action: 'VIEW', data: {scheme: 'upi'}},
         ],
         allowBackup: true,
         adaptiveIcon: {
