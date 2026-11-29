@@ -10,7 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import Animated, {FadeIn, FadeInDown, ZoomIn} from 'react-native-reanimated';
+import Animated, {Easing, FadeIn} from 'react-native-reanimated';
 import LinearGradient from 'react-native-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {
@@ -57,6 +57,14 @@ const fmtDurationShort = (sec: number) => {
   const m = Math.floor(s / 60);
   const r = s % 60;
   return `${m}:${String(r).padStart(2, '0')}`;
+};
+
+const cleanMediaTitle = (raw?: string): string => {
+  if (!raw) return '';
+  return raw
+    .replace(/\s*[\[(]?(?:1080p|720p|480p|2160p|4K|UHD|HD|WEB-?DL|WEBRip|BluRay|HDRip|Dual Audio|Hindi Dubbed|Hindi|English|Complete|Season \d+|S\d{2}|Full Movie|Download).*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim() || raw.trim();
 };
 
 const parseSeasonEpNums = (epTitle: string, groupTitle?: string) => {
@@ -213,7 +221,11 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
     }
   }, [activeGroup, provider]);
 
-  const rawDisplayTitle = localizedExtraTitle || info?.title || fallbackTitle || 'Loading...';
+  const rawDisplayTitle =
+    cleanMediaTitle(localizedExtraTitle) ||
+    cleanMediaTitle(fallbackTitle) ||
+    cleanMediaTitle(info?.title) ||
+    'Loading...';
   const displayTitle = useAutoTranslatedText(rawDisplayTitle, 'title');
   const displaySynopsis = useAutoTranslatedText(
     localizedExtraDesc || info?.synopsis || '',
@@ -574,7 +586,7 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
         </View>
 
         <View style={{paddingHorizontal: 18, marginTop: -24}}>
-          <Text style={{color: theme.text, fontSize: 32, fontWeight: '800', letterSpacing: -0.8}}>
+          <Text numberOfLines={2} style={{color: theme.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.7}}>
             {displayTitle}
           </Text>
 
@@ -1177,7 +1189,7 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
             padding: 22,
           }}>
           <Animated.View
-            entering={ZoomIn.springify().damping(22).stiffness(280)}>
+            entering={FadeIn.duration(180).easing(Easing.bezier(0.32, 0.72, 0, 1))}>
             <Pressable onPress={e => e.stopPropagation()}>
               <GlassSurface
                 strong
@@ -1193,36 +1205,21 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                     source={{uri: selectedEpDetail.bannerUri}}
                     resizeMode="cover"
                     resizeMethod="resize"
+                    fadeDuration={0}
                     style={{width: '100%', aspectRatio: 16 / 9}}
                   />
                 ) : null}
 
                 <View style={{padding: 20, gap: 12}}>
-                  <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10}}>
-                    <Text
-                      style={{
-                        color: theme.text,
-                        fontSize: 19,
-                        fontWeight: '800',
-                        letterSpacing: -0.3,
-                        flex: 1,
-                      }}>
-                      {selectedEpDetail?.title}
-                    </Text>
-                    <Pressable
-                      hitSlop={10}
-                      onPress={() => setSelectedEpDetail(null)}
-                      style={{
-                        width: 34,
-                        height: 34,
-                        borderRadius: 17,
-                        backgroundColor: theme.glassStrong,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}>
-                      <X size={18} color={theme.text} />
-                    </Pressable>
-                  </View>
+                  <Text
+                    style={{
+                      color: theme.text,
+                      fontSize: 19,
+                      fontWeight: '800',
+                      letterSpacing: -0.3,
+                    }}>
+                    {selectedEpDetail?.title}
+                  </Text>
 
                   <ScrollView style={{maxHeight: 220}} showsVerticalScrollIndicator={false}>
                     <Text

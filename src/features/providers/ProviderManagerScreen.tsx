@@ -10,7 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import Animated, {FadeIn, ZoomIn} from 'react-native-reanimated';
+import Animated, {Easing, FadeIn} from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {
   ArrowLeft,
@@ -657,7 +657,7 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
             justifyContent: 'center',
             padding: 22,
           }}>
-          <Animated.View entering={ZoomIn.springify().damping(20).stiffness(260)}>
+          <Animated.View entering={FadeIn.duration(180).easing(Easing.bezier(0.32, 0.72, 0, 1))}>
             <GlassSurface strong radius={28} style={{backgroundColor: theme.sheet, padding: 22, gap: 16}}>
               <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
                 <Text style={{color: theme.text, fontSize: 20, fontWeight: '800', letterSpacing: -0.4}}>

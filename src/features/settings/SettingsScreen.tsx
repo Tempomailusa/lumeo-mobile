@@ -11,7 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import Animated, {FadeIn, FadeInDown, ZoomIn} from 'react-native-reanimated';
+import Animated, {Easing, FadeIn, FadeInDown} from 'react-native-reanimated';
 import CookieManager from '@preeternal/react-native-cookie-manager';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
@@ -1688,46 +1688,65 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 </View>
                 <View style={{flex: 1}}>
                   <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '800'}}>Support Development</Text>
-                  <Text selectable style={{color: theme.muted, fontSize: 12}}>
-                    UPI ID: mowaseem8085-1@okaxis
+                  <Text style={{color: theme.muted, fontSize: 12}}>
+                    Keep Lumeo free and ad-free
                   </Text>
                 </View>
-                <AnimatedPressable
-                  scaleTo={0.92}
-                  onPress={async () => {
-                    await Share.share({
-                      title: 'Lumeo UPI Donation',
-                      message: 'mowaseem8085-1@okaxis',
-                    }).catch(() => {});
-                  }}
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 18,
-                    backgroundColor: theme.glassStrong,
-                    borderWidth: 1,
-                    borderColor: theme.border,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}>
-                  <Copy size={15} color={theme.text} />
-                </AnimatedPressable>
               </View>
 
-              <AmberButton
-                label="Open with UPI App"
-                height={48}
-                icon={<CreditCard size={18} color={theme.amberInk} />}
+              <AnimatedPressable
+                scaleTo={0.97}
                 onPress={async () => {
                   const upiUri =
                     'upi://pay?pa=mowaseem8085-1@okaxis&pn=Mo%20Waseem&tn=Support%20Lumeo&cu=INR';
                   try {
                     await Linking.openURL(upiUri);
                   } catch {
-                    showToast('No UPI app found · UPI ID: mowaseem8085-1@okaxis');
+                    showToast('No UPI app found on this device');
                   }
                 }}
-              />
+                style={{
+                  minHeight: 54,
+                  paddingHorizontal: 16,
+                  paddingVertical: 10,
+                  borderRadius: 24,
+                  backgroundColor: theme.amberEnd,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}>
+                <View style={{flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1}}>
+                  <CreditCard size={18} color={theme.amberInk} />
+                  <View style={{flex: 1}}>
+                    <Text style={{color: theme.amberInk, fontSize: 14.5, fontWeight: '800'}}>
+                      Open with UPI app
+                    </Text>
+                    <Text numberOfLines={1} style={{color: theme.amberInk, opacity: 0.78, fontSize: 11.5, fontWeight: '700'}}>
+                      mowaseem8085-1@okaxis
+                    </Text>
+                  </View>
+                </View>
+                <Pressable
+                  hitSlop={8}
+                  onPress={async e => {
+                    e.stopPropagation();
+                    await Share.share({
+                      title: 'Lumeo UPI ID',
+                      message: 'mowaseem8085-1@okaxis',
+                    }).catch(() => {});
+                  }}
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 16,
+                    backgroundColor: 'rgba(0,0,0,0.14)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <Copy size={14} color={theme.amberInk} />
+                </Pressable>
+              </AnimatedPressable>
 
               <AnimatedPressable
                 scaleTo={0.97}
@@ -1745,9 +1764,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 }}>
                 <Globe size={16} color={theme.text} />
                 <Text style={{color: theme.text, fontSize: 14, fontWeight: '800'}}>
-                  Pay via Website (tempomailusa.com/pay)
+                  Pay on website
                 </Text>
-                <ExternalLink size={14} color={theme.muted} />
               </AnimatedPressable>
             </GlassSurface>
 
@@ -2086,7 +2104,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       {/* TMDB API Key Modal */}
       <Modal visible={showTmdbModal} transparent animationType="none" statusBarTranslucent onRequestClose={() => setShowTmdbModal(false)}>
         <Animated.View entering={FadeIn.duration(180)} style={{flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', padding: 22}}>
-          <Animated.View entering={ZoomIn.springify().damping(20).stiffness(260)}>
+          <Animated.View entering={FadeIn.duration(180).easing(Easing.bezier(0.32, 0.72, 0, 1))}>
             <GlassSurface strong radius={26} style={{backgroundColor: theme.sheet, padding: 20, gap: 14}}>
               <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
                 <Text style={{color: theme.text, fontSize: 19, fontWeight: '800'}}>TMDB API Key</Text>
@@ -2127,7 +2145,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       {/* AntiDPI Custom Args Modal */}
       <Modal visible={showDpiArgsModal} transparent animationType="none" statusBarTranslucent onRequestClose={() => setShowDpiArgsModal(false)}>
         <Animated.View entering={FadeIn.duration(180)} style={{flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', padding: 22}}>
-          <Animated.View entering={ZoomIn.springify().damping(20).stiffness(260)}>
+          <Animated.View entering={FadeIn.duration(180).easing(Easing.bezier(0.32, 0.72, 0, 1))}>
             <GlassSurface strong radius={26} style={{backgroundColor: theme.sheet, padding: 20, gap: 14}}>
               <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
                 <Text style={{color: theme.text, fontSize: 19, fontWeight: '800'}}>AntiDPI Arguments</Text>

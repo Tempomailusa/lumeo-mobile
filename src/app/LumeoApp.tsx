@@ -188,16 +188,27 @@ const TabsNavigator: React.FC<TabsNavigatorProps> = React.memo(
             {() => (
               <DownloadsScreen
                 onOpenSettings={() => navRef.navigate('DownloadSettings')}
-                onPlayOffline={item =>
+                onPlayOffline={item => {
+                  const rawUri = item.filePath || '';
+                  const localUri =
+                    rawUri.startsWith('file://') || rawUri.startsWith('content://')
+                      ? rawUri
+                      : rawUri
+                        ? `file://${rawUri}`
+                        : item.link;
+                  const epTitle = item.seriesTitle
+                    ? item.title.replace(`${item.seriesTitle} - `, '')
+                    : undefined;
                   navRef.navigate('Player', {
                     infoLink: item.link,
-                    episodeLink: item.link,
-                    provider: item.provider,
-                    title: item.title,
+                    episodeLink: localUri,
+                    provider: 'local',
+                    title: item.seriesTitle || item.title,
+                    episodeTitle: epTitle,
                     poster: item.poster,
                     type: item.kind,
-                  })
-                }
+                  });
+                }}
               />
             )}
           </Tab.Screen>

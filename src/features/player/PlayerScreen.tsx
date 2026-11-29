@@ -440,33 +440,49 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
           return;
         }
 
-        // Ask Local File First: prefer downloaded offline copy if already finished
+        // Prefer finished offline copy if Ask Local File First is ON, and always keep it as fallback
         let localMatchStream: Stream | null = null;
-        if (settingsStorage.isAskLocalFileFirst()) {
-          const offlineTask = useDownloadStore
-            .getState()
-            .items.find(
-              t =>
-                t.status === 'completed' &&
-                t.filePath &&
-                (t.link === episodeLink || t.title.toLowerCase() === title.toLowerCase()),
-            );
-          if (offlineTask?.filePath) {
-            const localUri = offlineTask.filePath.startsWith('file://') || offlineTask.filePath.startsWith('content://')
+        const offlineTask = useDownloadStore
+          .getState()
+          .items.find(
+            t =>
+              t.status === 'completed' &&
+              t.filePath &&
+              (t.link === episodeLink || t.title.toLowerCase() === title.toLowerCase()),
+          );
+        if (offlineTask?.filePath) {
+          const localUri =
+            offlineTask.filePath.startsWith('file://') ||
+            offlineTask.filePath.startsWith('content://')
               ? offlineTask.filePath
               : `file://${offlineTask.filePath}`;
-            localMatchStream = {
-              server: 'Downloaded Copy (Offline)',
-              link: localUri,
-              type: offlineTask.streamType || 'mp4',
-              quality: offlineTask.quality || 'Offline',
-            };
-          }
+          localMatchStream = {
+            server: 'Downloaded Copy (Offline)',
+            link: localUri,
+            type: offlineTask.streamType || 'mp4',
+            quality: offlineTask.quality || 'Offline',
+          };
         }
 
-        const list = localMatchStream
-          ? [localMatchStream]
-          : await providerManager.getStreams({providerValue: provider, link: episodeLink, type});
+        let list: Stream[];
+        if (localMatchStream && settingsStorage.isAskLocalFileFirst()) {
+          list = [localMatchStream];
+        } else {
+          try {
+            const remote = await providerManager.getStreams({
+              providerValue: provider,
+              link: episodeLink,
+              type,
+            });
+            list = localMatchStream ? [...remote, localMatchStream] : remote;
+          } catch (err) {
+            if (localMatchStream) {
+              list = [localMatchStream];
+            } else {
+              throw err;
+            }
+          }
+        }
         if (cancelled) return;
 
         const excluded = settingsStorage.getExcludedQualities();

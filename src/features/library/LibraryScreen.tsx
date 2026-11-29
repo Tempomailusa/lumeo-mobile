@@ -8,7 +8,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import Animated, {FadeIn, FadeInDown, ZoomIn} from 'react-native-reanimated';
+import Animated, {Easing, FadeIn, FadeInDown} from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Bookmark, Clock, Pin, Plus, Trash2, X} from 'lucide-react-native';
 import {AmbientCanvas} from '../../design-system/components/AmbientCanvas';
@@ -257,8 +257,8 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                 {t('newListHint')}
               </Text>
             ) : (
-              collections.map((c, idx) => (
-                <Animated.View key={c.id} entering={FadeInDown.delay(idx * 40).duration(280)}>
+              collections.map(c => (
+                <View key={c.id}>
                   <GlassSurface radius={22} style={{padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12}}>
                     <View style={{flex: 1}}>
                       <Text style={{color: theme.text, fontSize: 16, fontWeight: '700'}}>{c.name}</Text>
@@ -293,7 +293,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                       <Trash2 size={16} color={theme.danger} />
                     </AnimatedPressable>
                   </GlassSurface>
-                </Animated.View>
+                </View>
               ))
             )}
           </View>
@@ -314,7 +314,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
               </Text>
             ) : (
               history.map((h, i) => (
-                <Animated.View key={`${h.link}_${i}`} entering={i < 12 ? FadeInDown.delay(i * 35).duration(280) : undefined}>
+                <View key={`${h.link}_${i}`}>
                   <AnimatedPressable
                     scaleTo={0.98}
                     onPress={() =>
@@ -327,7 +327,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                     }>
                     <GlassSurface radius={20} style={{flexDirection: 'row', alignItems: 'center', padding: 10, gap: 12}}>
                       {h.poster ? (
-                        <Image source={{uri: h.poster}} style={{width: 48, height: 68, borderRadius: 12}} />
+                        <Image source={{uri: h.poster}} resizeMethod="resize" fadeDuration={0} style={{width: 48, height: 68, borderRadius: 12}} />
                       ) : null}
                       <View style={{flex: 1}}>
                         <Text numberOfLines={1} style={{color: theme.text, fontSize: 15, fontWeight: '700'}}>
@@ -345,7 +345,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                       </View>
                     </GlassSurface>
                   </AnimatedPressable>
-                </Animated.View>
+                </View>
               ))
             )}
           </View>
@@ -358,7 +358,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
         <Animated.View
           entering={FadeIn.duration(180)}
           style={{flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', padding: 20}}>
-          <Animated.View entering={ZoomIn.springify().damping(20).stiffness(260)}>
+          <Animated.View entering={FadeIn.duration(180).easing(Easing.bezier(0.32, 0.72, 0, 1))}>
             <GlassSurface strong radius={26} style={{backgroundColor: theme.sheet, padding: 20, gap: 14}}>
               <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
                 <Text style={{color: theme.text, fontSize: 20, fontWeight: '800'}}>{t('newCollection')}</Text>
