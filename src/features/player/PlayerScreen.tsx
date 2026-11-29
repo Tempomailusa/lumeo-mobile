@@ -236,6 +236,8 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
   const autoRotateEnabled = settingsStorage.isAutoRotatePlayer();
   const volumeBoost = settingsStorage.isVolumeBoostEnabled();
   const [ambientGlow, setAmbientGlow] = useState(() => settingsStorage.isAmbientGlowEnabled());
+  const hiddenControls = useMemo(() => settingsStorage.getHiddenPlayerControls(), []);
+  const showCtrl = useCallback((id: string) => !hiddenControls.includes(id), [hiddenControls]);
   const notifControls = settingsStorage.isNotificationControlsEnabled();
   const [subStyle, setSubStyle] = useState(() => settingsStorage.getSubtitleStyle());
 
@@ -1311,74 +1313,84 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                 </View>
 
                 <View style={{flexDirection: 'row', alignItems: 'center', gap: 6}}>
-                  <Pressable
-                    onPress={() => {
-                      setActiveDrawer('quality');
-                      resetControlsTimer();
-                    }}
-                    style={{
-                      height: 36,
-                      paddingHorizontal: 11,
-                      borderRadius: 12,
-                      backgroundColor:
-                        activeDrawer === 'quality' || selectedVideoIdx !== 'auto'
-                          ? theme.amberEnd
-                          : 'rgba(255,255,255,0.14)',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}>
-                    <Text
+                  {showCtrl('quality') ? (
+                    <Pressable
+                      onPress={() => {
+                        setActiveDrawer('quality');
+                        resetControlsTimer();
+                      }}
                       style={{
-                        color:
+                        height: 36,
+                        paddingHorizontal: 11,
+                        borderRadius: 12,
+                        backgroundColor:
                           activeDrawer === 'quality' || selectedVideoIdx !== 'auto'
-                            ? '#111'
-                            : '#FFF',
-                        fontSize: 12,
-                        fontWeight: '800',
+                            ? theme.amberEnd
+                            : 'rgba(255,255,255,0.14)',
+                        alignItems: 'center',
+                        justifyContent: 'center',
                       }}>
-                      {selectedVideoIdx !== 'auto' && videoTracks[selectedVideoIdx]?.height
-                        ? `${videoTracks[selectedVideoIdx].height}p`
-                        : activeStream?.quality?.match(/\d{3,4}p|4K|HD/i)?.[0] || 'HD'}
-                    </Text>
-                  </Pressable>
-                  <TopControlIconBtn
-                    active={sleepMinutes > 0 || sleepEndOfEpisode}
-                    accent={theme.amberEnd}
-                    onPress={() => {
-                      setActiveDrawer('sleep');
-                      resetControlsTimer();
-                    }}>
-                    <Moon size={19} color={sleepMinutes > 0 || sleepEndOfEpisode ? '#111' : '#FFF'} />
-                  </TopControlIconBtn>
-                  <TopControlIconBtn
-                    onPress={() => {
-                      setLocked(true);
-                      setControlsVisible(false);
-                    }}>
-                    <Lock size={19} color="#FFF" />
-                  </TopControlIconBtn>
-                  <TopControlIconBtn
-                    onPress={() => {
-                      if (activeStream?.link) {
-                        void castService.playOnGoogleCast({
-                          url: activeStream.link,
-                          title: episodeTitle ? `${title} · ${episodeTitle}` : title,
-                          poster,
-                        });
-                      }
-                      resetControlsTimer();
-                    }}>
-                    <Cast size={19} color="#FFF" />
-                  </TopControlIconBtn>
-                  <TopControlIconBtn
-                    active={useTexture}
-                    accent={theme.amberEnd}
-                    onPress={() => {
-                      setActiveDrawer('decoder');
-                      resetControlsTimer();
-                    }}>
-                    <Cpu size={19} color={useTexture ? '#111' : '#FFF'} />
-                  </TopControlIconBtn>
+                      <Text
+                        style={{
+                          color:
+                            activeDrawer === 'quality' || selectedVideoIdx !== 'auto'
+                              ? '#111'
+                              : '#FFF',
+                          fontSize: 12,
+                          fontWeight: '800',
+                        }}>
+                        {selectedVideoIdx !== 'auto' && videoTracks[selectedVideoIdx]?.height
+                          ? `${videoTracks[selectedVideoIdx].height}p`
+                          : activeStream?.quality?.match(/\d{3,4}p|4K|HD/i)?.[0] || 'HD'}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                  {showCtrl('sleep') ? (
+                    <TopControlIconBtn
+                      active={sleepMinutes > 0 || sleepEndOfEpisode}
+                      accent={theme.amberEnd}
+                      onPress={() => {
+                        setActiveDrawer('sleep');
+                        resetControlsTimer();
+                      }}>
+                      <Moon size={19} color={sleepMinutes > 0 || sleepEndOfEpisode ? '#111' : '#FFF'} />
+                    </TopControlIconBtn>
+                  ) : null}
+                  {showCtrl('lock') ? (
+                    <TopControlIconBtn
+                      onPress={() => {
+                        setLocked(true);
+                        setControlsVisible(false);
+                      }}>
+                      <Lock size={19} color="#FFF" />
+                    </TopControlIconBtn>
+                  ) : null}
+                  {showCtrl('cast') ? (
+                    <TopControlIconBtn
+                      onPress={() => {
+                        if (activeStream?.link) {
+                          void castService.playOnGoogleCast({
+                            url: activeStream.link,
+                            title: episodeTitle ? `${title} · ${episodeTitle}` : title,
+                            poster,
+                          });
+                        }
+                        resetControlsTimer();
+                      }}>
+                      <Cast size={19} color="#FFF" />
+                    </TopControlIconBtn>
+                  ) : null}
+                  {showCtrl('decoder') ? (
+                    <TopControlIconBtn
+                      active={useTexture}
+                      accent={theme.amberEnd}
+                      onPress={() => {
+                        setActiveDrawer('decoder');
+                        resetControlsTimer();
+                      }}>
+                      <Cpu size={19} color={useTexture ? '#111' : '#FFF'} />
+                    </TopControlIconBtn>
+                  ) : null}
                   <TopControlIconBtn onPress={() => setGuideStep(0)}>
                     <HelpCircle size={19} color="#FFF" />
                   </TopControlIconBtn>
@@ -1577,45 +1589,55 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                     minWidth: winW - Math.max(40, insets.left + insets.right),
                     justifyContent: 'space-between',
                   }}>
-                  <VegaBottomBtn
-                    label={
-                      selectedVideoIdx !== 'auto' && videoTracks[selectedVideoIdx]?.height
-                        ? `${videoTracks[selectedVideoIdx].height}p`
-                        : activeStream?.quality?.match(/\d{3,4}p|4K|HD/i)?.[0] || t('quality')
-                    }
-                    Icon={SlidersHorizontal}
-                    active={activeDrawer === 'quality' || selectedVideoIdx !== 'auto'}
-                    onPress={() => setActiveDrawer('quality')}
-                  />
-                  <VegaBottomBtn
-                    label={
-                      selectedAudioIdx !== undefined && audioTracks[selectedAudioIdx]?.language
-                        ? String(audioTracks[selectedAudioIdx].language).toUpperCase()
-                        : t('audio')
-                    }
-                    Icon={Headphones}
-                    active={activeDrawer === 'audio'}
-                    onPress={() => setActiveDrawer('audio')}
-                  />
-                  <VegaBottomBtn
-                    label={subDisabled ? t('subtitles') : t('subtitles')}
-                    Icon={Subtitles}
-                    active={activeDrawer === 'subtitles'}
-                    onPress={() => setActiveDrawer('subtitles')}
-                  />
-                  <VegaBottomBtn
-                    label={activeStream?.server ? activeStream.server.slice(0, 12) : t('server')}
-                    Icon={Server}
-                    active={activeDrawer === 'servers'}
-                    onPress={() => setActiveDrawer('servers')}
-                  />
-                  <VegaBottomBtn
-                    label={`${speed}x`}
-                    Icon={Gauge}
-                    active={activeDrawer === 'speed' || speed !== 1}
-                    onPress={() => setActiveDrawer('speed')}
-                  />
-                  {allEpisodes.length > 1 ? (
+                  {showCtrl('quality') ? (
+                    <VegaBottomBtn
+                      label={
+                        selectedVideoIdx !== 'auto' && videoTracks[selectedVideoIdx]?.height
+                          ? `${videoTracks[selectedVideoIdx].height}p`
+                          : activeStream?.quality?.match(/\d{3,4}p|4K|HD/i)?.[0] || t('quality')
+                      }
+                      Icon={SlidersHorizontal}
+                      active={activeDrawer === 'quality' || selectedVideoIdx !== 'auto'}
+                      onPress={() => setActiveDrawer('quality')}
+                    />
+                  ) : null}
+                  {showCtrl('audio') ? (
+                    <VegaBottomBtn
+                      label={
+                        selectedAudioIdx !== undefined && audioTracks[selectedAudioIdx]?.language
+                          ? String(audioTracks[selectedAudioIdx].language).toUpperCase()
+                          : t('audio')
+                      }
+                      Icon={Headphones}
+                      active={activeDrawer === 'audio'}
+                      onPress={() => setActiveDrawer('audio')}
+                    />
+                  ) : null}
+                  {showCtrl('subtitles') ? (
+                    <VegaBottomBtn
+                      label={t('subtitles')}
+                      Icon={Subtitles}
+                      active={activeDrawer === 'subtitles'}
+                      onPress={() => setActiveDrawer('subtitles')}
+                    />
+                  ) : null}
+                  {showCtrl('server') ? (
+                    <VegaBottomBtn
+                      label={activeStream?.server ? activeStream.server.slice(0, 12) : t('server')}
+                      Icon={Server}
+                      active={activeDrawer === 'servers'}
+                      onPress={() => setActiveDrawer('servers')}
+                    />
+                  ) : null}
+                  {showCtrl('speed') ? (
+                    <VegaBottomBtn
+                      label={`${speed}x`}
+                      Icon={Gauge}
+                      active={activeDrawer === 'speed' || speed !== 1}
+                      onPress={() => setActiveDrawer('speed')}
+                    />
+                  ) : null}
+                  {allEpisodes.length > 1 && showCtrl('episodes') ? (
                     <VegaBottomBtn
                       label={t('episodes')}
                       Icon={ListVideo}
@@ -1623,33 +1645,39 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                       onPress={() => setActiveDrawer('episodes')}
                     />
                   ) : null}
-                  {nextEpisode ? (
+                  {nextEpisode && showCtrl('next') ? (
                     <VegaBottomBtn
                       label={t('next')}
                       Icon={SkipForward}
                       onPress={() => onSwitchEpisode(nextEpisode)}
                     />
                   ) : null}
-                  <VegaBottomBtn
-                    label={t('pipLabel')}
-                    Icon={Minimize2}
-                    onPress={handleMinimize}
-                  />
-                  <VegaBottomBtn
-                    label={t('fit')}
-                    Icon={Maximize2}
-                    active={activeDrawer === 'fit'}
-                    onPress={() => setActiveDrawer('fit')}
-                  />
-                  <VegaBottomBtn
-                    label={landscape ? t('portrait') : t('landscape')}
-                    Icon={RotateCw}
-                    onPress={() => {
-                      const next = !landscape;
-                      setLandscape(next);
-                      saveTitlePlayerPrefs(infoLink, {orientation: next ? 'landscape' : 'portrait'});
-                    }}
-                  />
+                  {showCtrl('pip') ? (
+                    <VegaBottomBtn
+                      label={t('pipLabel')}
+                      Icon={Minimize2}
+                      onPress={handleMinimize}
+                    />
+                  ) : null}
+                  {showCtrl('fit') ? (
+                    <VegaBottomBtn
+                      label={t('fit')}
+                      Icon={Maximize2}
+                      active={activeDrawer === 'fit'}
+                      onPress={() => setActiveDrawer('fit')}
+                    />
+                  ) : null}
+                  {showCtrl('rotate') ? (
+                    <VegaBottomBtn
+                      label={landscape ? t('portrait') : t('landscape')}
+                      Icon={RotateCw}
+                      onPress={() => {
+                        const next = !landscape;
+                        setLandscape(next);
+                        saveTitlePlayerPrefs(infoLink, {orientation: next ? 'landscape' : 'portrait'});
+                      }}
+                    />
+                  ) : null}
                   <VegaBottomBtn
                     label={t('moreSettings')}
                     Icon={Cpu}

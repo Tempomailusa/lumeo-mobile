@@ -1,5 +1,6 @@
 import React, {useState} from 'react';
 import {
+  ActivityIndicator,
   Image,
   Linking,
   Modal,
@@ -22,13 +23,16 @@ import {
   ChevronRight,
   Cloud,
   Copy,
+  CreditCard,
   Database,
   Download,
   ExternalLink,
   EyeOff,
   Globe,
+  Heart,
   Info,
   Layers,
+  Mail,
   Palette,
   Play,
   Power,
@@ -39,6 +43,7 @@ import {
   SlidersHorizontal,
   Smartphone,
   Sparkles,
+  Star,
   Subtitles,
   Trash2,
   UserCheck,
@@ -77,6 +82,7 @@ export type SettingsSubPage =
   | 'appearance'
   | 'language'
   | 'player'
+  | 'player_controls'
   | 'subtitles'
   | 'preferences'
   | 'followed'
@@ -132,6 +138,7 @@ const SEEK_OPTIONS = [
   {label: '15 seconds', value: 15},
   {label: '30 seconds', value: 30},
   {label: '60 seconds', value: 60},
+  {label: '90 seconds', value: 90},
 ];
 
 const SPEED_OPTIONS = [
@@ -258,6 +265,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [volumeBoost, setVolumeBoost] = useState(() => settingsStorage.isVolumeBoostEnabled());
   const [swipeGestures, setSwipeGestures] = useState(() => settingsStorage.isSwipeGesturesEnabled());
   const [ambientGlow, setAmbientGlow] = useState(() => settingsStorage.isAmbientGlowEnabled());
+  const [ambientIntensity, setAmbientIntensity] = useState(() => settingsStorage.getAmbientIntensity());
+  const [ambientSpread, setAmbientSpread] = useState(() => settingsStorage.getAmbientSpread());
+  const [hiddenControls, setHiddenControls] = useState<string[]>(() => settingsStorage.getHiddenPlayerControls());
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [latestReleaseTag, setLatestReleaseTag] = useState<string | null>(null);
   const [notifControls, setNotifControls] = useState(() => settingsStorage.isNotificationControlsEnabled());
   const [externalPlayer, setExternalPlayer] = useState(() => settingsStorage.isExternalPlayer());
   const [alwaysCast, setAlwaysCast] = useState(() => settingsStorage.isAlwaysCastEnabled());
@@ -720,10 +732,31 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <Animated.View entering={FadeInDown.duration(240)}>
             {renderHeader(t('playerSettings'), t('playerSettingsSub'))}
 
+            {/* Customize Player (Vega layout) */}
             <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginBottom: 8, marginLeft: 4}}>
-              {t('tracksSubtitles')}
+              Customize player
             </Text>
             <GlassSurface radius={26} style={{overflow: 'hidden'}}>
+              <AnimatedPressable scaleTo={0.98} onPress={() => setSubPage('player_controls')} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><SlidersHorizontal size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Control layout</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>
+                    {hiddenControls.length === 0 ? 'All controls visible' : `${hiddenControls.length} control${hiddenControls.length > 1 ? 's' : ''} hidden`}
+                  </Text>
+                </View>
+                <ChevronRight size={18} color={theme.muted} />
+              </AnimatedPressable>
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              <AnimatedPressable scaleTo={0.98} onPress={() => setSubPage('subtitles')} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><Palette size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('subtitleStyleTitle')}</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{subStyle.fontSize}px · {subStyle.edgeType}</Text>
+                </View>
+                <ChevronRight size={18} color={theme.muted} />
+              </AnimatedPressable>
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
               <AnimatedPressable scaleTo={0.98} onPress={() => setPicker('audio')} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                 <View style={iconBoxStyle}><Play size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
@@ -741,17 +774,32 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
               </AnimatedPressable>
-              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
-              <AnimatedPressable scaleTo={0.98} onPress={() => setSubPage('subtitles')} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
-                <View style={iconBoxStyle}><Palette size={18} color={theme.text} /></View>
-                <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('subtitleStyleTitle')}</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>{subStyle.fontSize}px · {subStyle.edgeType}</Text>
-                </View>
-                <ChevronRight size={18} color={theme.muted} />
-              </AnimatedPressable>
             </GlassSurface>
 
+            {/* Opening Videos */}
+            <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginTop: 22, marginBottom: 8, marginLeft: 4}}>
+              Opening videos
+            </Text>
+            <GlassSurface radius={26} style={{overflow: 'hidden'}}>
+              {[
+                {label: t('askLocalFileFirst'), sub: t('askLocalFileFirstSub'), val: askLocalFirst, set: (v: boolean) => { setAskLocalFirst(v); settingsStorage.setAskLocalFileFirst(v); }},
+                {label: t('alwaysCastMode'), sub: t('alwaysCastModeSub'), val: alwaysCast, set: (v: boolean) => { setAlwaysCast(v); settingsStorage.setAlwaysCastEnabled(v); }},
+                {label: t('externalPlayer'), sub: t('externalPlayerSub'), val: externalPlayer, set: (v: boolean) => { setExternalPlayer(v); settingsStorage.setExternalPlayer(v); }},
+              ].map((row, idx) => (
+                <React.Fragment key={row.label}>
+                  {idx > 0 ? <View style={{height: 1, backgroundColor: theme.border, marginLeft: 16}} /> : null}
+                  <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 12}}>
+                    <View style={{flex: 1}}>
+                      <Text style={{color: theme.text, fontSize: 15, fontWeight: '700'}}>{row.label}</Text>
+                      <Text style={{color: theme.muted, fontSize: 12}}>{row.sub}</Text>
+                    </View>
+                    <GlassToggle value={row.val} onValueChange={row.set} />
+                  </View>
+                </React.Fragment>
+              ))}
+            </GlassSurface>
+
+            {/* Playback & Gestures */}
             <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginTop: 22, marginBottom: 8, marginLeft: 4}}>
               {t('playbackGestures')}
             </Text>
@@ -793,17 +841,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               </AnimatedPressable>
 
               {[
-                {label: t('askLocalFileFirst'), sub: t('askLocalFileFirstSub'), val: askLocalFirst, set: (v: boolean) => { setAskLocalFirst(v); settingsStorage.setAskLocalFileFirst(v); }},
-                {label: t('autoPlayNext'), sub: t('autoPlayNextSub'), val: autoNext, set: (v: boolean) => { setAutoNext(v); settingsStorage.setAutoNextEnabled(v); }},
                 {label: t('autoRotatePlayer'), sub: t('autoRotatePlayerSub'), val: autoRotate, set: (v: boolean) => { setAutoRotate(v); settingsStorage.setAutoRotatePlayer(v); }},
+                {label: t('autoPlayNext'), sub: t('autoPlayNextSub'), val: autoNext, set: (v: boolean) => { setAutoNext(v); settingsStorage.setAutoNextEnabled(v); }},
                 {label: t('showRemainingTime'), sub: t('showRemainingTimeSub'), val: showRemain, set: (v: boolean) => { setShowRemain(v); settingsStorage.setShowRemainingTime(v); }},
                 {label: t('swipeGestures'), sub: t('swipeGesturesSub'), val: swipeGestures, set: (v: boolean) => { setSwipeGestures(v); settingsStorage.setSwipeGesturesEnabled(v); }},
                 {label: t('hideSeekButtons'), sub: t('hideSeekButtonsSub'), val: hideSeek, set: (v: boolean) => { setHideSeek(v); settingsStorage.setHideSeekButtons(v); }},
                 {label: t('volumeBoost'), sub: t('volumeBoostSub'), val: volumeBoost, set: (v: boolean) => { setVolumeBoost(v); settingsStorage.setVolumeBoostEnabled(v); }},
-                {label: t('ambientLighting'), sub: t('ambientLightingSub'), val: ambientGlow, set: (v: boolean) => { setAmbientGlow(v); settingsStorage.setAmbientGlowEnabled(v); }},
                 {label: t('notifMediaControls'), sub: t('notifMediaControlsSub'), val: notifControls, set: (v: boolean) => { setNotifControls(v); settingsStorage.setNotificationControlsEnabled(v); }},
-                {label: t('externalPlayer'), sub: t('externalPlayerSub'), val: externalPlayer, set: (v: boolean) => { setExternalPlayer(v); settingsStorage.setExternalPlayer(v); }},
-                {label: t('alwaysCastMode'), sub: t('alwaysCastModeSub'), val: alwaysCast, set: (v: boolean) => { setAlwaysCast(v); settingsStorage.setAlwaysCastEnabled(v); }},
+                {label: t('ambientLighting'), sub: t('ambientLightingSub'), val: ambientGlow, set: (v: boolean) => { setAmbientGlow(v); settingsStorage.setAmbientGlowEnabled(v); }},
               ].map(row => (
                 <React.Fragment key={row.label}>
                   <View style={{height: 1, backgroundColor: theme.border, marginLeft: 16}} />
@@ -816,6 +861,38 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   </View>
                 </React.Fragment>
               ))}
+
+              {ambientGlow ? (
+                <>
+                  <View style={{height: 1, backgroundColor: theme.border, marginLeft: 16}} />
+                  <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 14}}>
+                    <Text style={{color: theme.text, fontWeight: '700', fontSize: 14.5}}>Ambient intensity</Text>
+                    <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
+                      <Pressable onPress={() => { const v = Math.max(10, ambientIntensity - 10); setAmbientIntensity(v); settingsStorage.setAmbientIntensity(v); }} style={{width: 32, height: 32, borderRadius: 16, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
+                        <Text style={{color: theme.text, fontWeight: '800'}}>-</Text>
+                      </Pressable>
+                      <Text style={{color: theme.text, fontWeight: '800', minWidth: 44, textAlign: 'center'}}>{ambientIntensity}%</Text>
+                      <Pressable onPress={() => { const v = Math.min(100, ambientIntensity + 10); setAmbientIntensity(v); settingsStorage.setAmbientIntensity(v); }} style={{width: 32, height: 32, borderRadius: 16, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
+                        <Text style={{color: theme.text, fontWeight: '800'}}>+</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                  <View style={{height: 1, backgroundColor: theme.border, marginLeft: 16}} />
+                  <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 14}}>
+                    <Text style={{color: theme.text, fontWeight: '700', fontSize: 14.5}}>Ambient spread</Text>
+                    <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
+                      <Pressable onPress={() => { const v = Math.max(20, ambientSpread - 20); setAmbientSpread(v); settingsStorage.setAmbientSpread(v); }} style={{width: 32, height: 32, borderRadius: 16, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
+                        <Text style={{color: theme.text, fontWeight: '800'}}>-</Text>
+                      </Pressable>
+                      <Text style={{color: theme.text, fontWeight: '800', minWidth: 48, textAlign: 'center'}}>{ambientSpread}%</Text>
+                      <Pressable onPress={() => { const v = Math.min(300, ambientSpread + 20); setAmbientSpread(v); settingsStorage.setAmbientSpread(v); }} style={{width: 32, height: 32, borderRadius: 16, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
+                        <Text style={{color: theme.text, fontWeight: '800'}}>+</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                </>
+              ) : null}
+
               <View style={{height: 1, backgroundColor: theme.border, marginLeft: 16}} />
               <AnimatedPressable
                 scaleTo={0.98}
@@ -831,6 +908,73 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
               </AnimatedPressable>
+            </GlassSurface>
+          </Animated.View>
+        ) : subPage === 'player_controls' ? (
+          <Animated.View entering={FadeInDown.duration(240)}>
+            <View style={{flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 18}}>
+              <AnimatedPressable
+                scaleTo={0.92}
+                onPress={() => setSubPage('player')}
+                style={{
+                  width: 42,
+                  height: 42,
+                  borderRadius: 21,
+                  backgroundColor: theme.glass,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                  borderTopColor: theme.topHighlight,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <ArrowLeft size={19} color={theme.text} />
+              </AnimatedPressable>
+              <View style={{flex: 1}}>
+                <Text style={{color: theme.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.6}}>
+                  Control layout
+                </Text>
+                <Text style={{color: theme.muted, fontSize: 12.5}}>
+                  Show or hide player bar controls
+                </Text>
+              </View>
+            </View>
+            <GlassSurface radius={26} style={{overflow: 'hidden'}}>
+              {[
+                {id: 'quality', label: t('quality')},
+                {id: 'audio', label: t('audio')},
+                {id: 'subtitles', label: t('subtitles')},
+                {id: 'server', label: t('server')},
+                {id: 'speed', label: t('speed')},
+                {id: 'episodes', label: t('episodes')},
+                {id: 'next', label: t('next')},
+                {id: 'pip', label: t('pipLabel')},
+                {id: 'fit', label: t('fit')},
+                {id: 'rotate', label: t('landscape')},
+                {id: 'sleep', label: 'Sleep timer'},
+                {id: 'lock', label: 'Screen lock'},
+                {id: 'cast', label: 'Cast'},
+                {id: 'decoder', label: 'Video decoder'},
+              ].map((ctrl, idx) => {
+                const visible = !hiddenControls.includes(ctrl.id);
+                return (
+                  <React.Fragment key={ctrl.id}>
+                    {idx > 0 ? <View style={{height: 1, backgroundColor: theme.border, marginLeft: 16}} /> : null}
+                    <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 14}}>
+                      <Text style={{color: theme.text, fontSize: 15, fontWeight: '700'}}>{ctrl.label}</Text>
+                      <GlassToggle
+                        value={visible}
+                        onValueChange={nextVis => {
+                          const updated = nextVis
+                            ? hiddenControls.filter(x => x !== ctrl.id)
+                            : [...hiddenControls, ctrl.id];
+                          setHiddenControls(updated);
+                          settingsStorage.setHiddenPlayerControls(updated);
+                        }}
+                      />
+                    </View>
+                  </React.Fragment>
+                );
+              })}
             </GlassSurface>
           </Animated.View>
         ) : subPage === 'subtitles' ? (
@@ -1464,19 +1608,225 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </Animated.View>
         ) : (
           <Animated.View entering={FadeInDown.duration(240)}>
-            {renderHeader(t('aboutLumeo'), 'v1.0.0')}
-            <GlassSurface radius={26} style={{padding: 22, alignItems: 'center', marginBottom: 18, gap: 6}}>
-              <Text style={{color: theme.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.7}}>Lumeo</Text>
-              <Text style={{color: theme.muted, fontSize: 13.5}}>Version 1.0.0 · Apache 2.0 Core</Text>
-            </GlassSurface>
-            <GlassSurface radius={26} style={{overflow: 'hidden'}}>
-              <AnimatedPressable scaleTo={0.98} onPress={() => void Linking.openURL('https://github.com/Tempomailusa/lumeo-mobile')} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
-                <View style={iconBoxStyle}><ExternalLink size={18} color={theme.text} /></View>
+            {renderHeader('About & updates', 'Developer info, support & app updates')}
+
+            {/* Developer Info Card (from tempomailusa.com & GitHub) */}
+            <GlassSurface radius={26} style={{padding: 18, marginBottom: 18, gap: 12}}>
+              <View style={{flexDirection: 'row', alignItems: 'center', gap: 14}}>
+                <Image
+                  source={{uri: 'https://avatars.githubusercontent.com/u/251101167?v=4'}}
+                  style={{
+                    width: 56,
+                    height: 56,
+                    borderRadius: 28,
+                    backgroundColor: theme.glassStrong,
+                    borderWidth: 1.5,
+                    borderColor: theme.amberEnd,
+                  }}
+                />
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Lumeo Mobile Source</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>github.com/Tempomailusa/lumeo-mobile</Text>
+                  <Text style={{color: theme.text, fontSize: 19, fontWeight: '800', letterSpacing: -0.3}}>
+                    Mo Waseem
+                  </Text>
+                  <Text style={{color: theme.amberEnd, fontSize: 12.5, fontWeight: '700', marginTop: 1}}>
+                    Creator of Lumeo & TempoMailUSA
+                  </Text>
+                  <Text style={{color: theme.muted, fontSize: 12, marginTop: 2}}>
+                    github.com/Tempomailusa
+                  </Text>
                 </View>
-                <ChevronRight size={18} color={theme.muted} />
+              </View>
+              <Text style={{color: theme.muted, fontSize: 13, lineHeight: 19}}>
+                Independent software developer building Lumeo Mobile and TempoMailUSA (tempomailusa.com — 468+ disposable domains & 230+ developer and privacy tools).
+              </Text>
+              <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8}}>
+                <AnimatedPressable
+                  scaleTo={0.95}
+                  onPress={() => void Linking.openURL('https://tempomailusa.com')}
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 7,
+                    borderRadius: 14,
+                    backgroundColor: theme.glassStrong,
+                    borderWidth: 1,
+                    borderColor: theme.border,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}>
+                  <Globe size={14} color={theme.text} />
+                  <Text style={{color: theme.text, fontSize: 12, fontWeight: '700'}}>tempomailusa.com</Text>
+                </AnimatedPressable>
+                <AnimatedPressable
+                  scaleTo={0.95}
+                  onPress={() => void Linking.openURL('mailto:support@tempomailusa.com')}
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 7,
+                    borderRadius: 14,
+                    backgroundColor: theme.glassStrong,
+                    borderWidth: 1,
+                    borderColor: theme.border,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}>
+                  <Mail size={14} color={theme.text} />
+                  <Text style={{color: theme.text, fontSize: 12, fontWeight: '700'}}>support@tempomailusa.com</Text>
+                </AnimatedPressable>
+              </View>
+            </GlassSurface>
+
+            {/* Support & Donate (UPI App Chooser + Website Pay) */}
+            <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginBottom: 8, marginLeft: 4}}>
+              Support & Donate
+            </Text>
+            <GlassSurface radius={26} style={{padding: 16, marginBottom: 18, gap: 10}}>
+              <View style={{flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 2}}>
+                <View style={{width: 34, height: 34, borderRadius: 17, backgroundColor: theme.accentSoft, alignItems: 'center', justifyContent: 'center'}}>
+                  <Heart size={17} color={theme.amberEnd} fill={theme.amberEnd} />
+                </View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '800'}}>Support Development</Text>
+                  <Text selectable style={{color: theme.muted, fontSize: 12}}>
+                    UPI ID: mowaseem8085-1@okaxis
+                  </Text>
+                </View>
+                <AnimatedPressable
+                  scaleTo={0.92}
+                  onPress={async () => {
+                    await Share.share({
+                      title: 'Lumeo UPI Donation',
+                      message: 'mowaseem8085-1@okaxis',
+                    }).catch(() => {});
+                  }}
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 18,
+                    backgroundColor: theme.glassStrong,
+                    borderWidth: 1,
+                    borderColor: theme.border,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <Copy size={15} color={theme.text} />
+                </AnimatedPressable>
+              </View>
+
+              <AmberButton
+                label="Open with UPI App"
+                height={48}
+                icon={<CreditCard size={18} color={theme.amberInk} />}
+                onPress={async () => {
+                  const upiUri =
+                    'upi://pay?pa=mowaseem8085-1@okaxis&pn=Mo%20Waseem&tn=Support%20Lumeo&cu=INR';
+                  try {
+                    await Linking.openURL(upiUri);
+                  } catch {
+                    showToast('No UPI app found · UPI ID: mowaseem8085-1@okaxis');
+                  }
+                }}
+              />
+
+              <AnimatedPressable
+                scaleTo={0.97}
+                onPress={() => void Linking.openURL('https://tempomailusa.com/pay')}
+                style={{
+                  height: 46,
+                  borderRadius: 23,
+                  backgroundColor: theme.glassStrong,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                }}>
+                <Globe size={16} color={theme.text} />
+                <Text style={{color: theme.text, fontSize: 14, fontWeight: '800'}}>
+                  Pay via Website (tempomailusa.com/pay)
+                </Text>
+                <ExternalLink size={14} color={theme.muted} />
+              </AnimatedPressable>
+            </GlassSurface>
+
+            {/* Star on GitHub Card (Vega GitHubStarButton inspired) */}
+            <GlassSurface radius={26} style={{overflow: 'hidden', marginBottom: 18, borderColor: `${theme.amberEnd}55`, borderWidth: 1}}>
+              <AnimatedPressable
+                scaleTo={0.97}
+                onPress={() => void Linking.openURL('https://github.com/Tempomailusa/lumeo-mobile')}
+                style={{flexDirection: 'row', alignItems: 'center', padding: 16, gap: 14}}>
+                <View style={{width: 44, height: 44, borderRadius: 22, backgroundColor: theme.accentSoft, alignItems: 'center', justifyContent: 'center'}}>
+                  <Star size={21} color={theme.amberEnd} fill={theme.amberEnd} />
+                </View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 16, fontWeight: '800'}}>Star Lumeo on GitHub</Text>
+                  <Text style={{color: theme.muted, fontSize: 12.5}}>github.com/Tempomailusa/lumeo-mobile</Text>
+                </View>
+                <ExternalLink size={18} color={theme.amberEnd} />
+              </AnimatedPressable>
+            </GlassSurface>
+
+            {/* App & Updates (Vega About.tsx parity) */}
+            <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginBottom: 8, marginLeft: 4}}>
+              App & Updates
+            </Text>
+            <GlassSurface radius={26} style={{overflow: 'hidden', marginBottom: 18}}>
+              <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><Info size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Version</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>Lumeo v1.0.0 · Apache 2.0 Core</Text>
+                </View>
+              </View>
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              <AnimatedPressable
+                scaleTo={0.98}
+                onPress={async () => {
+                  if (checkingUpdate) return;
+                  setCheckingUpdate(true);
+                  try {
+                    const res = await fetch('https://api.github.com/repos/Tempomailusa/lumeo-mobile/releases/latest');
+                    if (res.status === 404) {
+                      setLatestReleaseTag('v1.0.0');
+                      showToast('You are on the latest version (v1.0.0)');
+                      return;
+                    }
+                    if (!res.ok) {
+                      showToast('Could not check updates right now');
+                      return;
+                    }
+                    const json: any = await res.json();
+                    const tag = String(json?.tag_name || 'v1.0.0');
+                    setLatestReleaseTag(tag);
+                    if (tag !== 'v1.0.0' && tag !== '1.0.0') {
+                      showToast(`Update available: ${tag}`);
+                      if (json?.html_url) {
+                        void Linking.openURL(json.html_url);
+                      }
+                    } else {
+                      showToast('Lumeo is up to date (v1.0.0)');
+                    }
+                  } catch {
+                    showToast('Failed to check for updates');
+                  } finally {
+                    setCheckingUpdate(false);
+                  }
+                }}
+                style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><RefreshCw size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Check for updates</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>
+                    {latestReleaseTag ? `Latest: ${latestReleaseTag}` : 'Compare this build with latest release'}
+                  </Text>
+                </View>
+                {checkingUpdate ? (
+                  <ActivityIndicator size="small" color={theme.amberEnd} />
+                ) : (
+                  <ChevronRight size={18} color={theme.muted} />
+                )}
               </AnimatedPressable>
               <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
               <AnimatedPressable scaleTo={0.98} onPress={() => void Linking.openURL('https://github.com/Tempomailusa/lumeo-providers')} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>

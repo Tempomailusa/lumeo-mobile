@@ -133,6 +133,14 @@ export const settingsStorage = {
   setSwipeGesturesEnabled: (v: boolean) => appStorage.setBool('lumeo.swipeGestures', v),
   isAmbientGlowEnabled: () => appStorage.getBool('lumeo.ambientGlow', false),
   setAmbientGlowEnabled: (v: boolean) => appStorage.setBool('lumeo.ambientGlow', v),
+  getAmbientIntensity: () => appStorage.getNumber('lumeo.ambientIntensity', 70),
+  setAmbientIntensity: (v: number) => appStorage.setNumber('lumeo.ambientIntensity', v),
+  getAmbientSpread: () => appStorage.getNumber('lumeo.ambientSpread', 100),
+  setAmbientSpread: (v: number) => appStorage.setNumber('lumeo.ambientSpread', v),
+  getHiddenPlayerControls: (): string[] =>
+    appStorage.getJson<string[]>('lumeo.hiddenPlayerControls') || [],
+  setHiddenPlayerControls: (ids: string[]) =>
+    appStorage.setJson('lumeo.hiddenPlayerControls', ids),
   isNotificationControlsEnabled: () => appStorage.getBool('lumeo.notifControls', true),
   setNotificationControlsEnabled: (v: boolean) => appStorage.setBool('lumeo.notifControls', v),
   isAlwaysCastEnabled: () => appStorage.getBool('lumeo.alwaysCast', false),

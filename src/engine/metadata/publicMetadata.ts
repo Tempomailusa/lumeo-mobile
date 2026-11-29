@@ -86,10 +86,17 @@ export const fetchTitleExtras = async (
   genres?: string[];
   backdrop?: string;
   description?: string;
+  videos?: Array<{
+    season?: number;
+    episode?: number;
+    title?: string;
+    overview?: string;
+    thumbnail?: string;
+  }>;
 }> => {
   const langCode = useI18nStore.getState().lang || 'en';
   const langMeta = getLanguageMeta(langCode);
-  const cacheKey = `lumeo.meta.extra.v2.${langMeta.tmdbLocale}.${type}.${imdbId}`;
+  const cacheKey = `lumeo.meta.extra.v3.${langMeta.tmdbLocale}.${type}.${imdbId}`;
   const cached = readCache<any>(cacheKey);
   if (cached) return cached;
 
@@ -103,6 +110,18 @@ export const fetchTitleExtras = async (
     if (m) {
       const trailerYoutubeId =
         m.trailers?.[0]?.source || m.trailerStreams?.[0]?.ytId || undefined;
+      const videos = Array.isArray(m.videos)
+        ? m.videos.map((v: any) => ({
+            season: typeof v.season === 'number' ? v.season : Number(v.season) || undefined,
+            episode:
+              typeof v.episode === 'number'
+                ? v.episode
+                : Number(v.episode ?? v.number) || undefined,
+            title: v.name || v.title || undefined,
+            overview: v.overview || v.description || undefined,
+            thumbnail: v.thumbnail || undefined,
+          }))
+        : undefined;
       baseOut = {
         trailerYoutubeId,
         rating: m.imdbRating ? String(m.imdbRating) : undefined,
@@ -110,6 +129,7 @@ export const fetchTitleExtras = async (
         genres: Array.isArray(m.genres) ? m.genres : undefined,
         backdrop: m.background,
         description: m.description,
+        videos,
       };
     }
   } catch {}

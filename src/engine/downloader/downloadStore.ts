@@ -1,5 +1,5 @@
 import {create} from 'zustand';
-import {NativeModules, Platform} from 'react-native';
+import {DeviceEventEmitter, NativeModules, Platform} from 'react-native';
 import * as RNFS from '@dr.pogodin/react-native-fs';
 import NetInfo from '@react-native-community/netinfo';
 import {appStorage} from '../storage/mmkv';
@@ -32,6 +32,9 @@ export interface DownloadTaskItem {
 
 const DOWNLOADS_KEY = 'lumeo.downloads.v1';
 const {HttpDownloadModule, TorrentModule} = NativeModules;
+const activeRnfsJobIds = new Map<string, number>();
+const lastProgressTickAt = new Map<string, number>();
+let nativeListenersRegistered = false;
 
 const defaultDir = () => {
   const custom = settingsStorage.getDownloadFolderUri();
@@ -69,10 +72,17 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
 
   enqueue: payload => {
     const existing = get().items.find(i => i.id === payload.id);
-    if (existing) return;
+    if (existing) {
+      if (existing.status === 'failed' || existing.status === 'paused') {
+        get().resumeItem(existing.id);
+      }
+      return;
+    }
     const safeName = payload.title.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const ext = payload.streamType.includes('m3u8') ? 'mp4' : 'mp4';
-    const filePath = `${defaultDir()}/${safeName}_${Date.now()}.${ext}`;
+    const ext = 'mp4';
+    const customDir = settingsStorage.getDownloadFolderUri();
+    const isSaf = customDir.startsWith('content://');
+    const filePath = isSaf ? customDir : `${defaultDir()}/${safeName}_${Date.now()}.${ext}`;
 
     const task: DownloadTaskItem = {
       ...payload,
@@ -93,8 +103,15 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
 
   pauseItem: id => {
     const item = get().items.find(i => i.id === id);
+    const rnfsJob = activeRnfsJobIds.get(id);
+    if (rnfsJob !== undefined) {
+      try {
+        RNFS.stopDownload(rnfsJob);
+      } catch {}
+      activeRnfsJobIds.delete(id);
+    }
     if (item && Platform.OS === 'android') {
-      HttpDownloadModule?.pauseDownload?.(id)?.catch?.(() => {});
+      HttpDownloadModule?.pause?.(id)?.catch?.(() => {});
       TorrentModule?.pauseTorrent?.(id)?.catch?.(() => {});
     }
     const next = get().items.map(i =>
@@ -115,9 +132,16 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
 
   removeItem: async id => {
     const target = get().items.find(i => i.id === id);
+    const rnfsJob = activeRnfsJobIds.get(id);
+    if (rnfsJob !== undefined) {
+      try {
+        RNFS.stopDownload(rnfsJob);
+      } catch {}
+      activeRnfsJobIds.delete(id);
+    }
     if (target) {
-      HttpDownloadModule?.cancelDownload?.(id)?.catch?.(() => {});
-      if (target.filePath) {
+      HttpDownloadModule?.cancel?.(id, true)?.catch?.(() => {});
+      if (target.filePath && !target.filePath.startsWith('content://')) {
         try {
           if (await RNFS.exists(target.filePath)) await RNFS.unlink(target.filePath);
         } catch {}
@@ -143,10 +167,13 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
   updateProgress: (id, downloadedBytes, totalBytes, speedBps = 0) => {
     const progress =
       totalBytes > 0 ? Math.min(99.9, (downloadedBytes / totalBytes) * 100) : 0;
+    const now = Date.now();
+    const lastTs = lastProgressTickAt.get(id) || 0;
     const prevItem = get().items.find(i => i.id === id);
-    if (prevItem && Math.abs(progress - prevItem.progress) < 0.8 && progress < 99) {
+    if (prevItem && now - lastTs < 250 && Math.abs(progress - prevItem.progress) < 1 && progress < 99) {
       return;
     }
+    lastProgressTickAt.set(id, now);
     const next = get().items.map(i =>
       i.id === id
         ? {...i, status: 'downloading' as const, downloadedBytes, totalBytes, progress, speedBps}
@@ -156,6 +183,8 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
   },
 
   markCompleted: (id, totalBytes) => {
+    activeRnfsJobIds.delete(id);
+    lastProgressTickAt.delete(id);
     const next = get().items.map(i =>
       i.id === id
         ? {
@@ -174,6 +203,8 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
   },
 
   markFailed: (id, error) => {
+    activeRnfsJobIds.delete(id);
+    lastProgressTickAt.delete(id);
     const next = get().items.map(i =>
       i.id === id ? {...i, status: 'failed' as const, error, speedBps: 0} : i,
     );
@@ -204,6 +235,25 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
   },
 
   initNetworkWatcher: () => {
+    if (Platform.OS === 'android' && !nativeListenersRegistered) {
+      nativeListenersRegistered = true;
+      DeviceEventEmitter.addListener('VegaHttpDownloadProgress', ev => {
+        if (ev?.downloadId) {
+          get().updateProgress(
+            ev.downloadId,
+            Number(ev.downloadedBytes) || 0,
+            Number(ev.totalBytes) || 0,
+            Number(ev.speed) || 0,
+          );
+        }
+      });
+      DeviceEventEmitter.addListener('VegaHttpDownloadState', ev => {
+        if (!ev?.downloadId) return;
+        if (ev.state === 'failed') {
+          get().markFailed(ev.downloadId, ev.message || 'Download failed');
+        }
+      });
+    }
     const unsubscribe = NetInfo.addEventListener(state => {
       const isWifi = state.type === 'wifi' || state.type === 'ethernet';
       set({isWifiConnected: isWifi});
@@ -235,7 +285,6 @@ async function startNextQueued(
     .sort((a, b) => a.priority - b.priority)[0];
   if (!nextTask) return;
 
-  await RNFS.mkdir(defaultDir()).catch(() => {});
   const updated = get().items.map(i =>
     i.id === nextTask.id ? {...i, status: 'downloading' as const} : i,
   );
@@ -243,25 +292,38 @@ async function startNextQueued(
   set({items: updated});
 
   try {
-    if (Platform.OS === 'android' && HttpDownloadModule?.startDownload) {
-      await HttpDownloadModule.startDownload(
+    if (Platform.OS === 'android' && HttpDownloadModule?.start) {
+      let targetUri = nextTask.filePath;
+      if (!targetUri.startsWith('content://')) {
+        await RNFS.mkdir(defaultDir()).catch(() => {});
+        await RNFS.writeFile(targetUri, '', 'utf8').catch(() => {});
+        targetUri = targetUri.startsWith('file://') ? targetUri : `file://${targetUri}`;
+      }
+      const res = await HttpDownloadModule.start(
         nextTask.id,
         nextTask.streamUrl,
-        nextTask.filePath,
+        targetUri,
         nextTask.headers || {},
-        settingsStorage.getDownloadConnections(),
+      );
+      get().markCompleted(
+        nextTask.id,
+        Number(res?.totalBytes || res?.downloadedBytes) || 0,
       );
     } else {
+      await RNFS.mkdir(defaultDir()).catch(() => {});
       const dl = RNFS.downloadFile({
         fromUrl: nextTask.streamUrl,
         toFile: nextTask.filePath,
         headers: nextTask.headers || {},
-        progressDivider: 4,
+        progressInterval: 300,
+        progressDivider: 2,
         progress: res => {
           get().updateProgress(nextTask.id, res.bytesWritten, res.contentLength);
         },
       });
+      activeRnfsJobIds.set(nextTask.id, dl.jobId);
       const result = await dl.promise;
+      activeRnfsJobIds.delete(nextTask.id);
       if (result.statusCode >= 200 && result.statusCode < 400) {
         get().markCompleted(nextTask.id, result.bytesWritten);
       } else {
@@ -269,6 +331,8 @@ async function startNextQueued(
       }
     }
   } catch (err: any) {
+    activeRnfsJobIds.delete(nextTask.id);
+    if (String(err?.code || '') === 'DOWNLOAD_CANCELLED') return;
     get().markFailed(nextTask.id, err?.message || 'Download failed');
   }
 }
