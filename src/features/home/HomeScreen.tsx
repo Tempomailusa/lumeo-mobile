@@ -629,7 +629,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               keyExtractor={(h, idx) => `${h.episodeLink || h.link}_${idx}`}
               getItemLayout={posterItemLayout}
               showsHorizontalScrollIndicator={false}
-              removeClippedSubviews
               initialNumToRender={4}
               maxToRenderPerBatch={4}
               windowSize={5}
@@ -697,10 +696,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         data={homeSections}
         keyExtractor={item => item.key}
         showsVerticalScrollIndicator={false}
-        removeClippedSubviews
-        initialNumToRender={3}
-        maxToRenderPerBatch={3}
-        windowSize={5}
+        initialNumToRender={4}
+        maxToRenderPerBatch={4}
+        windowSize={7}
         updateCellsBatchingPeriod={40}
         refreshControl={
           <RefreshControl
@@ -751,7 +749,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   keyExtractor={(p, idx) => `${p.link}_${idx}`}
                   getItemLayout={posterItemLayout}
                   showsHorizontalScrollIndicator={false}
-                  removeClippedSubviews
                   initialNumToRender={4}
                   maxToRenderPerBatch={4}
                   windowSize={5}
@@ -844,7 +841,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   keyExtractor={item => item.id}
                   getItemLayout={(_, index) => ({length: 156, offset: 156 * index, index})}
                   showsHorizontalScrollIndicator={false}
-                  removeClippedSubviews
                   initialNumToRender={4}
                   maxToRenderPerBatch={4}
                   windowSize={5}
@@ -962,7 +958,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   keyExtractor={a => a.id}
                   getItemLayout={posterItemLayout}
                   showsHorizontalScrollIndicator={false}
-                  removeClippedSubviews
                   initialNumToRender={4}
                   maxToRenderPerBatch={4}
                   windowSize={5}
@@ -1053,7 +1048,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 keyExtractor={item => item.link}
                 getItemLayout={posterItemLayout}
                 showsHorizontalScrollIndicator={false}
-                removeClippedSubviews
                 initialNumToRender={4}
                 maxToRenderPerBatch={4}
                 windowSize={5}

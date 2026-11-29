@@ -32,21 +32,18 @@ export const PosterCard: React.FC<PosterCardProps> = React.memo(
     onPressOut,
   }) => {
     const theme = useLumeoTheme();
+    const cardHeight = Math.round(width * 1.5);
 
     return (
       <Pressable
         onPress={onPress}
         onLongPress={onLongPress}
         onPressOut={onPressOut}
-        style={({pressed}) => ({
-          width,
-          opacity: pressed ? 0.86 : 1,
-          transform: [{scale: pressed ? 0.97 : 1}],
-        })}>
+        style={{width, flexShrink: 0}}>
         <View
           style={{
-            width: '100%',
-            aspectRatio: 2 / 3,
+            width,
+            height: cardHeight,
             borderRadius: RADIUS.poster,
             overflow: 'hidden',
             backgroundColor: theme.glass,
