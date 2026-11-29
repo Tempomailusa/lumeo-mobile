@@ -18,8 +18,10 @@ import LinearGradient from 'react-native-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {
   ArrowLeft,
+  Bell,
   ChevronRight,
   Cloud,
+  Copy,
   Database,
   Download,
   ExternalLink,
@@ -29,8 +31,10 @@ import {
   Layers,
   Palette,
   Play,
+  Power,
   RefreshCw,
   Search,
+  Share2,
   Shield,
   SlidersHorizontal,
   Smartphone,
@@ -50,6 +54,8 @@ import {RadioPickerSheet} from '../../design-system/components/RadioPickerSheet'
 import {showToast} from '../../design-system/components/ToastHost';
 import {useLumeoTheme, useThemeStore} from '../../design-system/ThemeProvider';
 import {ACCENT_PRESETS, type AccentName} from '../../design-system/tokens';
+import {useDownloadStore} from '../../engine/downloader/downloadStore';
+import {checkFollowedShowsForUpdates} from '../../engine/library/followedCheckService';
 import {useLibraryStore} from '../../engine/library/libraryStore';
 import {toggleByeDpi} from '../../engine/network/byeDpiService';
 import {DOH_PRESETS, setDohPreset} from '../../engine/network/dohService';
@@ -59,6 +65,7 @@ import {appStorage, cacheStorage} from '../../engine/storage/mmkv';
 import {useProfilesStore} from '../../engine/storage/profilesStore';
 import {
   settingsStorage,
+  type BufferPreset,
   type DohPreset,
   type SubtitleStyleConfig,
 } from '../../engine/storage/settingsStore';
@@ -69,6 +76,8 @@ export type SettingsSubPage =
   | 'player'
   | 'subtitles'
   | 'preferences'
+  | 'followed'
+  | 'providers_toggle'
   | 'data'
   | 'about';
 
@@ -138,6 +147,22 @@ const FOLLOW_INTERVAL_OPTIONS = [
   {label: 'Every 24 hours', value: '24h'},
 ];
 
+const BUFFER_OPTIONS: {label: string; value: BufferPreset; description: string}[] = [
+  {label: 'Fast startup', value: 'fast', description: 'Minimal prebuffer for quicker video start'},
+  {label: 'Balanced', value: 'balanced', description: 'Recommended smooth buffer on Wi-Fi & 4G'},
+  {label: 'Large buffer', value: 'large', description: 'Heavy 60s ahead cache for unstable networks'},
+];
+
+type SubFontFamily = NonNullable<SubtitleStyleConfig['fontFamily']>;
+
+const SUB_FONT_OPTIONS: {label: string; value: SubFontFamily; description: string}[] = [
+  {label: 'Default', value: 'default', description: 'System default crisp sans'},
+  {label: 'Sans Serif', value: 'sans-serif', description: 'Clean modern sans-serif'},
+  {label: 'Editorial Serif', value: 'serif', description: 'Classic cinema serif typeface'},
+  {label: 'Monospace', value: 'monospace', description: 'Fixed-width high contrast subtitles'},
+  {label: 'Condensed', value: 'sans-serif-condensed', description: 'Compact narrow subtitles'},
+];
+
 const ACCENT_LIST = Object.values(ACCENT_PRESETS);
 
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({
@@ -150,13 +175,24 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 }) => {
   const theme = useLumeoTheme();
   const insets = useSafeAreaInsets();
-  const {mode, accentName, setMode, setAccentName} = useThemeStore();
-  const {activeValue, setActive, getVisibleProviders} = useProviderStore();
+  const {mode, accentName, setMode, setAccentName, bumpUiRevision} = useThemeStore();
+  const {
+    installed,
+    disabledValues,
+    activeValue,
+    setActive,
+    toggleDisabled,
+    enableAll,
+    getVisibleProviders,
+  } = useProviderStore();
   const activeProfile = useProfilesStore(s =>
     s.profiles.find(p => p.id === s.activeProfileId) || s.profiles[0],
   );
-  const clearHistory = useLibraryStore(s => s.clearHistory);
+  const {followed, toggleFollow, clearFollowedBadge, restoreBackup, clearHistory} =
+    useLibraryStore();
   const visibleProviders = getVisibleProviders();
+  const unseenFollowCount = followed.filter(f => f.hasNewEpisode).length;
+  const enabledProvidersCount = Math.max(0, installed.length - disabledValues.length);
 
   const [localSubPage, setLocalSubPage] = useState<SettingsSubPage>('root');
   const subPage = controlledSubPage ?? localSubPage;
@@ -178,12 +214,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   // Appearance & UI prefs
   const [showCw, setShowCw] = useState(() => settingsStorage.isShowContinueWatching());
   const [showHeroAdd, setShowHeroAdd] = useState(() => settingsStorage.isShowHeroBookmark());
+  const [showTabLabels, setShowTabLabels] = useState(() => settingsStorage.isShowTabBarLabels());
+  const [hideDownloadsTab, setHideDownloadsTab] = useState(() => settingsStorage.isHideDownloadsTab());
+  const [dynamicTitleAccent, setDynamicTitleAccent] = useState(() => settingsStorage.isDynamicTitleAccent());
 
   // Provider & experience prefs
   const [hideAdult, setHideAdult] = useState(() => settingsStorage.isHideAdultProviders());
   const [autoUpd, setAutoUpd] = useState(() => settingsStorage.isAutoUpdateProviders());
   const [haptic, setHaptic] = useState(() => settingsStorage.isHapticEnabled());
   const [holdPrev, setHoldPrev] = useState(() => settingsStorage.isHoldPreviewEnabled());
+  const [holdOnlyWhile, setHoldOnlyWhile] = useState(() => settingsStorage.isHoldOnlyWhileHolding());
   const [skipWebview, setSkipWebview] = useState(() => settingsStorage.isSkipWebView());
   const [extDownloader, setExtDownloader] = useState(() => settingsStorage.isExternalDownloader());
 
@@ -192,6 +232,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [subLang, setSubLang] = useState(() => settingsStorage.getPreferredSubLang());
   const [defaultFit, setDefaultFit] = useState(() => settingsStorage.getDefaultFitMode());
   const [playbackSpeed, setPlaybackSpeed] = useState(() => settingsStorage.getPlaybackSpeed());
+  const [bufferPreset, setBufferPreset] = useState<BufferPreset>(() => settingsStorage.getBufferPreset());
   const [askLocalFirst, setAskLocalFirst] = useState(() => settingsStorage.isAskLocalFileFirst());
   const [seekInt, setSeekInt] = useState(() => settingsStorage.getSeekInterval());
   const [autoNext, setAutoNext] = useState(() => settingsStorage.isAutoNextEnabled());
@@ -206,9 +247,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [alwaysCast, setAlwaysCast] = useState(() => settingsStorage.isAlwaysCastEnabled());
   const [subStyle, setSubStyle] = useState<SubtitleStyleConfig>(() => settingsStorage.getSubtitleStyle());
   const [followInterval, setFollowInterval] = useState(() => settingsStorage.getFollowedCheckInterval());
+  const [checkingFollow, setCheckingFollow] = useState(false);
+  const [syncCode, setSyncCode] = useState(() => settingsStorage.getDesktopSyncCode());
 
   // Popup pickers + dialogs
-  const [picker, setPicker] = useState<'audio' | 'sub' | 'doh' | 'fit' | 'speed' | 'seek' | 'edge' | 'follow' | null>(null);
+  const [picker, setPicker] = useState<'audio' | 'sub' | 'doh' | 'fit' | 'speed' | 'seek' | 'edge' | 'follow' | 'buffer' | 'subfont' | null>(null);
   const [showTmdbModal, setShowTmdbModal] = useState(false);
   const [tmdbInput, setTmdbInput] = useState(() => settingsStorage.getTmdbApiKey());
   const [showDpiArgsModal, setShowDpiArgsModal] = useState(false);
@@ -371,6 +414,22 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     </View>
                     <ChevronRight size={18} color={theme.muted} />
                   </AnimatedPressable>
+                  <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+                  <AnimatedPressable
+                    scaleTo={0.98}
+                    onPress={() => setSubPage('providers_toggle')}
+                    style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                    <View style={iconBoxStyle}>
+                      <Power size={18} color={theme.text} />
+                    </View>
+                    <View style={{flex: 1}}>
+                      <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Enable / disable providers</Text>
+                      <Text style={{color: theme.muted, fontSize: 12}}>
+                        {enabledProvidersCount} of {installed.length} active
+                      </Text>
+                    </View>
+                    <ChevronRight size={18} color={theme.muted} />
+                  </AnimatedPressable>
                 </GlassSurface>
               </Animated.View>
             ) : null}
@@ -447,11 +506,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <GlassSurface radius={26} style={{overflow: 'hidden'}}>
                 {[
                   {label: 'Appearance', sub: `${mode === 'light' ? 'Light' : 'Dark'} · ${accentName}`, Icon: Palette, onPress: () => setSubPage('appearance')},
-                  {label: 'Player settings', sub: 'Audio, subtitles, gestures, casting & fit', Icon: Play, onPress: () => setSubPage('player')},
+                  {label: 'Player settings', sub: 'Audio, subtitles, buffer, gestures & fit', Icon: Play, onPress: () => setSubPage('player')},
+                  {label: 'Followed shows', sub: `${followed.length} followed${unseenFollowCount > 0 ? ` · ${unseenFollowCount} new` : ''}`, Icon: Bell, onPress: () => setSubPage('followed')},
                   {label: 'Profiles & PIN Lock', sub: `${activeProfile.name}${activeProfile.isKids ? ' · Kids Mode' : ''}`, Icon: UserCheck, onPress: onOpenProfiles},
                   {label: 'Downloads', sub: 'Location, speed & queue automation', Icon: Download, onPress: onOpenDownloadSettings},
                   {label: 'Preferences', sub: 'Haptics, 18+ filter, WebView & TMDB', Icon: SlidersHorizontal, onPress: () => setSubPage('preferences')},
-                  {label: 'Data management', sub: 'Cache, watch progress & reset', Icon: Database, onPress: () => setSubPage('data')},
+                  {label: 'Data management', sub: 'Sync code, backup JSON, cache & reset', Icon: Database, onPress: () => setSubPage('data')},
                   {label: 'About Lumeo', sub: 'v1.0.0 · Repositories & runtime', Icon: Info, onPress: () => setSubPage('about')},
                 ]
                   .filter(r => matches(`${r.label} ${r.sub}`))
@@ -590,6 +650,53 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 </View>
                 <GlassToggle value={showHeroAdd} onValueChange={v => { setShowHeroAdd(v); settingsStorage.setShowHeroBookmark(v); }} />
               </View>
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><Layers size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Tab bar labels</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>Show text label inside active bottom tab</Text>
+                </View>
+                <GlassToggle
+                  value={showTabLabels}
+                  onValueChange={v => {
+                    setShowTabLabels(v);
+                    settingsStorage.setShowTabBarLabels(v);
+                    bumpUiRevision();
+                  }}
+                />
+              </View>
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><EyeOff size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Hide Downloads tab</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>Remove Downloads shortcut from bottom bar</Text>
+                </View>
+                <GlassToggle
+                  value={hideDownloadsTab}
+                  onValueChange={v => {
+                    setHideDownloadsTab(v);
+                    settingsStorage.setHideDownloadsTab(v);
+                    bumpUiRevision();
+                  }}
+                />
+              </View>
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><Palette size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Dynamic title accent</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>Blend poster glow & accent tint on details page</Text>
+                </View>
+                <GlassToggle
+                  value={dynamicTitleAccent}
+                  onValueChange={v => {
+                    setDynamicTitleAccent(v);
+                    settingsStorage.setDynamicTitleAccent(v);
+                  }}
+                />
+              </View>
             </GlassSurface>
           </Animated.View>
         ) : subPage === 'player' ? (
@@ -658,6 +765,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
               </AnimatedPressable>
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              <AnimatedPressable scaleTo={0.98} onPress={() => setPicker('buffer')} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><Database size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Buffer preset</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{labelOf(BUFFER_OPTIONS, bufferPreset)}</Text>
+                </View>
+                <ChevronRight size={18} color={theme.muted} />
+              </AnimatedPressable>
 
               {[
                 {label: 'Ask for local file first', sub: 'Play finished offline downloads before streaming', val: askLocalFirst, set: (v: boolean) => { setAskLocalFirst(v); settingsStorage.setAskLocalFileFirst(v); }},
@@ -705,7 +821,22 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             {renderHeader('Subtitle style', 'Live preview & customization')}
             <GlassSurface radius={24} style={{height: 150, alignItems: 'center', justifyContent: 'flex-end', padding: 18, marginBottom: 18, backgroundColor: '#101218'}}>
               <View style={{paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, backgroundColor: `rgba(0,0,0,${subStyle.bgOpacity / 100})`}}>
-                <Text style={{color: subStyle.textColor, fontSize: subStyle.fontSize * 0.85, fontWeight: '700', opacity: subStyle.textOpacity / 100}}>
+                <Text
+                  style={{
+                    color: subStyle.textColor,
+                    fontSize: subStyle.fontSize * 0.85,
+                    fontWeight: '700',
+                    opacity: subStyle.textOpacity / 100,
+                    fontFamily:
+                      subStyle.fontFamily && subStyle.fontFamily !== 'default'
+                        ? subStyle.fontFamily
+                        : undefined,
+                    textShadowColor:
+                      subStyle.edgeType !== 'None' ? subStyle.edgeColor || '#000000' : 'transparent',
+                    textShadowOffset: {width: 0, height: 1},
+                    textShadowRadius:
+                      subStyle.edgeType !== 'None' ? Math.max(1, (subStyle.outlineWidth ?? 2) * 2) : 0,
+                  }}>
                   This is how subtitles look
                 </Text>
               </View>
@@ -724,6 +855,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   </Pressable>
                 </View>
               </View>
+
+              <View style={{height: 1, backgroundColor: theme.border}} />
+
+              <AnimatedPressable scaleTo={0.98} onPress={() => setPicker('subfont')} style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
+                <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>Font family</Text>
+                <Text style={{color: theme.muted, fontWeight: '700'}}>{labelOf(SUB_FONT_OPTIONS, subStyle.fontFamily || 'default')} ▾</Text>
+              </AnimatedPressable>
 
               <View style={{height: 1, backgroundColor: theme.border}} />
 
@@ -746,6 +884,36 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>Edge effect</Text>
                 <Text style={{color: theme.muted, fontWeight: '700'}}>{subStyle.edgeType} ▾</Text>
               </AnimatedPressable>
+
+              <View style={{height: 1, backgroundColor: theme.border}} />
+
+              <View style={{gap: 10}}>
+                <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>Edge color</Text>
+                <View style={{flexDirection: 'row', gap: 12}}>
+                  {['#000000', '#111827', '#FFFFFF', '#FF3B30', '#FFD60A'].map(c => (
+                    <Pressable
+                      key={c}
+                      onPress={() => { const next = {...subStyle, edgeColor: c}; setSubStyle(next); settingsStorage.setSubtitleStyle(next); }}
+                      style={{width: 30, height: 30, borderRadius: 15, backgroundColor: c, borderWidth: subStyle.edgeColor === c ? 3 : 1, borderColor: theme.amberEnd}}
+                    />
+                  ))}
+                </View>
+              </View>
+
+              <View style={{height: 1, backgroundColor: theme.border}} />
+
+              <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
+                <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>Outline width</Text>
+                <View style={{flexDirection: 'row', alignItems: 'center', gap: 12}}>
+                  <Pressable onPress={() => { const next = {...subStyle, outlineWidth: Math.max(0, (subStyle.outlineWidth ?? 2) - 1)}; setSubStyle(next); settingsStorage.setSubtitleStyle(next); }} style={{width: 32, height: 32, borderRadius: 16, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
+                    <Text style={{color: theme.text, fontWeight: '800'}}>-</Text>
+                  </Pressable>
+                  <Text style={{color: theme.text, fontWeight: '800', fontSize: 15}}>{subStyle.outlineWidth ?? 2}px</Text>
+                  <Pressable onPress={() => { const next = {...subStyle, outlineWidth: Math.min(5, (subStyle.outlineWidth ?? 2) + 1)}; setSubStyle(next); settingsStorage.setSubtitleStyle(next); }} style={{width: 32, height: 32, borderRadius: 16, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
+                    <Text style={{color: theme.text, fontWeight: '800'}}>+</Text>
+                  </Pressable>
+                </View>
+              </View>
 
               <View style={{height: 1, backgroundColor: theme.border}} />
 
@@ -800,6 +968,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               {[
                 {label: 'Haptic feedback', sub: 'Subtle vibration for interactions', Icon: Smartphone, val: haptic, set: (v: boolean) => { setHaptic(v); settingsStorage.setHapticEnabled(v); }},
                 {label: 'Hold to preview', sub: 'Long-press cards to inspect info', Icon: Play, val: holdPrev, set: (v: boolean) => { setHoldPrev(v); settingsStorage.setHoldPreviewEnabled(v); }},
+                {label: 'Only while holding preview', sub: 'Close quick preview card on finger release', Icon: Play, val: holdOnlyWhile, set: (v: boolean) => { setHoldOnlyWhile(v); settingsStorage.setHoldOnlyWhileHolding(v); }},
                 {label: 'Hide 18+ providers', sub: 'Filter adult extensions from browsing', Icon: EyeOff, val: hideAdult, set: (v: boolean) => { setHideAdult(v); settingsStorage.setHideAdultProviders(v); useProviderStore.getState().refresh(); }},
                 {label: 'Auto update providers', sub: 'Update installed scripts automatically', Icon: RefreshCw, val: autoUpd, set: (v: boolean) => { setAutoUpd(v); settingsStorage.setAutoUpdateProviders(v); }},
                 {label: 'Skip in-app WebView', sub: 'Open verification checks in default browser', Icon: Globe, val: skipWebview, set: (v: boolean) => { setSkipWebview(v); settingsStorage.setSkipWebView(v); }},
@@ -855,9 +1024,205 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               </AnimatedPressable>
             </GlassSurface>
           </Animated.View>
+        ) : subPage === 'followed' ? (
+          <Animated.View entering={FadeInDown.duration(240)}>
+            {renderHeader('Followed shows', 'Episode alerts & check frequency')}
+            <GlassSurface radius={26} style={{padding: 16, gap: 14, marginBottom: 18}}>
+              <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'}}>
+                <View>
+                  <Text style={{color: theme.text, fontSize: 16, fontWeight: '800'}}>
+                    {followed.length} {followed.length === 1 ? 'Show' : 'Shows'} Tracked
+                  </Text>
+                  <Text style={{color: theme.muted, fontSize: 12.5}}>
+                    {unseenFollowCount > 0 ? `${unseenFollowCount} with new episodes` : 'All caught up'}
+                  </Text>
+                </View>
+                <AmberButton
+                  label={checkingFollow ? 'Checking...' : 'Check Now'}
+                  onPress={async () => {
+                    if (checkingFollow) return;
+                    setCheckingFollow(true);
+                    try {
+                      const res = await checkFollowedShowsForUpdates(true);
+                      showToast(
+                        res.newEpisodes > 0
+                          ? `Found updates on ${res.newEpisodes} followed show${res.newEpisodes > 1 ? 's' : ''}`
+                          : `Checked ${res.checked} followed show${res.checked === 1 ? '' : 's'} · up to date`,
+                      );
+                    } finally {
+                      setCheckingFollow(false);
+                    }
+                  }}
+                />
+              </View>
+              <View style={{height: 1, backgroundColor: theme.border}} />
+              <AnimatedPressable
+                scaleTo={0.98}
+                onPress={() => setPicker('follow')}
+                style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'}}>
+                <Text style={{color: theme.text, fontSize: 14.5, fontWeight: '700'}}>Check frequency</Text>
+                <Text style={{color: theme.muted, fontSize: 13.5, fontWeight: '700'}}>
+                  {labelOf(FOLLOW_INTERVAL_OPTIONS, followInterval)} ▾
+                </Text>
+              </AnimatedPressable>
+            </GlassSurface>
+
+            {followed.length === 0 ? (
+              <GlassSurface radius={24} style={{padding: 24, alignItems: 'center', gap: 6}}>
+                <Bell size={26} color={theme.muted} />
+                <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700', marginTop: 4}}>
+                  No followed shows yet
+                </Text>
+                <Text style={{color: theme.muted, fontSize: 12.5, textAlign: 'center'}}>
+                  Tap Follow on any series page to get notified when new episodes drop.
+                </Text>
+              </GlassSurface>
+            ) : (
+              <GlassSurface radius={26} style={{overflow: 'hidden'}}>
+                {followed.map((item, idx) => (
+                  <React.Fragment key={item.link}>
+                    {idx > 0 ? <View style={{height: 1, backgroundColor: theme.border, marginLeft: 76}} /> : null}
+                    <Pressable
+                      onPress={() => {
+                        if (item.hasNewEpisode) clearFollowedBadge(item.link);
+                      }}
+                      style={{flexDirection: 'row', alignItems: 'center', padding: 12, gap: 12}}>
+                      {item.poster ? (
+                        <Image source={{uri: item.poster}} style={{width: 48, height: 68, borderRadius: 12}} />
+                      ) : (
+                        <View style={{width: 48, height: 68, borderRadius: 12, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
+                          <Bell size={18} color={theme.muted} />
+                        </View>
+                      )}
+                      <View style={{flex: 1, gap: 4}}>
+                        <View style={{flexDirection: 'row', alignItems: 'center', gap: 6}}>
+                          <Text numberOfLines={1} style={{color: theme.text, fontSize: 15, fontWeight: '800', flexShrink: 1}}>
+                            {item.title}
+                          </Text>
+                          {item.hasNewEpisode ? (
+                            <View style={{paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8, backgroundColor: theme.amberEnd}}>
+                              <Text style={{color: '#111', fontSize: 10, fontWeight: '800'}}>NEW</Text>
+                            </View>
+                          ) : null}
+                        </View>
+                        <Text style={{color: theme.muted, fontSize: 12}}>
+                          {item.knownEpisodeCount} episode{item.knownEpisodeCount === 1 ? '' : 's'} tracked
+                        </Text>
+                      </View>
+                      <Pressable
+                        onPress={() => {
+                          toggleFollow(item);
+                          showToast(`Unfollowed ${item.title}`);
+                        }}
+                        style={{paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, backgroundColor: theme.glassStrong}}>
+                        <Text style={{color: theme.text, fontSize: 12, fontWeight: '700'}}>Remove</Text>
+                      </Pressable>
+                    </Pressable>
+                  </React.Fragment>
+                ))}
+              </GlassSurface>
+            )}
+          </Animated.View>
+        ) : subPage === 'providers_toggle' ? (
+          <Animated.View entering={FadeInDown.duration(240)}>
+            {renderHeader('Enable / disable sources', `${enabledProvidersCount} of ${installed.length} active`)}
+            <GlassSurface radius={26} style={{padding: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18}}>
+              <View style={{flex: 1, paddingRight: 10}}>
+                <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '800'}}>Quick Provider Toggles</Text>
+                <Text style={{color: theme.muted, fontSize: 12}}>Hide sources temporarily without deleting scripts</Text>
+              </View>
+              <Pressable
+                onPress={() => {
+                  enableAll();
+                  showToast('All installed providers enabled');
+                }}
+                style={{paddingHorizontal: 14, paddingVertical: 8, borderRadius: 16, backgroundColor: theme.navActiveBg}}>
+                <Text style={{color: theme.navActiveText, fontSize: 12.5, fontWeight: '800'}}>Enable All</Text>
+              </Pressable>
+            </GlassSurface>
+
+            {installed.length === 0 ? (
+              <GlassSurface radius={24} style={{padding: 24, alignItems: 'center', gap: 6}}>
+                <Layers size={26} color={theme.muted} />
+                <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700', marginTop: 4}}>No providers installed</Text>
+                <Text style={{color: theme.muted, fontSize: 12.5, textAlign: 'center'}}>Install sources from Provider Manager first.</Text>
+              </GlassSurface>
+            ) : (
+              <GlassSurface radius={26} style={{overflow: 'hidden'}}>
+                {installed.map((p, idx) => {
+                  const isEnabled = !disabledValues.includes(p.value);
+                  return (
+                    <React.Fragment key={p.value}>
+                      {idx > 0 ? <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} /> : null}
+                      <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 12}}>
+                        {p.icon ? (
+                          <Image source={{uri: p.icon}} style={{width: 38, height: 38, borderRadius: 12}} />
+                        ) : (
+                          <View style={iconBoxStyle}>
+                            <Text style={{color: theme.text, fontWeight: '800'}}>{p.display_name[0]}</Text>
+                          </View>
+                        )}
+                        <View style={{flex: 1}}>
+                          <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{p.display_name}</Text>
+                          <Text style={{color: theme.muted, fontSize: 12}}>
+                            {p.type || 'global'}{p.version ? ` · v${p.version}` : ''}
+                          </Text>
+                        </View>
+                        <GlassToggle
+                          value={isEnabled}
+                          onValueChange={() => toggleDisabled(p.value)}
+                        />
+                      </View>
+                    </React.Fragment>
+                  );
+                })}
+              </GlassSurface>
+            )}
+          </Animated.View>
         ) : subPage === 'data' ? (
           <Animated.View entering={FadeInDown.duration(240)}>
-            {renderHeader('Data management', 'Cache, history & reset')}
+            {renderHeader('Data management', 'Sync code, backup & reset')}
+
+            <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginBottom: 8, marginLeft: 4}}>
+              Desktop History Sync Code
+            </Text>
+            <GlassSurface radius={26} style={{padding: 16, gap: 12, marginBottom: 20}}>
+              <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'}}>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15, fontWeight: '700'}}>Pairing Sync Code</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>Share this code to sync watch history with Lumeo Desktop</Text>
+                </View>
+              </View>
+              <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
+                <View style={{flex: 1, height: 46, borderRadius: 16, backgroundColor: theme.glassStrong, borderWidth: 1, borderColor: theme.border, justifyContent: 'center', paddingHorizontal: 14}}>
+                  <Text style={{color: theme.text, fontSize: 16, fontWeight: '800', fontFamily: 'monospace', letterSpacing: 1.2}}>
+                    {syncCode}
+                  </Text>
+                </View>
+                <AnimatedPressable
+                  scaleTo={0.94}
+                  onPress={async () => {
+                    await Share.share({
+                      title: 'Lumeo Sync Code',
+                      message: `Lumeo Desktop Sync Code: ${syncCode}`,
+                    });
+                  }}
+                  style={{width: 46, height: 46, borderRadius: 16, backgroundColor: theme.navActiveBg, alignItems: 'center', justifyContent: 'center'}}>
+                  <Share2 size={18} color={theme.navActiveText} />
+                </AnimatedPressable>
+                <AnimatedPressable
+                  scaleTo={0.94}
+                  onPress={() => {
+                    const next = settingsStorage.regenerateDesktopSyncCode();
+                    setSyncCode(next);
+                    showToast(`New code: ${next}`);
+                  }}
+                  style={{width: 46, height: 46, borderRadius: 16, backgroundColor: theme.glassStrong, borderWidth: 1, borderColor: theme.border, alignItems: 'center', justifyContent: 'center'}}>
+                  <Copy size={17} color={theme.text} />
+                </AnimatedPressable>
+              </View>
+            </GlassSurface>
+
             <GlassSurface radius={26} style={{overflow: 'hidden'}}>
               <AnimatedPressable scaleTo={0.98} onPress={() => { cacheStorage.clearAll(); showToast('Metadata cache cleared'); }} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                 <View style={iconBoxStyle}><Database size={18} color={theme.text} /></View>
@@ -897,14 +1262,20 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                         exportedAt: new Date().toISOString(),
                         app: 'Lumeo',
                         version: '1.0.0',
+                        syncCode,
                         saved: lib.saved,
                         collections: lib.collections,
+                        history: lib.history,
+                        followed: lib.followed,
+                        watchedLinks: lib.watchedLinks,
                         prefs: {
                           audio: settingsStorage.getPreferredAudioLang(),
                           sub: settingsStorage.getPreferredSubLang(),
                           fit: settingsStorage.getDefaultFitMode(),
                           seek: settingsStorage.getSeekInterval(),
                           speed: settingsStorage.getPlaybackSpeed(),
+                          buffer: settingsStorage.getBufferPreset(),
+                          subStyle: settingsStorage.getSubtitleStyle(),
                         },
                       },
                       null,
@@ -919,7 +1290,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 <View style={iconBoxStyle}><ExternalLink size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
                   <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Export library & settings backup</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>Share JSON snapshot of saved lists & prefs</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>Share full JSON snapshot of history, lists & prefs</Text>
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
               </AnimatedPressable>
@@ -936,16 +1307,36 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     if (!uri) return;
                     const text = await FileSystem.readAsStringAsync(uri);
                     const parsed = JSON.parse(text);
-                    if (Array.isArray(parsed?.saved)) {
-                      parsed.saved.forEach((s: any) => {
-                        if (s?.link && !useLibraryStore.getState().isSaved(s.link)) {
-                          useLibraryStore.getState().toggleSaved(s);
-                        }
-                      });
+                    restoreBackup(parsed);
+                    if (parsed?.prefs?.audio) {
+                      settingsStorage.setPreferredAudioLang(parsed.prefs.audio);
+                      setAudioLang(parsed.prefs.audio);
                     }
-                    if (parsed?.prefs?.audio) settingsStorage.setPreferredAudioLang(parsed.prefs.audio);
-                    if (parsed?.prefs?.sub) settingsStorage.setPreferredSubLang(parsed.prefs.sub);
-                    showToast('Backup restored');
+                    if (parsed?.prefs?.sub) {
+                      settingsStorage.setPreferredSubLang(parsed.prefs.sub);
+                      setSubLang(parsed.prefs.sub);
+                    }
+                    if (parsed?.prefs?.fit) {
+                      settingsStorage.setDefaultFitMode(parsed.prefs.fit);
+                      setDefaultFit(parsed.prefs.fit);
+                    }
+                    if (typeof parsed?.prefs?.seek === 'number') {
+                      settingsStorage.setSeekInterval(parsed.prefs.seek);
+                      setSeekInt(parsed.prefs.seek);
+                    }
+                    if (typeof parsed?.prefs?.speed === 'number') {
+                      settingsStorage.setPlaybackSpeed(parsed.prefs.speed);
+                      setPlaybackSpeed(parsed.prefs.speed);
+                    }
+                    if (parsed?.prefs?.buffer) {
+                      settingsStorage.setBufferPreset(parsed.prefs.buffer);
+                      setBufferPreset(parsed.prefs.buffer);
+                    }
+                    if (parsed?.prefs?.subStyle) {
+                      settingsStorage.setSubtitleStyle(parsed.prefs.subStyle);
+                      setSubStyle(settingsStorage.getSubtitleStyle());
+                    }
+                    showToast('Full backup restored');
                   } catch {
                     showToast('Invalid backup JSON file');
                   }
@@ -954,7 +1345,29 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 <View style={iconBoxStyle}><Download size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
                   <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Import backup JSON</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>Restore saved titles & settings from file</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>Restore history, lists & player settings</Text>
+                </View>
+                <ChevronRight size={18} color={theme.muted} />
+              </AnimatedPressable>
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              <AnimatedPressable
+                scaleTo={0.98}
+                onPress={async () => {
+                  const watched = useLibraryStore.getState().watchedLinks;
+                  let removed = 0;
+                  for (const item of useDownloadStore.getState().items) {
+                    if (watched[item.link]) {
+                      await useDownloadStore.getState().removeItem(item.id);
+                      removed += 1;
+                    }
+                  }
+                  showToast(removed > 0 ? `Cleaned ${removed} watched download${removed > 1 ? 's' : ''}` : 'No watched downloads to clean');
+                }}
+                style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><Trash2 size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Clean watched downloads</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>Delete offline files already marked watched</Text>
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
               </AnimatedPressable>
@@ -1108,6 +1521,32 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         selectedValue={subStyle.edgeType}
         onSelect={v => {
           const next = {...subStyle, edgeType: v as SubtitleStyleConfig['edgeType']};
+          setSubStyle(next);
+          settingsStorage.setSubtitleStyle(next);
+        }}
+        onClose={() => setPicker(null)}
+      />
+
+      <RadioPickerSheet
+        visible={picker === 'buffer'}
+        title="Playback Buffer Preset"
+        options={BUFFER_OPTIONS}
+        selectedValue={bufferPreset}
+        onSelect={v => {
+          const val = v as BufferPreset;
+          setBufferPreset(val);
+          settingsStorage.setBufferPreset(val);
+        }}
+        onClose={() => setPicker(null)}
+      />
+
+      <RadioPickerSheet
+        visible={picker === 'subfont'}
+        title="Subtitle Font Family"
+        options={SUB_FONT_OPTIONS}
+        selectedValue={(subStyle.fontFamily || 'default') as SubFontFamily}
+        onSelect={v => {
+          const next = {...subStyle, fontFamily: v as SubFontFamily};
           setSubStyle(next);
           settingsStorage.setSubtitleStyle(next);
         }}

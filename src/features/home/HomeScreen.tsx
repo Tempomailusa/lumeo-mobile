@@ -52,7 +52,7 @@ import {
   fetchTrendingTop10,
   type PublicMetaItem,
 } from '../../engine/metadata/publicMetadata';
-import {useLibraryStore} from '../../engine/library/libraryStore';
+import {useLibraryStore, type HistoryEntry} from '../../engine/library/libraryStore';
 import {useProviderStore} from '../../engine/providers/activeProviderStore';
 import {providerManager} from '../../engine/providers/providerManager';
 import type {Catalog, Post} from '../../engine/providers/types';
@@ -76,6 +76,7 @@ interface HomeScreenProps {
     title: string;
     type: string;
   }) => void;
+  onResume: (entry: HistoryEntry) => void;
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
@@ -86,6 +87,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenProviders,
   onSearchTitle,
   onPlayLocal,
+  onResume,
 }) => {
   const theme = useLumeoTheme();
   const insets = useSafeAreaInsets();
@@ -168,7 +170,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         const {catalog} = await providerManager.getCatalog(activeProviderValue);
         setCatalogs(catalog);
         const slice = catalog.slice(0, 6);
-        const entries = await Promise.all(
+        // Stream each catalog row onto Home progressively instead of blocking on slowest row
+        await Promise.all(
           slice.map(async c => {
             try {
               const posts = await providerManager.getPosts({
@@ -176,17 +179,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 filter: c.filter,
                 page: 1,
               });
-              // Warm image cache for instant horizontal scrolling
               posts.slice(0, 8).forEach(p => {
                 if (p.image) void Image.prefetch(p.image).catch(() => {});
               });
-              return [c.filter, posts] as const;
+              setRows(prev => ({...prev, [c.filter]: posts}));
             } catch {
-              return [c.filter, [] as Post[]] as const;
+              setRows(prev => ({...prev, [c.filter]: []}));
             }
           }),
         );
-        setRows(Object.fromEntries(entries));
       } catch {
         loadedProviderRef.current = '';
         setCatalogs([]);
@@ -332,11 +333,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     [heroImage],
   );
 
-  const latestResume = settingsStorage.isShowContinueWatching() ? history[0] : undefined;
   const pinnedCollections = collections.filter(c => c.pinnedToHome && c.itemLinks.length > 0);
   const showSkeletonRails = Boolean(
     activeProviderValue && loadingRows && Object.keys(rows).length === 0,
   );
+
+  const dismissHoldPreview = useCallback(() => {
+    if (settingsStorage.isHoldOnlyWhileHolding()) {
+      setPreviewItem(null);
+    }
+  }, []);
 
   const openCardPreview = useCallback(
     (item: {
@@ -373,7 +379,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           {prevHeroImage ? (
             <Image
               source={{uri: prevHeroImage}}
-              blurRadius={8}
+              blurRadius={4}
               resizeMode="cover"
               resizeMethod="resize"
               fadeDuration={0}
@@ -383,9 +389,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           {heroImage ? (
             <Animated.Image
               key={heroImage}
-              entering={FadeIn.duration(320)}
+              entering={FadeIn.duration(260)}
               source={{uri: heroImage}}
-              blurRadius={8}
+              blurRadius={4}
               resizeMode="cover"
               resizeMethod="resize"
               fadeDuration={0}
@@ -450,11 +456,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               numberOfLines={1}
               style={{
                 color: theme.text,
-                fontSize: 21,
+                fontSize: 22,
                 fontWeight: '800',
                 letterSpacing: -0.5,
               }}>
-              What are we watching?
+              Discover
             </Text>
           </View>
 
@@ -599,77 +605,66 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </Animated.View>
         )}
 
-        {/* Continue Watching */}
-        {latestResume ? (
-          <Animated.View entering={FadeInDown.delay(80).duration(380)} style={{marginTop: 28}}>
-            <Text style={{color: theme.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.3, marginBottom: 12}}>
-              Continue watching
-            </Text>
-            <AnimatedPressable
-              scaleTo={0.97}
-              onPress={() =>
-                onOpenTitle({
-                  link: latestResume.link,
-                  provider: latestResume.provider,
-                  poster: latestResume.poster,
-                  title: latestResume.title,
-                })
-              }>
-              <GlassSurface
-                radius={24}
-                style={{flexDirection: 'row', alignItems: 'center', padding: 10, gap: 14}}>
-                <View
-                  style={{
-                    width: 56,
-                    aspectRatio: 2 / 3,
-                    borderRadius: 13,
-                    overflow: 'hidden',
-                    backgroundColor: theme.glassStrong,
-                  }}>
-                  {latestResume.poster ? (
-                    <Image
-                      source={{uri: latestResume.poster}}
-                      style={{width: '100%', height: '100%'}}
-                    />
-                  ) : null}
-                </View>
-                <View style={{flex: 1}}>
-                  <Text numberOfLines={1} style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>
-                    {latestResume.title}
-                  </Text>
-                  <Text numberOfLines={1} style={{color: theme.muted, fontSize: 12.5, marginTop: 2}}>
-                    {latestResume.episodeTitle || 'Resume playback'}
-                  </Text>
-                  <View
-                    style={{
-                      height: 4,
-                      borderRadius: 4,
-                      backgroundColor: theme.glassStrong,
-                      marginTop: 9,
-                      overflow: 'hidden',
-                    }}>
-                    <View
-                      style={{
-                        height: '100%',
-                        width: `${Math.min(100, Math.round(((latestResume.position || 0) / Math.max(1, latestResume.duration || 1)) * 100))}%`,
-                        backgroundColor: theme.amberEnd,
-                      }}
-                    />
-                  </View>
-                </View>
-                <View
-                  style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: 22,
-                    backgroundColor: theme.navActiveBg,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}>
-                  <Play size={17} color={theme.navActiveText} fill={theme.navActiveText} />
-                </View>
-              </GlassSurface>
-            </AnimatedPressable>
+        {/* Continue Watching Poster Rail (matches Home poster cards with progress bar + direct resume) */}
+        {settingsStorage.isShowContinueWatching() && history.length > 0 ? (
+          <Animated.View entering={FadeInDown.delay(80).duration(340)} style={{marginTop: 28}}>
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'baseline',
+                marginBottom: 12,
+              }}>
+              <Text style={{color: theme.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.3}}>
+                Continue watching
+              </Text>
+              <Text style={{color: theme.muted, fontSize: 12.5, fontWeight: '600'}}>
+                Tap to resume
+              </Text>
+            </View>
+            <FlatList
+              horizontal
+              data={history.slice(0, 12)}
+              keyExtractor={(h, idx) => `${h.episodeLink || h.link}_${idx}`}
+              showsHorizontalScrollIndicator={false}
+              removeClippedSubviews
+              initialNumToRender={5}
+              style={{marginHorizontal: -18}}
+              contentContainerStyle={{paddingHorizontal: 18, gap: 13}}
+              renderItem={({item: entry}) => {
+                const ratio =
+                  entry.duration > 0
+                    ? Math.min(0.99, Math.max(0.03, (entry.position || 0) / entry.duration))
+                    : 0.05;
+                const minsLeft =
+                  entry.duration > 0
+                    ? Math.max(1, Math.round((entry.duration - entry.position) / 60))
+                    : 0;
+                return (
+                  <PosterCard
+                    title={entry.title}
+                    image={entry.poster}
+                    progress={ratio}
+                    subtitle={
+                      entry.episodeTitle
+                        ? entry.episodeTitle
+                        : minsLeft > 0
+                          ? `${minsLeft}m left`
+                          : 'Resume'
+                    }
+                    onPress={() => onResume(entry)}
+                    onLongPress={() =>
+                      onOpenTitle({
+                        link: entry.link,
+                        provider: entry.provider,
+                        poster: entry.poster,
+                        title: entry.title,
+                      })
+                    }
+                  />
+                );
+              }}
+            />
           </Animated.View>
         ) : null}
 
@@ -762,6 +757,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                         provider: p.provider || activeProviderValue,
                       })
                     }
+                    onPressOut={dismissHoldPreview}
                   />
                 )}
               />
@@ -876,6 +872,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                           isDiscovery: true,
                         })
                       }
+                      onPressOut={dismissHoldPreview}
                     />
                   </View>
                 </AnimatedPressable>
@@ -966,6 +963,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       isDiscovery: true,
                     })
                   }
+                  onPressOut={dismissHoldPreview}
                 />
               )}
             />
@@ -1066,6 +1064,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                         provider: item.provider,
                       })
                     }
+                    onPressOut={dismissHoldPreview}
                   />
                 )}
               />

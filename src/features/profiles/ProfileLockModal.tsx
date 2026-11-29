@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
-import {Fingerprint, Lock, Plus, ShieldCheck, User, X} from 'lucide-react-native';
+import {Fingerprint, Lock, Pencil, Plus, ShieldCheck, Trash2, User, X} from 'lucide-react-native';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
 import {AmberButton} from '../../design-system/components/AmberButton';
 import {GlassSurface} from '../../design-system/components/GlassSurface';
@@ -33,6 +33,8 @@ export const ProfileLockModal: React.FC<ProfileLockModalProps> = ({
     biometricEnabled,
     switchProfile,
     addProfile,
+    updateProfile,
+    removeProfile,
     setProfilePin,
     setBiometricEnabled,
   } = useProfilesStore();
@@ -42,6 +44,10 @@ export const ProfileLockModal: React.FC<ProfileLockModalProps> = ({
   const [pinInput, setPinInput] = useState('');
   const [pinSetupTarget, setPinSetupTarget] = useState<LumeoProfile | null>(null);
   const [setupPinInput, setSetupPinInput] = useState('');
+  const [editTarget, setEditTarget] = useState<LumeoProfile | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editColor, setEditColor] = useState('#FF9A1F');
+  const [editKids, setEditKids] = useState(false);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
   const [newKids, setNewKids] = useState(false);
@@ -178,14 +184,17 @@ export const ProfileLockModal: React.FC<ProfileLockModalProps> = ({
                 ? `Enter PIN for ${pinTarget.name}`
                 : pinSetupTarget
                   ? `${pinSetupTarget.pinHash ? 'Manage' : 'Set'} PIN · ${pinSetupTarget.name}`
-                  : creating
-                    ? 'New Profile'
-                    : 'Profiles & Lock'}
+                  : editTarget
+                    ? `Edit ${editTarget.name}`
+                    : creating
+                      ? 'New Profile'
+                      : 'Profiles & Lock'}
             </Text>
             <Pressable
               onPress={() => {
                 setPinTarget(null);
                 setPinSetupTarget(null);
+                setEditTarget(null);
                 setSetupPinInput('');
                 setCreating(false);
                 onClose();
@@ -296,6 +305,104 @@ export const ProfileLockModal: React.FC<ProfileLockModalProps> = ({
                 </Pressable>
               </View>
             </View>
+          ) : editTarget ? (
+            <View style={{gap: 14}}>
+              <TextInput
+                value={editName}
+                onChangeText={setEditName}
+                placeholder="Profile name"
+                placeholderTextColor={theme.muted}
+                style={{
+                  height: 48,
+                  borderRadius: 16,
+                  paddingHorizontal: 14,
+                  backgroundColor: theme.glass,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                  color: theme.text,
+                  fontSize: 16,
+                }}
+              />
+              <View style={{gap: 8}}>
+                <Text style={{color: theme.muted, fontSize: 12.5, fontWeight: '700'}}>Avatar Color</Text>
+                <View style={{flexDirection: 'row', gap: 10}}>
+                  {['#E4E7F0', '#FF9A1F', '#38BDF8', '#A78BFA', '#34D399', '#F472B6'].map(c => (
+                    <Pressable
+                      key={c}
+                      onPress={() => setEditColor(c)}
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: 17,
+                        backgroundColor: c,
+                        borderWidth: editColor === c ? 3 : 1,
+                        borderColor: theme.text,
+                      }}
+                    />
+                  ))}
+                </View>
+              </View>
+              {editTarget.id !== 'main' ? (
+                <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'}}>
+                  <View>
+                    <Text style={{color: theme.text, fontSize: 15, fontWeight: '700'}}>Kids Mode</Text>
+                    <Text style={{color: theme.muted, fontSize: 12}}>Hides 18+ providers automatically</Text>
+                  </View>
+                  <GlassToggle value={editKids} onValueChange={setEditKids} />
+                </View>
+              ) : null}
+              <AmberButton
+                label="Save Profile"
+                onPress={() => {
+                  updateProfile(editTarget.id, {
+                    name: editName.trim() || editTarget.name,
+                    avatarColor: editColor,
+                    isKids: editKids,
+                  });
+                  reloadLibrary();
+                  showToast('Profile updated');
+                  setEditTarget(null);
+                }}
+              />
+              <View style={{flexDirection: 'row', gap: 10}}>
+                {editTarget.id !== 'main' ? (
+                  <Pressable
+                    onPress={() => {
+                      removeProfile(editTarget.id);
+                      reloadLibrary();
+                      showToast(`Removed ${editTarget.name}`);
+                      setEditTarget(null);
+                    }}
+                    style={{
+                      flex: 1,
+                      height: 44,
+                      borderRadius: 22,
+                      backgroundColor: 'rgba(255,95,86,0.16)',
+                      borderWidth: 1,
+                      borderColor: theme.danger,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexDirection: 'row',
+                      gap: 6,
+                    }}>
+                    <Trash2 size={15} color={theme.danger} />
+                    <Text style={{color: theme.danger, fontWeight: '700'}}>Delete</Text>
+                  </Pressable>
+                ) : null}
+                <Pressable
+                  onPress={() => setEditTarget(null)}
+                  style={{
+                    flex: 1,
+                    height: 44,
+                    borderRadius: 22,
+                    backgroundColor: theme.glassStrong,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <Text style={{color: theme.text, fontWeight: '700'}}>Cancel</Text>
+                </Pressable>
+              </View>
+            </View>
           ) : creating ? (
             <View style={{gap: 14}}>
               <TextInput
@@ -385,7 +492,26 @@ export const ProfileLockModal: React.FC<ProfileLockModalProps> = ({
                           {p.pinHash ? ' · PIN Protected' : ''}
                         </Text>
                       </View>
-                      {p.pinHash ? <Lock size={16} color={theme.muted} /> : null}
+                      {p.pinHash ? <Lock size={15} color={theme.muted} /> : null}
+                      <Pressable
+                        onPress={() => {
+                          setEditTarget(p);
+                          setEditName(p.name);
+                          setEditColor(p.avatarColor);
+                          setEditKids(p.isKids);
+                        }}
+                        style={{
+                          width: 32,
+                          height: 32,
+                          borderRadius: 12,
+                          backgroundColor: theme.glassStrong,
+                          borderWidth: 1,
+                          borderColor: theme.border,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}>
+                        <Pencil size={14} color={theme.text} />
+                      </Pressable>
                       {!p.isKids ? (
                         <Pressable
                           onPress={() => {

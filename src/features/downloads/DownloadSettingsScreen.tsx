@@ -1,7 +1,8 @@
 import React, {useState} from 'react';
 import {Pressable, ScrollView, Text, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system';
+import * as RNFS from '@dr.pogodin/react-native-fs';
 import {ArrowLeft, Folder, Minus, Plus, RefreshCw, Sparkles, Wifi} from 'lucide-react-native';
 import {AmbientCanvas} from '../../design-system/components/AmbientCanvas';
 import {GlassSurface} from '../../design-system/components/GlassSurface';
@@ -24,12 +25,21 @@ export const DownloadSettingsScreen: React.FC<{onBack: () => void}> = ({onBack})
 
   const pickFolder = async () => {
     try {
-      const res = await DocumentPicker.getDocumentAsync({copyToCacheDirectory: false});
-      if (!res.canceled && res.assets?.[0]?.uri) {
-        settingsStorage.setDownloadFolderUri(res.assets[0].uri);
-        setFolder(res.assets[0].uri);
-        showToast('Download folder updated');
+      const saf = (FileSystem as any).StorageAccessFramework;
+      if (saf?.requestDirectoryPermissionsAsync) {
+        const perm = await saf.requestDirectoryPermissionsAsync();
+        if (perm?.granted && perm?.directoryUri) {
+          settingsStorage.setDownloadFolderUri(perm.directoryUri);
+          setFolder(perm.directoryUri);
+          showToast('Download folder updated');
+          return;
+        }
       }
+      const fallbackPublic = `${RNFS.DownloadDirectoryPath || RNFS.ExternalDirectoryPath}/LumeoDownloads`;
+      await RNFS.mkdir(fallbackPublic).catch(() => {});
+      settingsStorage.setDownloadFolderUri(fallbackPublic);
+      setFolder(fallbackPublic);
+      showToast('Download folder set to Downloads/LumeoDownloads');
     } catch {
       showToast('Using default app storage folder');
     }

@@ -33,10 +33,15 @@ export interface DownloadTaskItem {
 const DOWNLOADS_KEY = 'lumeo.downloads.v1';
 const {HttpDownloadModule, TorrentModule} = NativeModules;
 
-const defaultDir = () =>
-  Platform.OS === 'android'
+const defaultDir = () => {
+  const custom = settingsStorage.getDownloadFolderUri();
+  if (custom && (custom.startsWith('/') || custom.startsWith('file://'))) {
+    return custom.replace(/^file:\/\//, '').replace(/\/+$/, '');
+  }
+  return Platform.OS === 'android'
     ? `${RNFS.ExternalDirectoryPath || RNFS.DocumentDirectoryPath}/LumeoDownloads`
     : `${RNFS.DocumentDirectoryPath}/LumeoDownloads`;
+};
 
 interface DownloadStoreState {
   items: DownloadTaskItem[];
@@ -138,6 +143,10 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
   updateProgress: (id, downloadedBytes, totalBytes, speedBps = 0) => {
     const progress =
       totalBytes > 0 ? Math.min(99.9, (downloadedBytes / totalBytes) * 100) : 0;
+    const prevItem = get().items.find(i => i.id === id);
+    if (prevItem && Math.abs(progress - prevItem.progress) < 0.8 && progress < 99) {
+      return;
+    }
     const next = get().items.map(i =>
       i.id === id
         ? {...i, status: 'downloading' as const, downloadedBytes, totalBytes, progress, speedBps}

@@ -1,5 +1,7 @@
+import {Linking} from 'react-native';
 import {create} from 'zustand';
 import type {OpenWebViewOptions, OpenWebViewResult} from '../providers/types';
+import {settingsStorage} from '../storage/settingsStore';
 
 export interface WafChallengeRequest {
   id: number;
@@ -38,6 +40,11 @@ export const openWebView = (
   options?: OpenWebViewOptions,
 ): Promise<OpenWebViewResult> =>
   new Promise((resolve, reject) => {
+    if (settingsStorage.isSkipWebView()) {
+      void Linking.openURL(url).catch(() => {});
+      reject(new Error('Opened verification page in external browser (Skip in-app WebView enabled)'));
+      return;
+    }
     useWafStore.getState().enqueue({
       id: nextId++,
       url,

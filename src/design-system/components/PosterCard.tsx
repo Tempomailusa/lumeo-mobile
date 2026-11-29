@@ -16,6 +16,7 @@ interface PosterCardProps {
   index?: number;
   onPress: () => void;
   onLongPress?: () => void;
+  onPressOut?: () => void;
 }
 
 export const PosterCard: React.FC<PosterCardProps> = React.memo(
@@ -29,6 +30,7 @@ export const PosterCard: React.FC<PosterCardProps> = React.memo(
     width = 116,
     onPress,
     onLongPress,
+    onPressOut,
   }) => {
     const theme = useLumeoTheme();
 
@@ -36,6 +38,7 @@ export const PosterCard: React.FC<PosterCardProps> = React.memo(
       <AnimatedPressable
         onPress={onPress}
         onLongPress={onLongPress}
+        onPressOut={onPressOut}
         scaleTo={0.95}
         style={{width}}>
         <View

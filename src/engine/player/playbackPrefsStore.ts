@@ -35,6 +35,8 @@ export interface MiniPlayerPayload {
   providerValue: string;
   infoLink: string;
   episodeLink?: string;
+  type?: string;
+  allEpisodes?: any[];
   position: number;
   duration: number;
   paused: boolean;

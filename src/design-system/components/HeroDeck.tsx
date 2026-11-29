@@ -424,7 +424,7 @@ export const HeroDeck: React.FC<HeroDeckProps> = React.memo(
     });
 
     const progressBarStyle = useAnimatedStyle(() => ({
-      width: `${Math.round(dotFill.value * 100)}%`,
+      transform: [{scaleX: Math.max(0.02, dotFill.value)}],
     }));
 
     if (count === 0) {
@@ -486,7 +486,12 @@ export const HeroDeck: React.FC<HeroDeckProps> = React.memo(
                   {active ? (
                     <Animated.View
                       style={[
-                        {height: '100%', backgroundColor: theme.text},
+                        {
+                          width: 30,
+                          height: '100%',
+                          backgroundColor: theme.text,
+                          transformOrigin: 'left',
+                        },
                         progressBarStyle,
                       ]}
                     />

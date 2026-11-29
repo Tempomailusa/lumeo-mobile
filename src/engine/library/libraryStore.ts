@@ -1,6 +1,7 @@
 import {create} from 'zustand';
 import {appStorage, progressStorage} from '../storage/mmkv';
 import {useProfilesStore} from '../storage/profilesStore';
+import {settingsStorage} from '../storage/settingsStore';
 
 export interface SavedTitle {
   link: string;
@@ -71,6 +72,13 @@ interface LibraryState {
   clearHistory: () => void;
   toggleFollow: (item: Omit<FollowedShowItem, 'lastCheckedAt' | 'knownEpisodeCount'>, episodeCount?: number) => boolean;
   isFollowed: (link: string) => boolean;
+  updateFollowedStatus: (link: string, knownEpisodeCount: number, hasNewEpisode: boolean) => void;
+  clearFollowedBadge: (link: string) => void;
+  restoreBackup: (data: {
+    saved?: SavedTitle[];
+    collections?: CustomCollection[];
+    history?: HistoryEntry[];
+  }) => void;
 }
 
 const loadState = () => {
@@ -162,6 +170,12 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
     progressStorage.setJson(pKey('history'), next);
     progressStorage.setJson(pKey('watched'), watchedLinks);
     set({history: next, watchedLinks});
+    if (watched && settingsStorage.isAutoCleanWatchedDownloads()) {
+      try {
+        const {useDownloadStore} = require('../downloader/downloadStore');
+        void useDownloadStore.getState().cleanWatchedDownloads(watchedLinks);
+      } catch {}
+    }
   },
 
   markWatched: (link, watched, title, poster, provider) => {
@@ -190,6 +204,12 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
     }
     progressStorage.setJson(pKey('history'), history);
     set({watchedLinks, history});
+    if (watched && settingsStorage.isAutoCleanWatchedDownloads()) {
+      try {
+        const {useDownloadStore} = require('../downloader/downloadStore');
+        void useDownloadStore.getState().cleanWatchedDownloads(watchedLinks);
+      } catch {}
+    }
   },
 
   markBulkWatched: (links, watched) => {
@@ -227,4 +247,67 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   },
 
   isFollowed: link => get().followed.some(f => f.link === link),
+
+  updateFollowedStatus: (link, knownEpisodeCount, hasNewEpisode) => {
+    const next = get().followed.map(f =>
+      f.link === link
+        ? {...f, knownEpisodeCount, hasNewEpisode, lastCheckedAt: Date.now()}
+        : f,
+    );
+    appStorage.setJson(pKey('followed'), next);
+    set({followed: next});
+  },
+
+  clearFollowedBadge: link => {
+    const next = get().followed.map(f =>
+      f.link === link ? {...f, hasNewEpisode: false} : f,
+    );
+    appStorage.setJson(pKey('followed'), next);
+    set({followed: next});
+  },
+
+  restoreBackup: data => {
+    const cur = get();
+    let nextSaved = cur.saved;
+    if (Array.isArray(data.saved)) {
+      const seen = new Set(cur.saved.map(s => s.link));
+      const merged = [...cur.saved];
+      for (const s of data.saved) {
+        if (s?.link && !seen.has(s.link)) {
+          seen.add(s.link);
+          merged.push(s);
+        }
+      }
+      nextSaved = merged;
+      appStorage.setJson(pKey('saved'), nextSaved);
+    }
+    let nextCols = cur.collections;
+    if (Array.isArray(data.collections)) {
+      const seen = new Set(cur.collections.map(c => c.id));
+      const merged = [...cur.collections];
+      for (const c of data.collections) {
+        if (c?.id && !seen.has(c.id)) {
+          seen.add(c.id);
+          merged.push(c);
+        }
+      }
+      nextCols = merged;
+      appStorage.setJson(pKey('collections'), nextCols);
+    }
+    let nextHist = cur.history;
+    if (Array.isArray(data.history)) {
+      const seen = new Set(cur.history.map(h => h.episodeLink || h.link));
+      const merged = [...cur.history];
+      for (const h of data.history) {
+        const k = h?.episodeLink || h?.link;
+        if (k && !seen.has(k)) {
+          seen.add(k);
+          merged.push(h);
+        }
+      }
+      nextHist = merged.slice(0, 200);
+      progressStorage.setJson(pKey('history'), nextHist);
+    }
+    set({saved: nextSaved, collections: nextCols, history: nextHist});
+  },
 }));

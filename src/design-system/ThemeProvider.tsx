@@ -15,9 +15,11 @@ interface ThemeState {
   mode: ThemeMode;
   accentName: AccentName;
   accentHex: string | null;
+  uiRevision: number;
   setMode: (mode: ThemeMode) => void;
   setAccentName: (name: AccentName) => void;
   setAccentHex: (hex: string | null) => void;
+  bumpUiRevision: () => void;
 }
 
 const THEME_KEY = 'lumeo.theme.mode';
@@ -31,6 +33,7 @@ export const useThemeStore = create<ThemeState>(set => ({
   accentName:
     savedAccentName && savedAccentName in ACCENT_PRESETS ? savedAccentName : 'White',
   accentHex: appStorage.getString(ACCENT_KEY) || null,
+  uiRevision: 0,
   setMode: mode => {
     appStorage.setString(THEME_KEY, mode);
     set({mode});
@@ -45,6 +48,7 @@ export const useThemeStore = create<ThemeState>(set => ({
     else appStorage.delete(ACCENT_KEY);
     set({accentHex});
   },
+  bumpUiRevision: () => set(s => ({uiRevision: s.uiRevision + 1})),
 }));
 
 const ThemeContext = createContext<LumeoPalette>(DARK_PALETTE);

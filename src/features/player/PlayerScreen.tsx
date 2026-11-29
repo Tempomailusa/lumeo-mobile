@@ -150,6 +150,22 @@ const GUIDE_STEPS = [
   },
 ];
 
+const withAlpha = (hex: string, opacity: number) => {
+  let rgb = (hex || '#FFFFFF').replace('#', '');
+  if (rgb.length === 3) {
+    rgb = rgb
+      .split('')
+      .map(c => c + c)
+      .join('');
+  }
+  if (rgb.length === 8) rgb = rgb.slice(2);
+  if (!/^[0-9a-f]{6}$/i.test(rgb) || opacity >= 1) return `#${rgb.length === 6 ? rgb : 'FFFFFF'}`;
+  const alpha = Math.round(Math.max(0.05, Math.min(1, opacity)) * 255)
+    .toString(16)
+    .padStart(2, '0');
+  return `#${alpha}${rgb}`;
+};
+
 const fmtTime = (sec: number) => {
   const s = Math.max(0, Math.floor(sec));
   const h = Math.floor(s / 3600);
@@ -276,6 +292,8 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
   positionRef.current = position;
   const durationRef = useRef(duration);
   durationRef.current = duration;
+  const resumePosRef = useRef(initialPosition);
+  const failedServersRef = useRef<Set<number>>(new Set());
 
   const winWRef = useRef(winW);
   winWRef.current = winW;
@@ -778,6 +796,8 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
         providerValue: provider,
         infoLink,
         episodeLink,
+        type,
+        allEpisodes,
         position,
         duration,
         paused,
@@ -793,6 +813,8 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
     provider,
     infoLink,
     episodeLink,
+    type,
+    allEpisodes,
     position,
     duration,
     paused,
@@ -845,6 +867,12 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                 ...(streamMediaType ? {type: streamMediaType} : {}),
                 ...(cleanHeaders ? {headers: cleanHeaders} : {}),
                 ...(validTextTracks.length > 0 ? {textTracks: validTextTracks} : {}),
+                bufferConfig:
+                  settingsStorage.getBufferPreset() === 'fast'
+                    ? {minBufferMs: 2500, maxBufferMs: 15000, bufferForPlaybackMs: 800, bufferForPlaybackAfterRebufferMs: 1500}
+                    : settingsStorage.getBufferPreset() === 'large'
+                      ? {minBufferMs: 15000, maxBufferMs: 90000, bufferForPlaybackMs: 3000, bufferForPlaybackAfterRebufferMs: 6000}
+                      : {minBufferMs: 5000, maxBufferMs: 45000, bufferForPlaybackMs: 1500, bufferForPlaybackAfterRebufferMs: 3000},
               }}
               paused={paused || guideStep !== null}
               rate={speed}
@@ -854,13 +882,21 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
               useTextureView={useTexture}
               viewType={useTexture ? ViewType.TEXTURE : ViewType.SURFACE}
               progressUpdateInterval={1000}
+              {...({
+                subtitleDelayMs: Math.round(subOffset * 1000),
+                audioDelayMs,
+              } as any)}
               subtitleStyle={
                 {
                   fontSize: subStyle.fontSize,
-                  opacity: Math.max(0.2, subStyle.textOpacity / 100),
+                  opacity: Math.max(0.05, subStyle.bgOpacity / 100),
                   paddingBottom: subStyle.bottomOffset,
-                  textColor: subStyle.textColor,
+                  textColor: withAlpha(subStyle.textColor, subStyle.textOpacity / 100),
+                  fontFamily: subStyle.fontFamily && subStyle.fontFamily !== 'default' ? subStyle.fontFamily : undefined,
                   edgeType: subStyle.edgeType.toLowerCase(),
+                  edgeColor: withAlpha(subStyle.edgeColor || '#000000', subStyle.textOpacity / 100),
+                  outlineWidth: subStyle.outlineWidth || 2,
+                  subtitlesFollowVideo: false,
                 } as any
               }
               selectedVideoTrack={
@@ -913,9 +949,11 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                 if (Array.isArray(d?.videoTracks)) {
                   setVideoTracks(d.videoTracks);
                 }
-                if (initialPosition > 2) {
+                const resumeTarget = resumePosRef.current;
+                if (resumeTarget > 2) {
                   try {
-                    videoRef.current?.seek(initialPosition);
+                    videoRef.current?.seek(resumeTarget);
+                    setPosition(resumeTarget);
                   } catch {}
                 }
                 if (d?.audioTracks?.length && prefAudioLang !== 'auto') {
@@ -926,7 +964,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                 }
               }}
               onProgress={p => {
-                const cur = Math.max(0, (p?.currentTime || 0) + subOffset * 0);
+                const cur = Math.max(0, p?.currentTime || 0);
                 setPosition(cur);
                 if (typeof p?.playableDuration === 'number') {
                   setBufferedPos(p.playableDuration);
@@ -969,7 +1007,19 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
               }}
               onError={() => {
                 setBuffering(false);
-                showToast('Stream unavailable — try switching server');
+                if (positionRef.current > 2) {
+                  resumePosRef.current = positionRef.current;
+                }
+                failedServersRef.current.add(selectedSrv);
+                const nextIdx = streams.findIndex((_, idx) => !failedServersRef.current.has(idx));
+                if (nextIdx >= 0) {
+                  const nextName = streams[nextIdx]?.server || `Server ${nextIdx + 1}`;
+                  showToast(`Server error — switching to ${nextName} (${fmtTime(resumePosRef.current)})`);
+                  setVideoCrashFallback(false);
+                  setSelectedSrv(nextIdx);
+                } else {
+                  showToast('All servers unavailable for this stream');
+                }
               }}
             />
           </VideoErrorBoundary>
@@ -1811,6 +1861,9 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                       <Pressable
                         key={`${s.server}_${idx}`}
                         onPress={() => {
+                          if (positionRef.current > 2) {
+                            resumePosRef.current = positionRef.current;
+                          }
                           setVideoCrashFallback(false);
                           setSelectedSrv(idx);
                           setActiveDrawer(null);

@@ -1,11 +1,16 @@
 import React from 'react';
-import {FlatList, Pressable, Text, View} from 'react-native';
-import Animated, {FadeInDown} from 'react-native-reanimated';
+import {Pressable, Text, View} from 'react-native';
+import Animated, {
+  FadeIn,
+  FadeInDown,
+  FadeOut,
+  LinearTransition,
+} from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Bookmark, Download, Home, Search, Settings} from 'lucide-react-native';
 import type {BottomTabBarProps} from '@react-navigation/bottom-tabs';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
-import {useLumeoTheme} from '../ThemeProvider';
+import {useLumeoTheme, useThemeStore} from '../ThemeProvider';
 import {settingsStorage} from '../../engine/storage/settingsStore';
 
 const TAB_META: Record<string, {label: string; Icon: React.ComponentType<{size: number; color: string}>}> = {
@@ -19,7 +24,10 @@ const TAB_META: Record<string, {label: string; Icon: React.ComponentType<{size: 
 export const FloatingPillNav: React.FC<BottomTabBarProps> = React.memo(
   ({state, navigation}) => {
     const theme = useLumeoTheme();
+    useThemeStore(s => s.uiRevision);
     const insets = useSafeAreaInsets();
+    const hideDownloads = settingsStorage.isHideDownloadsTab();
+    const showLabels = settingsStorage.isShowTabBarLabels();
 
     return (
       <Animated.View
@@ -51,60 +59,66 @@ export const FloatingPillNav: React.FC<BottomTabBarProps> = React.memo(
             elevation: 10,
           }}>
           {state.routes.map((route, index) => {
+            if (hideDownloads && route.name === 'DownloadsTab') return null;
             const isFocused = state.index === index;
             const meta = TAB_META[route.name] || {label: route.name, Icon: Home};
             const IconComponent = meta.Icon;
 
             return (
-              <Pressable
+              <Animated.View
                 key={route.key}
-                accessibilityRole="button"
-                accessibilityLabel={meta.label}
-                accessibilityState={isFocused ? {selected: true} : {}}
-                onPress={() => {
-                  if (settingsStorage.isHapticEnabled()) {
-                    ReactNativeHapticFeedback.trigger('selection', {
-                      enableVibrateFallback: true,
-                      ignoreAndroidSystemSettings: false,
+                layout={LinearTransition.springify().damping(19).stiffness(240)}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={meta.label}
+                  accessibilityState={isFocused ? {selected: true} : {}}
+                  onPress={() => {
+                    if (settingsStorage.isHapticEnabled()) {
+                      ReactNativeHapticFeedback.trigger('selection', {
+                        enableVibrateFallback: true,
+                        ignoreAndroidSystemSettings: false,
+                      });
+                    }
+                    const event = navigation.emit({
+                      type: 'tabPress',
+                      target: route.key,
+                      canPreventDefault: true,
                     });
-                  }
-                  const event = navigation.emit({
-                    type: 'tabPress',
-                    target: route.key,
-                    canPreventDefault: true,
-                  });
-                  if (!isFocused && !event.defaultPrevented) {
-                    navigation.navigate(route.name);
-                  }
-                }}
-                style={{
-                  height: 46,
-                  minWidth: 46,
-                  borderRadius: 23,
-                  paddingHorizontal: isFocused ? 18 : 0,
-                  backgroundColor: isFocused ? theme.navActiveBg : theme.glass,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 7,
-                }}>
-                <IconComponent
-                  size={20}
-                  color={isFocused ? theme.navActiveText : theme.text}
-                />
-                {isFocused ? (
-                  <Text
-                    numberOfLines={1}
-                    style={{
-                      color: theme.navActiveText,
-                      fontSize: 13.5,
-                      fontWeight: '700',
-                      letterSpacing: -0.2,
-                    }}>
-                    {meta.label}
-                  </Text>
-                ) : null}
-              </Pressable>
+                    if (!isFocused && !event.defaultPrevented) {
+                      navigation.navigate(route.name);
+                    }
+                  }}
+                  style={{
+                    height: 46,
+                    minWidth: 46,
+                    borderRadius: 23,
+                    paddingHorizontal: isFocused && showLabels ? 17 : 0,
+                    backgroundColor: isFocused ? theme.navActiveBg : theme.glass,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 7,
+                  }}>
+                  <IconComponent
+                    size={20}
+                    color={isFocused ? theme.navActiveText : theme.text}
+                  />
+                  {isFocused && showLabels ? (
+                    <Animated.Text
+                      entering={FadeIn.duration(160)}
+                      exiting={FadeOut.duration(100)}
+                      numberOfLines={1}
+                      style={{
+                        color: theme.navActiveText,
+                        fontSize: 13.5,
+                        fontWeight: '700',
+                        letterSpacing: -0.2,
+                      }}>
+                      {meta.label}
+                    </Animated.Text>
+                  ) : null}
+                </Pressable>
+              </Animated.View>
             );
           })}
         </View>
@@ -112,5 +126,3 @@ export const FloatingPillNav: React.FC<BottomTabBarProps> = React.memo(
     );
   },
 );
-// Keep unused import lint clean
-void FlatList;

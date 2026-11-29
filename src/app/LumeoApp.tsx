@@ -21,6 +21,7 @@ import {LumeoThemeProvider, useLumeoTheme} from '../design-system/ThemeProvider'
 import {FloatingPillNav} from '../design-system/components/FloatingPillNav';
 import {ToastHost} from '../design-system/components/ToastHost';
 import {useDownloadStore} from '../engine/downloader/downloadStore';
+import {checkFollowedShowsForUpdates} from '../engine/library/followedCheckService';
 import {syncByeDpiSettings} from '../engine/network/byeDpiService';
 import {syncDohSettings} from '../engine/network/dohService';
 import {syncWarpSettings} from '../engine/network/warpService';
@@ -157,6 +158,18 @@ const TabsNavigator: React.FC<TabsNavigatorProps> = React.memo(
                 onOpenProviders={() => navRef.navigate('ProviderManager')}
                 onSearchTitle={onSearchTitle}
                 onPlayLocal={params => navRef.navigate('Player', params)}
+                onResume={entry =>
+                  navRef.navigate('Player', {
+                    infoLink: entry.link,
+                    episodeLink: entry.episodeLink || entry.link,
+                    provider: entry.provider,
+                    title: entry.title,
+                    episodeTitle: entry.episodeTitle,
+                    poster: entry.poster,
+                    type: entry.type || 'movie',
+                    initialPosition: entry.position,
+                  })
+                }
               />
             )}
           </Tab.Screen>
@@ -211,7 +224,8 @@ const TabsNavigator: React.FC<TabsNavigatorProps> = React.memo(
               title: m.title,
               episodeTitle: m.subtitle,
               poster: m.poster,
-              type: 'movie',
+              type: m.type || 'movie',
+              allEpisodes: m.allEpisodes,
               initialPosition: m.position,
             });
           }}
@@ -389,6 +403,7 @@ export default function LumeoApp() {
     void syncWarpSettings();
     void syncByeDpiSettings();
     extensionManager.startAutoUpdateLoop();
+    void checkFollowedShowsForUpdates(false);
     const unsubNet = useDownloadStore.getState().initNetworkWatcher();
     if (ADS_ENABLED) {
       mobileAds().initialize().catch(() => {});

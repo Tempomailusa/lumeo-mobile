@@ -41,7 +41,15 @@ import {fetchTitleExtras} from '../../engine/metadata/publicMetadata';
 import {useProviderStore} from '../../engine/providers/activeProviderStore';
 import {providerManager} from '../../engine/providers/providerManager';
 import type {EpisodeLink, LinkGroup, MediaInfo} from '../../engine/providers/types';
+import {settingsStorage} from '../../engine/storage/settingsStore';
 import {maybeShowDownloadInterstitial} from '../ads/adManager';
+
+const fmtDurationShort = (sec: number) => {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}:${String(r).padStart(2, '0')}`;
+};
 
 interface TitleDetailScreenProps {
   link: string;
@@ -58,6 +66,7 @@ interface TitleDetailScreenProps {
     poster?: string;
     type: string;
     allEpisodes?: EpisodeLink[];
+    initialPosition?: number;
   }) => void;
   onOpenOtherTitle: (params: {link: string; provider: string; poster?: string; title?: string}) => void;
 }
@@ -76,6 +85,7 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
   const getVisibleProviders = useProviderStore(s => s.getVisibleProviders);
 
   const {
+    history,
     isSaved,
     toggleSaved,
     isFollowed,
@@ -164,8 +174,38 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
   const followed = isFollowed(link);
   const watched = isWatched(link);
 
+  const listForTitle =
+    episodes.length > 0
+      ? episodes
+      : activeGroup?.directLinks?.map(d => ({
+          title: d.title,
+          link: d.link,
+          description: d.description,
+          image: d.image,
+          skip: d.skip,
+        })) || [];
+
+  const titleHistory = history.find(
+    h => h.link === link && !h.watched && (h.position || 0) > 5,
+  );
+  const matchedResumeEp = titleHistory
+    ? listForTitle.find(ep => ep.link === (titleHistory.episodeLink || titleHistory.link))
+    : undefined;
+  const isResumable = Boolean(titleHistory && (titleHistory.position || 0) > 5);
+
+  const primaryCtaLabel = loading
+    ? 'Loading...'
+    : isResumable
+      ? matchedResumeEp && listForTitle.length > 1
+        ? `Resume · ${matchedResumeEp.title}`
+        : `Resume · ${fmtDurationShort(titleHistory?.position || 0)}`
+      : listForTitle.length > 1
+        ? 'Play Episode 1'
+        : 'Play';
+
   const handlePlayPrimary = () => {
     const first =
+      matchedResumeEp ||
       episodes[0] ||
       activeGroup?.directLinks?.[0] ||
       info?.linkList?.[0]?.directLinks?.[0];
@@ -174,15 +214,9 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
       return;
     }
     const listToPass =
-      episodes.length > 0
-        ? episodes
-        : activeGroup?.directLinks?.map(d => ({
-            title: d.title,
-            link: d.link,
-            description: d.description,
-            image: d.image,
-            skip: d.skip,
-          })) || [first];
+      listForTitle.length > 0
+        ? listForTitle
+        : [first];
     onPlay({
       infoLink: link,
       episodeLink: first.link,
@@ -192,6 +226,10 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
       poster: displayPoster,
       type: info?.type || 'movie',
       allEpisodes: listToPass,
+      initialPosition:
+        titleHistory && (titleHistory.episodeLink || titleHistory.link) === first.link
+          ? titleHistory.position
+          : 0,
     });
   };
 
@@ -207,6 +245,11 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
       const chosen = streams[0];
       if (!chosen?.link) {
         showToast('No downloadable stream available');
+        return;
+      }
+      if (settingsStorage.isExternalDownloader()) {
+        await Linking.openURL(chosen.link);
+        showToast('Opened stream in external downloader');
         return;
       }
       enqueueDownload({
@@ -257,6 +300,8 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
     setLoadingSwitch(false);
   };
 
+  const dynamicAccent = settingsStorage.isDynamicTitleAccent();
+
   // Only show dropdown when there are multiple Seasons / Quality groups (servers stay inside PlayerScreen)
   const linkGroups = info?.linkList || [];
   const hasMultipleGroups = linkGroups.length > 1;
@@ -276,16 +321,16 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
           {displayPoster ? (
             <Image
               source={{uri: displayPoster}}
-              blurRadius={10}
+              blurRadius={dynamicAccent ? 14 : 10}
               resizeMode="cover"
               resizeMethod="resize"
               fadeDuration={0}
-              style={{position: 'absolute', width: '100%', height: '100%', opacity: 0.52}}
+              style={{position: 'absolute', width: '100%', height: '100%', opacity: dynamicAccent ? 0.68 : 0.48}}
             />
           ) : null}
           <LinearGradient
-            colors={['transparent', theme.bg]}
-            locations={[0.38, 1]}
+            colors={[dynamicAccent ? `${theme.amberStart}28` : 'transparent', theme.bg]}
+            locations={[0.35, 1]}
             style={{position: 'absolute', left: 0, right: 0, top: 0, bottom: 0}}
           />
 
@@ -387,10 +432,10 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
             ))}
           </View>
 
-          {/* Primary Play + Download CTA */}
+          {/* Primary Play / Resume + Download CTA */}
           <View style={{flexDirection: 'row', gap: 10}}>
             <AmberButton
-              label={loading ? 'Loading...' : episodes.length > 1 ? 'Play Episode 1' : 'Play'}
+              label={primaryCtaLabel}
               height={54}
               style={{flex: 1}}
               icon={<Play size={18} color={theme.amberInk} fill={theme.amberInk} />}
@@ -605,6 +650,8 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
 
               {episodes.map((ep, idx) => {
                 const epWatched = isWatched(ep.link);
+                const epHist = history.find(h => (h.episodeLink || h.link) === ep.link && !h.watched && (h.position || 0) > 5);
+                const epPct = epHist && epHist.duration > 0 ? Math.min(100, Math.round((epHist.position / epHist.duration) * 100)) : 0;
                 return (
                   <AnimatedPressable
                     key={`${ep.link}_${idx}`}
@@ -619,46 +666,59 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                         poster: ep.image || displayPoster,
                         type: info?.type || 'series',
                         allEpisodes: episodes,
+                        initialPosition: epHist?.position || 0,
                       })
                     }>
                       <GlassSurface
                         radius={18}
                         style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
                           padding: 12,
-                          gap: 12,
+                          gap: 8,
                         }}>
-                        <View
-                          style={{
-                            width: 36,
-                            height: 36,
-                            borderRadius: 18,
-                            backgroundColor: epWatched ? theme.navActiveBg : theme.glassStrong,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}>
-                          {epWatched ? (
-                            <Check size={16} color={theme.navActiveText} />
-                          ) : (
-                            <Play size={15} color={theme.text} />
-                          )}
+                        <View style={{flexDirection: 'row', alignItems: 'center', gap: 12}}>
+                          <View
+                            style={{
+                              width: 36,
+                              height: 36,
+                              borderRadius: 18,
+                              backgroundColor: epWatched ? theme.navActiveBg : theme.glassStrong,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}>
+                            {epWatched ? (
+                              <Check size={16} color={theme.navActiveText} />
+                            ) : (
+                              <Play size={15} color={theme.text} />
+                            )}
+                          </View>
+                          <View style={{flex: 1}}>
+                            <Text numberOfLines={2} style={{color: theme.text, fontSize: 14, fontWeight: '700'}}>
+                              {ep.title}
+                            </Text>
+                            {epHist ? (
+                              <Text style={{color: theme.amberEnd, fontSize: 11, fontWeight: '700', marginTop: 2}}>
+                                Resume · {fmtDurationShort(epHist.position)}
+                              </Text>
+                            ) : null}
+                          </View>
+                          <Pressable
+                            onPress={() => void handleDownloadEpisode(ep)}
+                            style={{
+                              width: 36,
+                              height: 36,
+                              borderRadius: 18,
+                              backgroundColor: theme.glassStrong,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}>
+                            <Download size={16} color={theme.text} />
+                          </Pressable>
                         </View>
-                        <Text numberOfLines={2} style={{color: theme.text, fontSize: 14, fontWeight: '700', flex: 1}}>
-                          {ep.title}
-                        </Text>
-                        <Pressable
-                          onPress={() => void handleDownloadEpisode(ep)}
-                          style={{
-                            width: 36,
-                            height: 36,
-                            borderRadius: 18,
-                            backgroundColor: theme.glassStrong,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}>
-                          <Download size={16} color={theme.text} />
-                        </Pressable>
+                        {epPct > 0 ? (
+                          <View style={{height: 3, borderRadius: 2, backgroundColor: theme.glassStrong, overflow: 'hidden'}}>
+                            <View style={{height: '100%', width: `${epPct}%`, backgroundColor: theme.amberEnd}} />
+                          </View>
+                        ) : null}
                       </GlassSurface>
                     </AnimatedPressable>
                 );

@@ -1,6 +1,7 @@
 import {appStorage} from './mmkv';
 
 export type DohPreset = 'off' | 'cloudflare' | 'google' | 'quad9' | 'adguard';
+export type BufferPreset = 'fast' | 'balanced' | 'large';
 
 export interface SubtitleStyleConfig {
   fontSize: number;
@@ -9,6 +10,9 @@ export interface SubtitleStyleConfig {
   textOpacity: number;
   edgeType: 'Outline' | 'Shadow' | 'Raised' | 'None';
   bottomOffset: number;
+  fontFamily?: 'default' | 'sans-serif' | 'serif' | 'monospace' | 'sans-serif-condensed' | 'cursive';
+  edgeColor?: string;
+  outlineWidth?: number;
 }
 
 const DEFAULT_SUBTITLE_STYLE: SubtitleStyleConfig = {
@@ -18,6 +22,9 @@ const DEFAULT_SUBTITLE_STYLE: SubtitleStyleConfig = {
   textOpacity: 100,
   edgeType: 'Outline',
   bottomOffset: 18,
+  fontFamily: 'default',
+  edgeColor: '#000000',
+  outlineWidth: 2,
 };
 
 export const settingsStorage = {
@@ -50,14 +57,45 @@ export const settingsStorage = {
   setHapticEnabled: (v: boolean) => appStorage.setBool('lumeo.haptic', v),
   isHoldPreviewEnabled: () => appStorage.getBool('lumeo.holdPreview', true),
   setHoldPreviewEnabled: (v: boolean) => appStorage.setBool('lumeo.holdPreview', v),
+  isHoldOnlyWhileHolding: () => appStorage.getBool('lumeo.holdOnlyWhile', false),
+  setHoldOnlyWhileHolding: (v: boolean) => appStorage.setBool('lumeo.holdOnlyWhile', v),
   isShowContinueWatching: () => appStorage.getBool('lumeo.showCw', true),
   setShowContinueWatching: (v: boolean) => appStorage.setBool('lumeo.showCw', v),
   isShowHeroBookmark: () => appStorage.getBool('lumeo.showHeroAdd', true),
   setShowHeroBookmark: (v: boolean) => appStorage.setBool('lumeo.showHeroAdd', v),
+  isHideDownloadsTab: () => appStorage.getBool('lumeo.hideDownloadsTab', false),
+  setHideDownloadsTab: (v: boolean) => appStorage.setBool('lumeo.hideDownloadsTab', v),
+  isShowTabBarLabels: () => appStorage.getBool('lumeo.showTabBarLabels', true),
+  setShowTabBarLabels: (v: boolean) => appStorage.setBool('lumeo.showTabBarLabels', v),
+  isDynamicTitleAccent: () => appStorage.getBool('lumeo.dynamicTitleAccent', true),
+  setDynamicTitleAccent: (v: boolean) => appStorage.setBool('lumeo.dynamicTitleAccent', v),
   isSkipWebView: () => appStorage.getBool('lumeo.skipWebView', false),
   setSkipWebView: (v: boolean) => appStorage.setBool('lumeo.skipWebView', v),
   isExternalDownloader: () => appStorage.getBool('lumeo.extDownloader', false),
   setExternalDownloader: (v: boolean) => appStorage.setBool('lumeo.extDownloader', v),
+  getBufferPreset: (): 'fast' | 'balanced' | 'large' =>
+    (appStorage.getString('lumeo.bufferPreset') as 'fast' | 'balanced' | 'large') || 'balanced',
+  setBufferPreset: (v: 'fast' | 'balanced' | 'large') =>
+    appStorage.setString('lumeo.bufferPreset', v),
+  getDesktopSyncCode: () => {
+    let code = appStorage.getString('lumeo.desktopSyncCode');
+    if (!code) {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      const rand = (n: number) =>
+        Array.from({length: n}, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+      code = `LUM-${rand(4)}-${rand(4)}`;
+      appStorage.setString('lumeo.desktopSyncCode', code);
+    }
+    return code;
+  },
+  regenerateDesktopSyncCode: () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const rand = (n: number) =>
+      Array.from({length: n}, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+    const code = `LUM-${rand(4)}-${rand(4)}`;
+    appStorage.setString('lumeo.desktopSyncCode', code);
+    return code;
+  },
 
   // Player & Language Memory
   getPlaybackSpeed: () => appStorage.getNumber('lumeo.playbackSpeed', 1.0),

@@ -35,6 +35,10 @@ interface ProfileStoreState {
   getActiveProfile: () => LumeoProfile;
   switchProfile: (id: string, pin?: string) => boolean;
   addProfile: (name: string, isKids: boolean, pin?: string) => LumeoProfile;
+  updateProfile: (
+    id: string,
+    patch: {name?: string; isKids?: boolean; avatarColor?: string},
+  ) => void;
   removeProfile: (id: string) => void;
   setProfilePin: (id: string, pin?: string) => void;
   verifyPin: (id: string, pin: string) => boolean;
@@ -87,6 +91,20 @@ export const useProfilesStore = create<ProfileStoreState>((set, get) => ({
     appStorage.setJson(PROFILES_KEY, updated);
     set({profiles: updated});
     return next;
+  },
+
+  updateProfile: (id, patch) => {
+    const updated = get().profiles.map(p => {
+      if (p.id !== id) return p;
+      return {
+        ...p,
+        name: patch.name?.trim() || p.name,
+        isKids: p.id === 'main' ? false : patch.isKids ?? p.isKids,
+        avatarColor: patch.avatarColor || p.avatarColor,
+      };
+    });
+    appStorage.setJson(PROFILES_KEY, updated);
+    set({profiles: updated});
   },
 
   removeProfile: id => {
