@@ -15,6 +15,7 @@ import Animated, {
 import LinearGradient from 'react-native-linear-gradient';
 import {Bookmark, Play, Plus} from 'lucide-react-native';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
+import {useT} from '../../engine/i18n/i18nStore';
 import {useLumeoTheme} from '../ThemeProvider';
 import {settingsStorage} from '../../engine/storage/settingsStore';
 import {AnimatedPressable} from './AnimatedPressable';
@@ -69,6 +70,7 @@ const DeckCardLayer: React.FC<DeckCardLayerProps> = React.memo(
     navActiveText,
     showSave,
   }) => {
+    const {t} = useT();
     const cardStyle = useAnimatedStyle(() => {
       const slot = ((itemIndex - activeIdxSV.value) % count + count) % count;
       const p = interpolate(
@@ -230,7 +232,7 @@ const DeckCardLayer: React.FC<DeckCardLayerProps> = React.memo(
 
             <View style={{flexDirection: 'row', gap: 10, alignItems: 'center'}}>
               <AmberButton
-                label="Watch Now"
+                label={t('watchNow')}
                 height={44}
                 onPress={item.onOpen}
                 style={{paddingHorizontal: 26}}
@@ -240,7 +242,7 @@ const DeckCardLayer: React.FC<DeckCardLayerProps> = React.memo(
                 <AnimatedPressable
                   scaleTo={0.9}
                   accessibilityRole="button"
-                  accessibilityLabel={item.saved ? 'Saved to library' : 'Save to library'}
+                  accessibilityLabel={item.saved ? t('saved') : t('save')}
                   onPress={() => {
                     if (settingsStorage.isHapticEnabled()) {
                       ReactNativeHapticFeedback.trigger('selection', {
@@ -269,7 +271,7 @@ const DeckCardLayer: React.FC<DeckCardLayerProps> = React.memo(
                     <>
                       <Bookmark size={16} color={navActiveText} fill={navActiveText} strokeWidth={2.2} />
                       <Text style={{color: navActiveText, fontSize: 12.5, fontWeight: '800'}}>
-                        Saved
+                        {t('saved')}
                       </Text>
                     </>
                   ) : (

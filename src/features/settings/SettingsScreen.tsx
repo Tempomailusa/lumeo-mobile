@@ -56,6 +56,8 @@ import {useLumeoTheme, useThemeStore} from '../../design-system/ThemeProvider';
 import {ACCENT_PRESETS, type AccentName} from '../../design-system/tokens';
 import {useDownloadStore} from '../../engine/downloader/downloadStore';
 import {checkFollowedShowsForUpdates} from '../../engine/library/followedCheckService';
+import {useI18nStore, useT} from '../../engine/i18n/i18nStore';
+import {getLanguageMeta, SUPPORTED_LANGUAGES} from '../../engine/i18n/languages';
 import {useLibraryStore} from '../../engine/library/libraryStore';
 import {toggleByeDpi} from '../../engine/network/byeDpiService';
 import {DOH_PRESETS, setDohPreset} from '../../engine/network/dohService';
@@ -73,6 +75,7 @@ import {
 export type SettingsSubPage =
   | 'root'
   | 'appearance'
+  | 'language'
   | 'player'
   | 'subtitles'
   | 'preferences'
@@ -185,6 +188,19 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     enableAll,
     getVisibleProviders,
   } = useProviderStore();
+  const {t} = useT();
+  const {
+    lang,
+    autoTranslateContent,
+    autoTranslateTitles,
+    translatingUi,
+    setLang,
+    setAutoTranslateContent,
+    setAutoTranslateTitles,
+  } = useI18nStore();
+  const activeLangMeta = getLanguageMeta(lang);
+  const [showLangPicker, setShowLangPicker] = useState(false);
+  const [langSearch, setLangSearch] = useState('');
   const activeProfile = useProfilesStore(s =>
     s.profiles.find(p => p.id === s.activeProfileId) || s.profiles[0],
   );
@@ -322,7 +338,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 letterSpacing: -0.9,
                 marginBottom: 16,
               }}>
-              Settings
+              {t('navSettings')}
             </Text>
 
             {/* Search Settings */}
@@ -501,18 +517,19 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             {/* Options Hub matching movie app.html */}
             <Animated.View entering={FadeInDown.delay(60).duration(260)}>
               <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginTop: 24, marginBottom: 10, marginLeft: 4}}>
-                Options
+                {t('options')}
               </Text>
               <GlassSurface radius={26} style={{overflow: 'hidden'}}>
                 {[
-                  {label: 'Appearance', sub: `${mode === 'light' ? 'Light' : 'Dark'} · ${accentName}`, Icon: Palette, onPress: () => setSubPage('appearance')},
-                  {label: 'Player settings', sub: 'Audio, subtitles, buffer, gestures & fit', Icon: Play, onPress: () => setSubPage('player')},
-                  {label: 'Followed shows', sub: `${followed.length} followed${unseenFollowCount > 0 ? ` · ${unseenFollowCount} new` : ''}`, Icon: Bell, onPress: () => setSubPage('followed')},
-                  {label: 'Profiles & PIN Lock', sub: `${activeProfile.name}${activeProfile.isKids ? ' · Kids Mode' : ''}`, Icon: UserCheck, onPress: onOpenProfiles},
-                  {label: 'Downloads', sub: 'Location, speed & queue automation', Icon: Download, onPress: onOpenDownloadSettings},
-                  {label: 'Preferences', sub: 'Haptics, 18+ filter, WebView & TMDB', Icon: SlidersHorizontal, onPress: () => setSubPage('preferences')},
-                  {label: 'Data management', sub: 'Sync code, backup JSON, cache & reset', Icon: Database, onPress: () => setSubPage('data')},
-                  {label: 'About Lumeo', sub: 'v1.0.0 · Repositories & runtime', Icon: Info, onPress: () => setSubPage('about')},
+                  {label: t('languageSettings'), sub: `${activeLangMeta.nativeName} (${activeLangMeta.name}) · 35 languages`, Icon: Globe, onPress: () => setSubPage('language')},
+                  {label: t('appearance'), sub: `${mode === 'light' ? 'Light' : 'Dark'} · ${accentName}`, Icon: Palette, onPress: () => setSubPage('appearance')},
+                  {label: t('playerSettings'), sub: 'Audio, subtitles, buffer, gestures & fit', Icon: Play, onPress: () => setSubPage('player')},
+                  {label: t('followedShows'), sub: `${followed.length} followed${unseenFollowCount > 0 ? ` · ${unseenFollowCount} new` : ''}`, Icon: Bell, onPress: () => setSubPage('followed')},
+                  {label: t('profilesPin'), sub: `${activeProfile.name}${activeProfile.isKids ? ' · Kids Mode' : ''}`, Icon: UserCheck, onPress: onOpenProfiles},
+                  {label: t('navDownloads'), sub: 'Location, speed & queue automation', Icon: Download, onPress: onOpenDownloadSettings},
+                  {label: t('preferences'), sub: 'Haptics, 18+ filter, WebView & TMDB', Icon: SlidersHorizontal, onPress: () => setSubPage('preferences')},
+                  {label: t('dataManagement'), sub: 'Sync code, backup JSON, cache & reset', Icon: Database, onPress: () => setSubPage('data')},
+                  {label: t('aboutLumeo'), sub: 'v1.0.0 · Repositories & runtime', Icon: Info, onPress: () => setSubPage('about')},
                 ]
                   .filter(r => matches(`${r.label} ${r.sub}`))
                   .map((row, idx) => (
@@ -1022,6 +1039,74 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
               </AnimatedPressable>
+            </GlassSurface>
+          </Animated.View>
+        ) : subPage === 'language' ? (
+          <Animated.View entering={FadeInDown.duration(240)}>
+            {renderHeader(t('languageSettings'), `${SUPPORTED_LANGUAGES.length} languages supported · Free & cached`)}
+            <GlassSurface radius={26} style={{overflow: 'hidden', marginBottom: 18}}>
+              <AnimatedPressable
+                scaleTo={0.98}
+                onPress={() => setShowLangPicker(true)}
+                style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><Globe size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>
+                    {t('appLanguage')}
+                  </Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>
+                    {activeLangMeta.nativeName} · {activeLangMeta.name}
+                    {translatingUi ? ' (updating UI...)' : ''}
+                  </Text>
+                </View>
+                <ChevronRight size={18} color={theme.muted} />
+              </AnimatedPressable>
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><Sparkles size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>
+                    {t('autoTranslateContent')}
+                  </Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>
+                    {t('autoTranslateContentSub')}
+                  </Text>
+                </View>
+                <GlassToggle
+                  value={autoTranslateContent}
+                  onValueChange={v => {
+                    setAutoTranslateContent(v);
+                    showToast(v ? 'Auto-translate content enabled' : 'Auto-translate content paused');
+                  }}
+                />
+              </View>
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><Subtitles size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>
+                    {t('autoTranslateTitles')}
+                  </Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>
+                    {t('autoTranslateTitlesSub')}
+                  </Text>
+                </View>
+                <GlassToggle
+                  value={autoTranslateTitles}
+                  onValueChange={v => {
+                    setAutoTranslateTitles(v);
+                    showToast(v ? 'Auto-translate titles enabled' : 'Original movie titles kept');
+                  }}
+                />
+              </View>
+            </GlassSurface>
+            <GlassSurface radius={22} style={{padding: 16, gap: 6}}>
+              <Text style={{color: theme.text, fontSize: 14, fontWeight: '700'}}>
+                How free auto-translation works
+              </Text>
+              <Text style={{color: theme.muted, fontSize: 12.5, lineHeight: 18}}>
+                TMDB feeds fetch native metadata in your chosen language when available, and all provider sections, genres, synopses, cards, and subtitles use batched keyless translation cached locally on device with zero API charges.
+              </Text>
             </GlassSurface>
           </Animated.View>
         ) : subPage === 'followed' ? (
@@ -1552,6 +1637,90 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         }}
         onClose={() => setPicker(null)}
       />
+
+      {/* 35-Language Searchable Selector Sheet */}
+      <GlassSheet
+        visible={showLangPicker}
+        onClose={() => setShowLangPicker(false)}
+        title={t('appLanguage')}
+        subtitle={`${SUPPORTED_LANGUAGES.length} languages available`}>
+        <GlassSurface
+          radius={18}
+          style={{
+            height: 44,
+            paddingHorizontal: 12,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+            marginBottom: 12,
+          }}>
+          <Search size={16} color={theme.muted} />
+          <TextInput
+            value={langSearch}
+            onChangeText={setLangSearch}
+            placeholder="Search language..."
+            placeholderTextColor={theme.muted}
+            style={{flex: 1, color: theme.text, fontSize: 15, fontWeight: '600'}}
+          />
+          {langSearch ? (
+            <Pressable onPress={() => setLangSearch('')}>
+              <X size={16} color={theme.muted} />
+            </Pressable>
+          ) : null}
+        </GlassSurface>
+        <ScrollView style={{maxHeight: 380}} showsVerticalScrollIndicator={false}>
+          <GlassSurface radius={22} style={{overflow: 'hidden'}}>
+            {SUPPORTED_LANGUAGES.filter(l => {
+              const ql = langSearch.trim().toLowerCase();
+              return (
+                !ql ||
+                l.name.toLowerCase().includes(ql) ||
+                l.nativeName.toLowerCase().includes(ql) ||
+                l.code.toLowerCase().includes(ql)
+              );
+            }).map((item, idx) => {
+              const selected = item.code === lang;
+              return (
+                <React.Fragment key={item.code}>
+                  {idx > 0 ? <View style={{height: 1, backgroundColor: theme.border, marginLeft: 50}} /> : null}
+                  <AnimatedPressable
+                    scaleTo={0.98}
+                    onPress={() => {
+                      setLang(item.code);
+                      setShowLangPicker(false);
+                      showToast(`Language: ${item.nativeName} (${item.name})`);
+                    }}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      paddingHorizontal: 16,
+                      paddingVertical: 13,
+                      gap: 14,
+                    }}>
+                    <View
+                      style={{
+                        width: 20,
+                        height: 20,
+                        borderRadius: 10,
+                        borderWidth: selected ? 6 : 2,
+                        borderColor: selected ? theme.amberEnd : theme.muted,
+                      }}
+                    />
+                    <View style={{flex: 1}}>
+                      <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>
+                        {item.nativeName}
+                      </Text>
+                      <Text style={{color: theme.muted, fontSize: 12}}>
+                        {item.name} · {item.code.toUpperCase()}
+                      </Text>
+                    </View>
+                  </AnimatedPressable>
+                </React.Fragment>
+              );
+            })}
+          </GlassSurface>
+        </ScrollView>
+      </GlassSheet>
 
       {/* Excluded Qualities Sheet */}
       <GlassSheet visible={showExcludedSheet} onClose={() => setShowExcludedSheet(false)} title="Excluded Qualities" subtitle="Hide servers matching these resolutions">

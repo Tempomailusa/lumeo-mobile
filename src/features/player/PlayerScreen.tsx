@@ -31,7 +31,9 @@ import Video, {
   type VideoRef,
 } from 'react-native-video';
 import * as Brightness from 'expo-brightness';
+import * as DocumentPicker from 'expo-document-picker';
 import * as NavigationBar from 'expo-navigation-bar';
+import * as VideoThumbnails from 'expo-video-thumbnails';
 import {VolumeManager} from 'react-native-volume-manager';
 import Orientation from 'react-native-orientation-locker';
 import LinearGradient from 'react-native-linear-gradient';
@@ -79,6 +81,9 @@ import {showToast} from '../../design-system/components/ToastHost';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
 import {castService} from '../../engine/cast/castService';
 import {useDownloadStore} from '../../engine/downloader/downloadStore';
+import {translateSubtitleFileToVtt} from '../../engine/i18n/autoTranslator';
+import {useI18nStore} from '../../engine/i18n/i18nStore';
+import {getLanguageMeta} from '../../engine/i18n/languages';
 import {useLibraryStore} from '../../engine/library/libraryStore';
 import {
   getTitlePlayerPrefs,
@@ -265,12 +270,26 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
   const [selectedVideoIdx, setSelectedVideoIdx] = useState<number | 'auto'>('auto');
   const [subOffset, setSubOffset] = useState(savedPrefs.subtitleOffsetSec || 0);
   const [audioDelayMs, setAudioDelayMs] = useState(0);
+  const [audioProfile, setAudioProfile] = useState<'standard' | 'dialogue' | 'night'>('standard');
+  const [pictureMode, setPictureMode] = useState<'standard' | 'cinema' | 'vivid' | 'night_eye' | 'oled'>('standard');
   const [subQuery, setSubQuery] = useState(title);
   const [subResults, setSubResults] = useState<any[]>([]);
   const [extraSubUri, setExtraSubUri] = useState<string | null>(null);
+  const [translatingSub, setTranslatingSub] = useState(false);
   const [selectedAudioIdx, setSelectedAudioIdx] = useState<number | undefined>();
   const [selectedSubIdx, setSelectedSubIdx] = useState<number | undefined>();
   const [subDisabled, setSubDisabled] = useState(false);
+  const appLang = useI18nStore(s => s.lang);
+  const appLangMeta = getLanguageMeta(appLang);
+
+  // Seekbar Storyboard Preview
+  const [seekStoryboard, setSeekStoryboard] = useState<{
+    sec: number;
+    ratio: number;
+    thumbUri?: string;
+  } | null>(null);
+  const thumbTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const thumbCacheRef = useRef<Record<number, string>>({});
 
   // First-time interactive guide
   const [guideStep, setGuideStep] = useState<number | null>(() =>
@@ -547,14 +566,46 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
     }
     if (extraSubUri && isDirectMediaUri(extraSubUri)) {
       list.push({
-        title: 'Loaded Subtitle',
-        language: 'en' as any,
-        type: 'application/x-subrip' as any,
+        title: 'Custom / Translated Subtitle',
+        language: (appLang === 'en' ? 'en' : appLang) as any,
+        type: normalizeTextTrackMime(extraSubUri) as any,
         uri: extraSubUri,
       });
     }
     return list;
-  }, [activeStream, extraSubUri]);
+  }, [activeStream, extraSubUri, appLang]);
+
+  const requestStoryboardThumb = useCallback(
+    (sec: number, showBarStoryboard: boolean) => {
+      const d = durationRef.current || 1;
+      const ratio = Math.max(0, Math.min(1, sec / d));
+      const bucket = Math.floor(sec / 5) * 5;
+      const cachedThumb = thumbCacheRef.current[bucket];
+      if (showBarStoryboard) {
+        setSeekStoryboard({sec, ratio, thumbUri: cachedThumb});
+      }
+      if (cachedThumb || !activeStream?.link) return;
+      if (thumbTimerRef.current) clearTimeout(thumbTimerRef.current);
+      thumbTimerRef.current = setTimeout(async () => {
+        try {
+          const uri = String(activeStream.link);
+          if (!isDirectMediaUri(uri) || /\.m3u8(\?|$)/i.test(uri)) return;
+          const res = await VideoThumbnails.getThumbnailAsync(uri, {
+            time: Math.max(0, Math.round(sec * 1000)),
+            quality: 0.35,
+            headers: cleanHeaders,
+          });
+          if (res?.uri) {
+            thumbCacheRef.current[bucket] = res.uri;
+            if (showBarStoryboard) {
+              setSeekStoryboard(prev => (prev ? {...prev, thumbUri: res.uri} : prev));
+            }
+          }
+        } catch {}
+      }, 150);
+    },
+    [activeStream?.link, cleanHeaders],
+  );
 
   const handleSeek = useCallback((target: number) => {
     const maxD = durationRef.current > 0 ? durationRef.current : 999999;
@@ -758,18 +809,49 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
     [longPressScrub, verticalSwipe, doubleTap, singleTap],
   );
 
-  // Horizontal drag on timeline seekbar
+  // Horizontal drag on timeline seekbar with live Storyboard Preview
+  const handleSeekBarScrubMove = useCallback(
+    (x: number) => {
+      const trackW = Math.max(100, winWRef.current - 150);
+      const ratio = Math.max(0, Math.min(1, x / trackW));
+      if (durationRef.current > 0) {
+        const target = ratio * durationRef.current;
+        setPosition(target);
+        requestStoryboardThumb(target, true);
+      }
+    },
+    [requestStoryboardThumb],
+  );
+
+  const handleSeekBarScrubEnd = useCallback(
+    (x: number) => {
+      const trackW = Math.max(100, winWRef.current - 150);
+      const ratio = Math.max(0, Math.min(1, x / trackW));
+      if (durationRef.current > 0) {
+        handleSeek(ratio * durationRef.current);
+      }
+      setTimeout(() => setSeekStoryboard(null), 220);
+      resetControlsTimer();
+    },
+    [handleSeek, resetControlsTimer],
+  );
+
   const seekBarPan = useMemo(
     () =>
-      Gesture.Pan().onUpdate(e => {
-        'worklet';
-        const trackW = Math.max(100, winWSV.value - 52);
-        const ratio = Math.max(0, Math.min(1, e.x / trackW));
-        if (durationSV.value > 0) {
-          runOnJS(handleSeek)(ratio * durationSV.value);
-        }
-      }),
-    [winWSV, durationSV, handleSeek],
+      Gesture.Pan()
+        .onUpdate(e => {
+          'worklet';
+          runOnJS(handleSeekBarScrubMove)(e.x);
+        })
+        .onEnd(e => {
+          'worklet';
+          runOnJS(handleSeekBarScrubEnd)(e.x);
+        })
+        .onFinalize(() => {
+          'worklet';
+          runOnJS(setSeekStoryboard)(null);
+        }),
+    [handleSeekBarScrubMove, handleSeekBarScrubEnd],
   );
 
   const searchOpenSubtitles = async () => {
@@ -876,7 +958,15 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
               }}
               paused={paused || guideStep !== null}
               rate={speed}
-              volume={volumeBoost ? 1.5 : 1.0}
+              volume={
+                audioProfile === 'dialogue'
+                  ? 1.5
+                  : audioProfile === 'night'
+                    ? 0.65
+                    : volumeBoost
+                      ? 1.35
+                      : 1.0
+              }
               showNotificationControls={notifControls}
               resizeMode={resizeEnum}
               useTextureView={useTexture}
@@ -1029,6 +1119,28 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             blurRadius={10}
             resizeMethod="resize"
             style={{width: '100%', height: '100%', opacity: 0.36}}
+          />
+        ) : null}
+
+        {/* Video Picture Profile / Color Filter Overlay */}
+        {pictureMode !== 'standard' ? (
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              backgroundColor:
+                pictureMode === 'cinema'
+                  ? 'rgba(32, 20, 8, 0.14)'
+                  : pictureMode === 'vivid'
+                    ? 'rgba(0, 18, 42, 0.08)'
+                    : pictureMode === 'night_eye'
+                      ? 'rgba(255, 146, 48, 0.14)'
+                      : 'rgba(0, 0, 0, 0.24)',
+            }}
           />
         ) : null}
       </View>
@@ -1344,8 +1456,45 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                 ) : null}
               </View>
 
-              {/* Bottom Section: Vega Seekbar Row directly above Vega 10-Button Control Capsule */}
-              <View style={{gap: 10}}>
+              {/* Bottom Section: Storyboard Preview + Seekbar Row + Standalone Player Bar */}
+              <View style={{gap: 10, position: 'relative'}}>
+                {/* Floating Seekbar Storyboard Frame Card */}
+                {seekStoryboard ? (
+                  <View
+                    pointerEvents="none"
+                    style={{
+                      position: 'absolute',
+                      bottom: 84,
+                      left: Math.max(
+                        12,
+                        Math.min(
+                          winW - 196,
+                          48 + seekStoryboard.ratio * Math.max(100, winW - 160) - 66,
+                        ),
+                      ),
+                      width: 136,
+                      borderRadius: 14,
+                      backgroundColor: 'rgba(14,15,22,0.92)',
+                      borderWidth: 1,
+                      borderColor: 'rgba(255,255,255,0.22)',
+                      overflow: 'hidden',
+                      alignItems: 'center',
+                      padding: seekStoryboard.thumbUri ? 4 : 8,
+                      gap: 4,
+                    }}>
+                    {seekStoryboard.thumbUri ? (
+                      <Image
+                        source={{uri: seekStoryboard.thumbUri}}
+                        style={{width: 128, height: 72, borderRadius: 10, backgroundColor: '#111'}}
+                        resizeMode="cover"
+                      />
+                    ) : null}
+                    <Text style={{color: '#FFF', fontSize: 12.5, fontWeight: '800'}}>
+                      {fmtTime(seekStoryboard.sec)}
+                    </Text>
+                  </View>
+                ) : null}
+
                 {/* Seekbar Row with Elapsed + Track + Buffered + Thumb + Tappable Remaining Toggle */}
                 <View style={{flexDirection: 'row', alignItems: 'center', gap: 12}}>
                   <Text style={{color: '#FFF', fontSize: 12, fontWeight: '700', minWidth: 48}}>
@@ -1680,6 +1829,40 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{gap: 10, paddingBottom: 24}}>
               {activeDrawer === 'audio' ? (
                 <>
+                  <Text style={{color: 'rgba(255,255,255,0.62)', fontSize: 12, fontWeight: '700'}}>
+                    Audio Profile & Night Mode
+                  </Text>
+                  <View style={{flexDirection: 'row', gap: 8}}>
+                    {(
+                      [
+                        {id: 'standard', label: 'Standard'},
+                        {id: 'dialogue', label: 'Dialogue Boost'},
+                        {id: 'night', label: 'Night Soft'},
+                      ] as const
+                    ).map(p => {
+                      const on = audioProfile === p.id;
+                      return (
+                        <Pressable
+                          key={p.id}
+                          onPress={() => {
+                            setAudioProfile(p.id);
+                            showToast(`Audio profile: ${p.label}`);
+                          }}
+                          style={{
+                            flex: 1,
+                            paddingVertical: 10,
+                            paddingHorizontal: 8,
+                            borderRadius: 14,
+                            backgroundColor: on ? theme.amberEnd : 'rgba(255,255,255,0.08)',
+                            alignItems: 'center',
+                          }}>
+                          <Text style={{color: on ? '#111' : '#FFF', fontWeight: '800', fontSize: 12}}>
+                            {p.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
                   <GlassSurface radius={16} style={{padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
                     <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13}}>Audio sync delay</Text>
                     <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
@@ -1905,12 +2088,43 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                 </>
               ) : activeDrawer === 'more' ? (
                 <>
-                  <View style={{padding: 13, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.08)', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                    <View style={{flex: 1}}>
-                      <Text style={{color: '#FFF', fontWeight: '700', fontSize: 14}}>Swipe Gestures</Text>
-                      <Text style={{color: 'rgba(255,255,255,0.6)', fontSize: 11.5}}>Brightness (left) & Volume (right)</Text>
-                    </View>
+                  <GlassSurface radius={16} style={{padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
+                    <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13}}>Swipe Gestures</Text>
                     <GlassToggle value={swipeEnabled} onValueChange={v => { setSwipeEnabled(v); settingsStorage.setSwipeGesturesEnabled(v); }} />
+                  </GlassSurface>
+                  <Text style={{color: 'rgba(255,255,255,0.62)', fontSize: 12, fontWeight: '700', marginTop: 4}}>
+                    Video Picture Filter
+                  </Text>
+                  <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8}}>
+                    {(
+                      [
+                        {id: 'standard', label: 'Standard'},
+                        {id: 'cinema', label: 'Cinema Warm'},
+                        {id: 'vivid', label: 'Vivid'},
+                        {id: 'night_eye', label: 'Night Eye'},
+                        {id: 'oled', label: 'OLED Dim'},
+                      ] as const
+                    ).map(pm => {
+                      const on = pictureMode === pm.id;
+                      return (
+                        <Pressable
+                          key={pm.id}
+                          onPress={() => {
+                            setPictureMode(pm.id);
+                            showToast(`Picture filter: ${pm.label}`);
+                          }}
+                          style={{
+                            paddingVertical: 9,
+                            paddingHorizontal: 12,
+                            borderRadius: 13,
+                            backgroundColor: on ? theme.amberEnd : 'rgba(255,255,255,0.08)',
+                          }}>
+                          <Text style={{color: on ? '#111' : '#FFF', fontWeight: '800', fontSize: 12}}>
+                            {pm.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
                   </View>
                   <View style={{padding: 13, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.08)', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
                     <View style={{flex: 1}}>
@@ -2152,6 +2366,86 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                       </Pressable>
                     </View>
                   </GlassSurface>
+
+                  <View style={{flexDirection: 'row', gap: 8}}>
+                    <Pressable
+                      onPress={async () => {
+                        try {
+                          const res = await DocumentPicker.getDocumentAsync({
+                            type: '*/*',
+                            copyToCacheDirectory: true,
+                          });
+                          const file = !res.canceled ? res.assets?.[0] : undefined;
+                          if (!file?.uri) return;
+                          if (!/\.(srt|vtt|ass|ssa|sub)$/i.test(file.name || file.uri)) {
+                            showToast('Select a .srt, .vtt, or .ass subtitle file');
+                            return;
+                          }
+                          setSubDisabled(false);
+                          setExtraSubUri(file.uri);
+                          setSelectedSubIdx(Math.max(0, (activeStream?.subtitles?.length || 0)));
+                          showToast(`Loaded ${file.name || 'local subtitle'}`);
+                        } catch {
+                          showToast('Could not pick subtitle file');
+                        }
+                      }}
+                      style={{
+                        flex: 1,
+                        paddingVertical: 11,
+                        paddingHorizontal: 10,
+                        borderRadius: 14,
+                        backgroundColor: 'rgba(255,255,255,0.12)',
+                        alignItems: 'center',
+                      }}>
+                      <Text style={{color: '#FFF', fontWeight: '800', fontSize: 12}}>
+                        Load Device File
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      disabled={translatingSub}
+                      onPress={async () => {
+                        const targetTrack =
+                          validTextTracks[selectedSubIdx ?? 0] ||
+                          (extraSubUri ? {uri: extraSubUri} : validTextTracks[0]);
+                        if (!targetTrack?.uri) {
+                          showToast('Load or pick a subtitle track first');
+                          return;
+                        }
+                        const targetLangCode = appLang === 'en' ? 'hi' : appLang;
+                        const targetMeta = getLanguageMeta(targetLangCode);
+                        setTranslatingSub(true);
+                        showToast(`Translating subtitles to ${targetMeta.name}...`);
+                        try {
+                          const vttUri = await translateSubtitleFileToVtt(
+                            targetTrack.uri,
+                            targetLangCode,
+                          );
+                          setSubDisabled(false);
+                          setExtraSubUri(vttUri);
+                          setSelectedSubIdx(Math.max(0, activeStream?.subtitles?.length || 0));
+                          showToast(`Subtitles translated (${targetMeta.nativeName})`);
+                        } catch {
+                          showToast('Could not translate this subtitle file');
+                        } finally {
+                          setTranslatingSub(false);
+                        }
+                      }}
+                      style={{
+                        flex: 1,
+                        paddingVertical: 11,
+                        paddingHorizontal: 10,
+                        borderRadius: 14,
+                        backgroundColor: theme.amberEnd,
+                        alignItems: 'center',
+                        opacity: translatingSub ? 0.6 : 1,
+                      }}>
+                      <Text style={{color: '#111', fontWeight: '800', fontSize: 12}}>
+                        {translatingSub
+                          ? 'Translating...'
+                          : `Translate (${appLang === 'en' ? 'Hindi' : appLangMeta.nativeName})`}
+                      </Text>
+                    </Pressable>
+                  </View>
 
                   <View style={{flexDirection: 'row', gap: 8}}>
                     <TextInput

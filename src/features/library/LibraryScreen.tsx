@@ -19,6 +19,7 @@ import {GlassToggle} from '../../design-system/components/GlassToggle';
 import {PosterCard} from '../../design-system/components/PosterCard';
 import {showToast} from '../../design-system/components/ToastHost';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
+import {useT} from '../../engine/i18n/i18nStore';
 import {useLibraryStore} from '../../engine/library/libraryStore';
 import {fetchTrendingTop10} from '../../engine/metadata/publicMetadata';
 import {NonIntrusiveBanner} from '../ads/adManager';
@@ -33,6 +34,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
   onBrowseHome,
 }) => {
   const theme = useLumeoTheme();
+  const {t} = useT();
   const insets = useSafeAreaInsets();
   const {
     saved,
@@ -85,7 +87,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
         }}>
         <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16}}>
           <Text style={{color: theme.text, fontSize: 34, fontWeight: '800', letterSpacing: -0.9}}>
-            Library
+            {t('navLibrary')}
           </Text>
           <AnimatedPressable
             scaleTo={0.94}

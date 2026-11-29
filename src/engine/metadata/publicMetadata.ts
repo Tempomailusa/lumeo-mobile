@@ -1,5 +1,7 @@
 import axios from 'axios';
 import Constants from 'expo-constants';
+import {useI18nStore} from '../i18n/i18nStore';
+import {getLanguageMeta} from '../i18n/languages';
 import {cacheStorage} from '../storage/mmkv';
 import {settingsStorage} from '../storage/settingsStore';
 
@@ -18,6 +20,7 @@ export interface PublicMetaItem {
   airStamp?: string;
   episodeLabel?: string;
   network?: string;
+  runtimeMinutes?: number;
 }
 
 const CACHE_TTL = 30 * 60 * 1000;
@@ -33,11 +36,11 @@ const writeCache = (key: string, val: unknown) => {
   cacheStorage.setNumber(`${key}:ts`, Date.now());
 };
 
-/** Free keyless Top-10 Trending Movies & Series via Stremio Cinemeta */
+/** Free keyless Top-10 Trending Movies & Series via Stremio Cinemeta (with runtime/genre metadata for mood filters) */
 export const fetchTrendingTop10 = async (
   kind: 'movie' | 'series' = 'movie',
 ): Promise<PublicMetaItem[]> => {
-  const cacheKey = `lumeo.meta.top10.${kind}`;
+  const cacheKey = `lumeo.meta.top10.v2.${kind}`;
   const cached = readCache<PublicMetaItem[]>(cacheKey);
   if (cached) return cached;
 
@@ -47,18 +50,23 @@ export const fetchTrendingTop10 = async (
       {timeout: 10000},
     );
     const metas = Array.isArray(res.data?.metas) ? res.data.metas : [];
-    const items: PublicMetaItem[] = metas.slice(0, 10).map((m: any) => ({
-      id: String(m.imdb_id || m.id),
-      imdbId: m.imdb_id || m.id,
-      title: String(m.name || ''),
-      year: m.releaseInfo ? String(m.releaseInfo).slice(0, 4) : undefined,
-      rating: m.imdbRating ? String(m.imdbRating) : undefined,
-      poster: m.poster,
-      backdrop: m.background,
-      type: kind,
-      genres: Array.isArray(m.genres) ? m.genres : [],
-      description: m.description,
-    }));
+    const items: PublicMetaItem[] = metas.slice(0, 20).map((m: any) => {
+      const rawRun = String(m.runtime || '');
+      const runMatch = rawRun.match(/(\d+)/);
+      return {
+        id: String(m.imdb_id || m.id),
+        imdbId: m.imdb_id || m.id,
+        title: String(m.name || ''),
+        year: m.releaseInfo ? String(m.releaseInfo).slice(0, 4) : undefined,
+        rating: m.imdbRating ? String(m.imdbRating) : undefined,
+        poster: m.poster,
+        backdrop: m.background,
+        type: kind,
+        genres: Array.isArray(m.genres) ? m.genres : [],
+        description: m.description,
+        runtimeMinutes: runMatch ? Number(runMatch[1]) : undefined,
+      };
+    });
     writeCache(cacheKey, items);
     return items;
   } catch {
@@ -66,11 +74,12 @@ export const fetchTrendingTop10 = async (
   }
 };
 
-/** Free keyless Cinemeta detail + trailer YouTube key (optional TMDB fallback if user provided key) */
+/** Free keyless Cinemeta detail + localized TMDB detail/title/synopsis when TMDB key exists */
 export const fetchTitleExtras = async (
   imdbId: string,
   type: 'movie' | 'series' = 'movie',
 ): Promise<{
+  title?: string;
   trailerYoutubeId?: string;
   rating?: string;
   cast?: string[];
@@ -78,10 +87,13 @@ export const fetchTitleExtras = async (
   backdrop?: string;
   description?: string;
 }> => {
-  const cacheKey = `lumeo.meta.extra.${type}.${imdbId}`;
+  const langCode = useI18nStore.getState().lang || 'en';
+  const langMeta = getLanguageMeta(langCode);
+  const cacheKey = `lumeo.meta.extra.v2.${langMeta.tmdbLocale}.${type}.${imdbId}`;
   const cached = readCache<any>(cacheKey);
   if (cached) return cached;
 
+  let baseOut: any = {};
   try {
     const res = await axios.get(
       `https://v3-cinemeta.strem.io/meta/${type}/${encodeURIComponent(imdbId)}.json`,
@@ -91,7 +103,7 @@ export const fetchTitleExtras = async (
     if (m) {
       const trailerYoutubeId =
         m.trailers?.[0]?.source || m.trailerStreams?.[0]?.ytId || undefined;
-      const out = {
+      baseOut = {
         trailerYoutubeId,
         rating: m.imdbRating ? String(m.imdbRating) : undefined,
         cast: Array.isArray(m.cast) ? m.cast.slice(0, 12) : undefined,
@@ -99,8 +111,6 @@ export const fetchTitleExtras = async (
         backdrop: m.background,
         description: m.description,
       };
-      writeCache(cacheKey, out);
-      return out;
     }
   } catch {}
 
@@ -110,26 +120,47 @@ export const fetchTitleExtras = async (
   if (tmdbKey && imdbId.startsWith('tt')) {
     try {
       const find = await axios.get(
-        `https://api.themoviedb.org/3/find/${imdbId}?api_key=${tmdbKey}&external_source=imdb_id`,
+        `https://api.themoviedb.org/3/find/${imdbId}?api_key=${tmdbKey}&external_source=imdb_id&language=${encodeURIComponent(langMeta.tmdbLocale)}`,
         {timeout: 8000},
       );
       const hit = find.data?.movie_results?.[0] || find.data?.tv_results?.[0];
       if (hit?.id) {
         const media = type === 'series' ? 'tv' : 'movie';
-        const vids = await axios.get(
-          `https://api.themoviedb.org/3/${media}/${hit.id}/videos?api_key=${tmdbKey}`,
-          {timeout: 8000},
-        );
-        const yt = vids.data?.results?.find(
+        const [detailRes, vids] = await Promise.all([
+          axios
+            .get(
+              `https://api.themoviedb.org/3/${media}/${hit.id}?api_key=${tmdbKey}&language=${encodeURIComponent(langMeta.tmdbLocale)}`,
+              {timeout: 8000},
+            )
+            .catch(() => null),
+          axios
+            .get(
+              `https://api.themoviedb.org/3/${media}/${hit.id}/videos?api_key=${tmdbKey}`,
+              {timeout: 8000},
+            )
+            .catch(() => null),
+        ]);
+        const d = detailRes?.data;
+        const yt = vids?.data?.results?.find(
           (v: any) => v.site === 'YouTube' && v.type === 'Trailer',
         );
-        const out = {trailerYoutubeId: yt?.key};
-        writeCache(cacheKey, out);
-        return out;
+        baseOut = {
+          ...baseOut,
+          ...(d?.title || d?.name ? {title: d.title || d.name} : {}),
+          ...(d?.overview ? {description: d.overview} : {}),
+          ...(Array.isArray(d?.genres) && d.genres.length > 0
+            ? {genres: d.genres.map((g: any) => g.name).filter(Boolean)}
+            : {}),
+          trailerYoutubeId: baseOut.trailerYoutubeId || yt?.key,
+        };
       }
     } catch {}
   }
-  return {};
+
+  if (Object.keys(baseOut).length > 0) {
+    writeCache(cacheKey, baseOut);
+  }
+  return baseOut;
 };
 
 /** Free keyless IMDb autocomplete suggestions */

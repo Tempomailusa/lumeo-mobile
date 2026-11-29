@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -36,6 +36,11 @@ import {ShimmerBox} from '../../design-system/components/Skeleton';
 import {showToast} from '../../design-system/components/ToastHost';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
 import {useDownloadStore} from '../../engine/downloader/downloadStore';
+import {
+  useAutoTranslatedMap,
+  useAutoTranslatedText,
+  useT,
+} from '../../engine/i18n/i18nStore';
 import {useLibraryStore} from '../../engine/library/libraryStore';
 import {fetchTitleExtras} from '../../engine/metadata/publicMetadata';
 import {useProviderStore} from '../../engine/providers/activeProviderStore';
@@ -105,6 +110,9 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
   const [episodes, setEpisodes] = useState<EpisodeLink[]>([]);
   const [loadingEpisodes, setLoadingEpisodes] = useState(false);
   const [trailerYoutubeId, setTrailerYoutubeId] = useState<string | undefined>();
+  const [localizedExtraTitle, setLocalizedExtraTitle] = useState<string | undefined>();
+  const [localizedExtraDesc, setLocalizedExtraDesc] = useState<string | undefined>();
+  const {t} = useT();
   const [showSwitchModal, setShowSwitchModal] = useState(false);
   const [altMatches, setAltMatches] = useState<Array<{title: string; link: string; poster: string; provider: string; providerName: string}>>([]);
   const [loadingSwitch, setLoadingSwitch] = useState(false);
@@ -123,6 +131,8 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
         fetchTitleExtras(data.imdbId, mediaKind)
           .then(extra => {
             if (extra.trailerYoutubeId) setTrailerYoutubeId(extra.trailerYoutubeId);
+            if (extra.title) setLocalizedExtraTitle(extra.title);
+            if (extra.description) setLocalizedExtraDesc(extra.description);
           })
           .catch(() => {});
       }
@@ -168,7 +178,12 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
     }
   }, [activeGroup, provider]);
 
-  const displayTitle = info?.title || fallbackTitle || 'Loading...';
+  const rawDisplayTitle = localizedExtraTitle || info?.title || fallbackTitle || 'Loading...';
+  const displayTitle = useAutoTranslatedText(rawDisplayTitle, 'title');
+  const displaySynopsis = useAutoTranslatedText(
+    localizedExtraDesc || info?.synopsis || '',
+    'content',
+  );
   const displayPoster = info?.poster || info?.image || poster;
   const saved = isSaved(link);
   const followed = isFollowed(link);
@@ -185,6 +200,12 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
           skip: d.skip,
         })) || [];
 
+  const epTrMap = useAutoTranslatedMap(
+    useMemo(() => listForTitle.slice(0, 45).map(e => e.title), [listForTitle]),
+    'content',
+  );
+  const tagTrMap = useAutoTranslatedMap(info?.tags?.slice(0, 5) || [], 'content');
+
   const titleHistory = history.find(
     h => h.link === link && !h.watched && (h.position || 0) > 5,
   );
@@ -200,8 +221,8 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
         ? `Resume · ${matchedResumeEp.title}`
         : `Resume · ${fmtDurationShort(titleHistory?.position || 0)}`
       : listForTitle.length > 1
-        ? 'Play Episode 1'
-        : 'Play';
+        ? t('playEpisode1')
+        : t('play');
 
   const handlePlayPrimary = () => {
     const first =
@@ -282,7 +303,7 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
       others.map(async p => {
         const hits = await providerManager.getSearchPosts({
           providerValue: p.value,
-          searchQuery: displayTitle,
+          searchQuery: rawDisplayTitle,
           page: 1,
         });
         hits.slice(0, 2).forEach(h =>
@@ -427,7 +448,9 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                   borderRadius: 8,
                   backgroundColor: theme.glassStrong,
                 }}>
-                <Text style={{color: theme.text, fontSize: 12, fontWeight: '700'}}>{tag}</Text>
+                <Text style={{color: theme.text, fontSize: 12, fontWeight: '700'}}>
+                  {tagTrMap[tag] || tag}
+                </Text>
               </View>
             ))}
           </View>
@@ -463,7 +486,7 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
           <View style={{flexDirection: 'row', justifyContent: 'space-between', marginTop: 20}}>
             {[
               {
-                label: followed ? 'Following' : 'Follow',
+                label: followed ? t('following') : t('follow'),
                 Icon: Bell,
                 active: followed,
                 onPress: () => {
@@ -475,7 +498,7 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                 },
               },
               {
-                label: 'Trailer',
+                label: t('trailer'),
                 Icon: Film,
                 active: Boolean(trailerYoutubeId || info?.trailerUrl),
                 onPress: () => {
@@ -485,19 +508,19 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                     void Linking.openURL(info.trailerUrl);
                   } else {
                     void Linking.openURL(
-                      `https://www.youtube.com/results?search_query=${encodeURIComponent(displayTitle + ' trailer')}`,
+                      `https://www.youtube.com/results?search_query=${encodeURIComponent(rawDisplayTitle + ' trailer')}`,
                     );
                   }
                 },
               },
               {
-                label: 'Switch Source',
+                label: t('switchSource'),
                 Icon: RefreshCw,
                 active: false,
                 onPress: () => void handleSwitchProvider(),
               },
               {
-                label: saved ? 'Saved' : 'Save',
+                label: saved ? t('saved') : t('save'),
                 Icon: Bookmark,
                 active: saved,
                 onPress: () => {
@@ -555,9 +578,9 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
               <ShimmerBox width="80%" height={14} borderRadius={7} />
               <ShimmerBox width="55%" height={14} borderRadius={7} />
             </View>
-          ) : info?.synopsis ? (
+          ) : displaySynopsis ? (
             <Text style={{color: theme.muted, fontSize: 14.5, lineHeight: 22, marginTop: 18}}>
-              {info.synopsis}
+              {displaySynopsis}
             </Text>
           ) : null}
 
@@ -701,11 +724,11 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                           </View>
                           <View style={{flex: 1}}>
                             <Text numberOfLines={2} style={{color: theme.text, fontSize: 14, fontWeight: '700'}}>
-                              {ep.title}
+                              {epTrMap[ep.title] || ep.title}
                             </Text>
                             {epHist ? (
                               <Text style={{color: theme.amberEnd, fontSize: 11, fontWeight: '700', marginTop: 2}}>
-                                Resume · {fmtDurationShort(epHist.position)}
+                                {t('resume')} · {fmtDurationShort(epHist.position)}
                               </Text>
                             ) : null}
                           </View>

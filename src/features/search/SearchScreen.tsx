@@ -9,12 +9,14 @@ import {
   View,
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {ChevronRight, Clock, Search, X} from 'lucide-react-native';
+import {ChevronRight, Clock, Layers, Search, X} from 'lucide-react-native';
 import {AmbientCanvas} from '../../design-system/components/AmbientCanvas';
 import {GlassChip} from '../../design-system/components/GlassChip';
+import {GlassSheet} from '../../design-system/components/GlassSheet';
 import {GlassSurface} from '../../design-system/components/GlassSurface';
 import {PosterCard} from '../../design-system/components/PosterCard';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
+import {useAutoTranslatedMap, useT} from '../../engine/i18n/i18nStore';
 import {
   fetchImdbSuggestions,
   fetchTrendingTop10,
@@ -28,6 +30,26 @@ import {NonIntrusiveBanner} from '../ads/adManager';
 
 const SEARCH_HISTORY_KEY = 'lumeo.searchHistory.v1';
 
+type SearchHit = Post & {providerName: string};
+
+interface GroupedSearchItem {
+  key: string;
+  title: string;
+  image: string;
+  year?: string;
+  tag?: string;
+  sources: SearchHit[];
+}
+
+const normalizeGroupKey = (title: string, year?: string) => {
+  const cleanTitle = title
+    .toLowerCase()
+    .replace(/\(\d{4}\)/g, '')
+    .replace(/[^a-z0-9]/g, '');
+  const cleanYear = year ? String(year).slice(0, 4) : '';
+  return `${cleanTitle}_${cleanYear}`;
+};
+
 interface SearchScreenProps {
   initialQuery?: string;
   onOpenTitle: (params: {link: string; provider: string; poster?: string; title?: string}) => void;
@@ -38,6 +60,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
   onOpenTitle,
 }) => {
   const theme = useLumeoTheme();
+  const {t} = useT();
   const insets = useSafeAreaInsets();
   const getVisibleProviders = useProviderStore(s => s.getVisibleProviders);
 
@@ -47,9 +70,10 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
   );
   const [trending, setTrending] = useState<PublicMetaItem[]>([]);
   const [suggestions, setSuggestions] = useState<PublicMetaItem[]>([]);
-  const [results, setResults] = useState<Array<Post & {providerName: string}>>([]);
+  const [results, setResults] = useState<SearchHit[]>([]);
   const [searching, setSearching] = useState(false);
   const [sourceFilter, setSourceFilter] = useState('All');
+  const [sourceSheetItem, setSourceSheetItem] = useState<GroupedSearchItem | null>(null);
 
   useEffect(() => {
     fetchTrendingTop10('movie').then(setTrending).catch(() => {});
@@ -91,7 +115,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
     setSearching(true);
     setResults([]);
     try {
-      const merged: Array<Post & {providerName: string}> = [];
+      const merged: SearchHit[] = [];
       await Promise.allSettled(
         providers.map(async p => {
           const hits = await providerManager.getSearchPosts({
@@ -127,6 +151,54 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
     [results, sourceFilter],
   );
 
+  // Cross-provider unified grouping: merge matching titles into single multi-source cards
+  const groupedResults = useMemo<GroupedSearchItem[]>(() => {
+    if (sourceFilter !== 'All') {
+      return filteredResults.map((r, i) => ({
+        key: `${r.provider}_${r.link}_${i}`,
+        title: r.title,
+        image: r.image,
+        year: r.year,
+        tag: r.tag,
+        sources: [r],
+      }));
+    }
+    const map = new Map<string, GroupedSearchItem>();
+    filteredResults.forEach((r, idx) => {
+      const gk = normalizeGroupKey(r.title, r.year) || `raw_${idx}`;
+      const existing = map.get(gk);
+      if (existing) {
+        if (!existing.sources.some(s => s.provider === r.provider && s.link === r.link)) {
+          existing.sources.push(r);
+        }
+        if (!existing.image && r.image) existing.image = r.image;
+      } else {
+        map.set(gk, {
+          key: gk,
+          title: r.title,
+          image: r.image,
+          year: r.year,
+          tag: r.tag,
+          sources: [r],
+        });
+      }
+    });
+    return Array.from(map.values()).sort(
+      (a, b) => b.sources.length - a.sources.length,
+    );
+  }, [filteredResults, sourceFilter]);
+
+  const trTitleMap = useAutoTranslatedMap(
+    useMemo(
+      () => [
+        ...groupedResults.slice(0, 30).map(g => g.title),
+        ...trending.slice(0, 12).map(m => m.title),
+      ],
+      [groupedResults, trending],
+    ),
+    'title',
+  );
+
   return (
     <AmbientCanvas>
       <ScrollView
@@ -145,7 +217,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
             letterSpacing: -0.9,
             marginBottom: 16,
           }}>
-          Search
+          {t('navSearch')}
         </Text>
 
         {/* Glass Search Pill */}
@@ -163,7 +235,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
             value={query}
             onChangeText={setQuery}
             onSubmitEditing={() => void runSearch(query)}
-            placeholder="Search every source"
+            placeholder={t('searchPlaceholder')}
             placeholderTextColor={theme.muted}
             returnKeyType="search"
             style={{
@@ -229,12 +301,12 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
           <View style={{paddingVertical: 30, alignItems: 'center', gap: 8}}>
             <ActivityIndicator size="large" color={theme.text} />
             <Text style={{color: theme.muted, fontSize: 13}}>
-              Searching all installed sources...
+              {t('searchingSources')}
             </Text>
           </View>
         ) : null}
 
-        {/* Results */}
+        {/* Unified Grouped Results */}
         {results.length > 0 ? (
           <View style={{marginTop: 18}}>
             <ScrollView
@@ -245,7 +317,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
               {providerTabs.map(tab => (
                 <GlassChip
                   key={tab}
-                  label={tab}
+                  label={tab === 'All' ? t('all') : tab}
                   active={sourceFilter === tab}
                   onPress={() => setSourceFilter(tab)}
                 />
@@ -253,55 +325,64 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
             </ScrollView>
 
             <Text style={{color: theme.text, fontSize: 17, fontWeight: '700', marginBottom: 12}}>
-              {filteredResults.length} result{filteredResults.length === 1 ? '' : 's'}
+              {groupedResults.length} title{groupedResults.length === 1 ? '' : 's'}
             </Text>
 
             <View style={{gap: 10}}>
-              {filteredResults.map((r, i) => (
+              {groupedResults.map(g => (
                 <Pressable
-                  key={`${r.provider}_${r.link}_${i}`}
-                  onPress={() =>
-                    onOpenTitle({
-                      link: r.link,
-                      provider: r.provider || '',
-                      poster: r.image,
-                      title: r.title,
-                    })
-                  }>
+                  key={g.key}
+                  onPress={() => {
+                    if (g.sources.length === 1) {
+                      const first = g.sources[0];
+                      onOpenTitle({
+                        link: first.link,
+                        provider: first.provider || '',
+                        poster: first.image,
+                        title: first.title,
+                      });
+                    } else {
+                      setSourceSheetItem(g);
+                    }
+                  }}>
                   <GlassSurface
                     radius={22}
                     style={{flexDirection: 'row', alignItems: 'center', padding: 10, gap: 14}}>
                     <View
                       style={{
                         width: 54,
-                        aspectRatio: 2 / 3,
+                        height: 81,
                         borderRadius: 13,
                         overflow: 'hidden',
                         backgroundColor: theme.glassStrong,
                       }}>
-                      {r.image ? (
-                        <Image source={{uri: r.image}} style={{width: '100%', height: '100%'}} />
+                      {g.image ? (
+                        <Image source={{uri: g.image}} style={{width: '100%', height: '100%'}} />
                       ) : null}
                     </View>
                     <View style={{flex: 1}}>
                       <Text numberOfLines={1} style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>
-                        {r.title}
+                        {trTitleMap[g.title] || g.title}
                       </Text>
                       <Text numberOfLines={1} style={{color: theme.muted, fontSize: 12.5, marginTop: 2}}>
-                        {r.year || r.tag || 'Available'}
+                        {g.year || g.tag || 'Available'}
+                        {g.sources.length > 1 ? ` · ${g.sources.length} ${t('sourcesAvailable')}` : ''}
                       </Text>
-                      <View style={{flexDirection: 'row', gap: 6, marginTop: 7}}>
-                        <View
-                          style={{
-                            paddingHorizontal: 8,
-                            paddingVertical: 3,
-                            borderRadius: 8,
-                            backgroundColor: theme.glassStrong,
-                          }}>
-                          <Text style={{color: theme.text, fontSize: 11, fontWeight: '700'}}>
-                            {r.providerName}
-                          </Text>
-                        </View>
+                      <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 7}}>
+                        {g.sources.slice(0, 4).map((src, idx) => (
+                          <View
+                            key={`${src.provider}_${idx}`}
+                            style={{
+                              paddingHorizontal: 8,
+                              paddingVertical: 3,
+                              borderRadius: 8,
+                              backgroundColor: idx === 0 && g.sources.length > 1 ? theme.accentSoft : theme.glassStrong,
+                            }}>
+                            <Text style={{color: theme.text, fontSize: 11, fontWeight: '700'}}>
+                              {src.providerName}
+                            </Text>
+                          </View>
+                        ))}
                       </View>
                     </View>
                     <ChevronRight size={18} color={theme.muted} />
@@ -315,7 +396,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
             {recent.length > 0 ? (
               <View style={{marginTop: 22}}>
                 <Text style={{color: theme.text, fontSize: 17, fontWeight: '700', marginBottom: 10}}>
-                  Recent
+                  {t('recent')}
                 </Text>
                 <View style={{gap: 8}}>
                   {recent.slice(0, 5).map(r => (
@@ -349,14 +430,14 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
             {trending.length > 0 ? (
               <View style={{marginTop: 24}}>
                 <Text style={{color: theme.text, fontSize: 17, fontWeight: '700', marginBottom: 12}}>
-                  Trending now
+                  {t('trendingNow')}
                 </Text>
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
                   style={{marginHorizontal: -18}}
                   contentContainerStyle={{paddingHorizontal: 18, gap: 10}}>
-                  {trending.map((item, idx) => (
+                  {trending.slice(0, 10).map((item, idx) => (
                     <Pressable
                       key={item.id}
                       onPress={() => {
@@ -376,7 +457,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                       </Text>
                       <PosterCard
                         width={92}
-                        title={item.title}
+                        title={trTitleMap[item.title] || item.title}
                         image={item.poster}
                         rating={item.rating}
                         onPress={() => {
@@ -394,6 +475,44 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
 
         <NonIntrusiveBanner />
       </ScrollView>
+
+      {/* Multi-Source Chooser Sheet for Unified Grouped Hits */}
+      <GlassSheet
+        visible={Boolean(sourceSheetItem)}
+        onClose={() => setSourceSheetItem(null)}
+        title={sourceSheetItem ? trTitleMap[sourceSheetItem.title] || sourceSheetItem.title : t('chooseProvider')}
+        subtitle={`${sourceSheetItem?.sources.length || 0} ${t('sourcesAvailable')}`}>
+        <ScrollView style={{maxHeight: 340}} showsVerticalScrollIndicator={false}>
+          <View style={{gap: 10}}>
+            {sourceSheetItem?.sources.map((src, idx) => (
+              <Pressable
+                key={`${src.provider}_${src.link}_${idx}`}
+                onPress={() => {
+                  setSourceSheetItem(null);
+                  onOpenTitle({
+                    link: src.link,
+                    provider: src.provider || '',
+                    poster: src.image,
+                    title: src.title,
+                  });
+                }}>
+                <GlassSurface radius={18} style={{flexDirection: 'row', alignItems: 'center', padding: 12, gap: 12}}>
+                  <View style={{width: 36, height: 36, borderRadius: 12, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
+                    <Layers size={17} color={theme.text} />
+                  </View>
+                  <View style={{flex: 1}}>
+                    <Text style={{color: theme.text, fontSize: 15, fontWeight: '800'}}>{src.providerName}</Text>
+                    <Text numberOfLines={1} style={{color: theme.muted, fontSize: 12}}>
+                      {src.title} {src.year ? `(${src.year})` : ''}
+                    </Text>
+                  </View>
+                  <ChevronRight size={17} color={theme.muted} />
+                </GlassSurface>
+              </Pressable>
+            ))}
+          </View>
+        </ScrollView>
+      </GlassSheet>
     </AmbientCanvas>
   );
 };

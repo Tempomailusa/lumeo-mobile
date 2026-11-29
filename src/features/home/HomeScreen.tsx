@@ -37,6 +37,7 @@ import {PosterCard} from '../../design-system/components/PosterCard';
 import {PosterRailSkeleton} from '../../design-system/components/Skeleton';
 import {showToast} from '../../design-system/components/ToastHost';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
+import {useAutoTranslatedMap, useT} from '../../engine/i18n/i18nStore';
 import {
   fetchAnimeTrending,
   fetchReleaseCalendar,
@@ -51,7 +52,19 @@ import {useProfilesStore} from '../../engine/storage/profilesStore';
 import {settingsStorage} from '../../engine/storage/settingsStore';
 import {NonIntrusiveBanner} from '../ads/adManager';
 
-const HOME_CHIPS = ['All', 'Movies', 'Series', '4K', 'Anime', 'Regional'] as const;
+const HOME_CHIPS = [
+  'All',
+  'Movies',
+  'Series',
+  '4K',
+  'Anime',
+  'Regional',
+  'Quick (<100m)',
+  'Feel-Good',
+  'Mind-Bending',
+  'Thriller',
+  'Comfort Watch',
+] as const;
 
 interface HomeScreenProps {
   onOpenTitle: (params: {link: string; provider: string; poster?: string; title?: string}) => void;
@@ -78,9 +91,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenProviders,
   onSearchTitle,
   onPlayLocal,
-  onResume,
 }) => {
   const theme = useLumeoTheme();
+  const {t} = useT();
   const insets = useSafeAreaInsets();
   const activeProfile = useProfilesStore(s =>
     s.profiles.find(p => p.id === s.activeProfileId) || s.profiles[0],
@@ -339,7 +352,43 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     [],
   );
 
+  const moodMatches = useMemo(() => {
+    const moodChips = ['Quick (<100m)', 'Feel-Good', 'Mind-Bending', 'Thriller', 'Comfort Watch'];
+    if (!moodChips.includes(chip)) return [];
+    const pool = [...top10Movies, ...animeTrending];
+    return pool.filter(m => {
+      const g = (m.genres || []).join(' ').toLowerCase();
+      if (chip === 'Quick (<100m)') return (m.runtimeMinutes && m.runtimeMinutes <= 105) || m.type === 'anime';
+      if (chip === 'Feel-Good') return /comedy|family|animation|music|adventure/.test(g);
+      if (chip === 'Mind-Bending') return /sci-fi|mystery|fantasy|psychology|time/.test(g);
+      if (chip === 'Thriller') return /thriller|crime|horror|action|suspense/.test(g);
+      if (chip === 'Comfort Watch') return /comedy|romance|drama|slice/.test(g);
+      return true;
+    });
+  }, [chip, top10Movies, animeTrending]);
+
+  const homeChipLabel = useCallback(
+    (c: string) => {
+      const map: Record<string, Parameters<typeof t>[0]> = {
+        All: 'all',
+        Movies: 'movies',
+        Series: 'series',
+        '4K': 'ultraHd',
+        Anime: 'anime',
+        Regional: 'regional',
+        'Quick (<100m)': 'quickWatch',
+        'Feel-Good': 'feelGood',
+        'Mind-Bending': 'mindBending',
+        Thriller: 'thriller',
+        'Comfort Watch': 'comfortWatch',
+      };
+      return map[c] ? t(map[c], c) : c;
+    },
+    [t],
+  );
+
   type HomeRailSection =
+    | {kind: 'mood'; key: string; title: string; items: PublicMetaItem[]}
     | {kind: 'catalog'; key: string; title: string; filter: string; posts: Post[]}
     | {kind: 'top10'; key: string}
     | {kind: 'anime'; key: string}
@@ -347,6 +396,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   const homeSections = useMemo<HomeRailSection[]>(() => {
     const out: HomeRailSection[] = [];
+    if (moodMatches.length > 0) {
+      out.push({
+        kind: 'mood',
+        key: `mood_${chip}`,
+        title: `${homeChipLabel(chip)}`,
+        items: moodMatches,
+      });
+    }
     for (const cat of filteredCatalogs) {
       const posts = rows[cat.filter] || [];
       if (posts.length > 0) {
@@ -379,6 +436,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     }
     return out;
   }, [
+    moodMatches,
+    homeChipLabel,
     filteredCatalogs,
     rows,
     activeProvider,
@@ -388,6 +447,35 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     pinnedCollections,
     saved,
   ]);
+
+  const sectionTitleMap = useAutoTranslatedMap(
+    useMemo(
+      () => catalogs.slice(0, 12).map(c => c.title),
+      [catalogs],
+    ),
+    'content',
+  );
+
+  const visiblePostTitleMap = useAutoTranslatedMap(
+    useMemo(() => {
+      const list: string[] = [];
+      heroItems.forEach(h => list.push(h.title));
+      filteredCatalogs.slice(0, 3).forEach(cat => {
+        (rows[cat.filter] || []).slice(0, 10).forEach(p => list.push(p.title));
+      });
+      return list;
+    }, [heroItems, filteredCatalogs, rows]),
+    'title',
+  );
+
+  const localizedHeroItems = useMemo(
+    () =>
+      heroItems.map(h => ({
+        ...h,
+        title: visiblePostTitleMap[h.title] || h.title,
+      })),
+    [heroItems, visiblePostTitleMap],
+  );
 
   const posterItemLayout = useCallback(
     (_: unknown, index: number) => ({length: 129, offset: 129 * index, index}),
@@ -450,7 +538,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <Text
                 numberOfLines={1}
                 style={{color: theme.muted, fontSize: 12.5, fontWeight: '600'}}>
-                {activeProvider?.display_name || activeProfile.name || 'Choose source'}
+                {activeProvider?.display_name || activeProfile.name || t('chooseSource')}
               </Text>
               <ChevronDown size={13} color={theme.muted} />
             </Pressable>
@@ -462,7 +550,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 fontWeight: '800',
                 letterSpacing: -0.5,
               }}>
-              Discover
+              {t('discover')}
             </Text>
           </View>
 
@@ -509,7 +597,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               {HOME_CHIPS.map(c => (
                 <GlassChip
                   key={c}
-                  label={c}
+                  label={homeChipLabel(c)}
                   active={chip === c}
                   onPress={() => setChip(c)}
                 />
@@ -518,7 +606,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
             {/* 3D Layered Hero Deck (auto-renders shimmer skeleton while empty) */}
             <HeroDeck
-              items={heroItems}
+              items={localizedHeroItems}
               loading={loadingRows}
               onActiveChange={handleActiveHeroChange}
             />
@@ -617,10 +705,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 marginBottom: 12,
               }}>
               <Text style={{color: theme.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.3}}>
-                Continue watching
+                {t('continueWatching')}
               </Text>
               <Text style={{color: theme.muted, fontSize: 12.5, fontWeight: '600'}}>
-                Recently watched
+                {t('recentlyWatched')}
               </Text>
             </View>
             <FlatList
@@ -715,6 +803,52 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         ListHeaderComponent={renderHomeHeader}
         ListFooterComponent={<NonIntrusiveBanner />}
         renderItem={({item: sec}) => {
+          if (sec.kind === 'mood') {
+            return (
+              <View style={{marginTop: 28}}>
+                <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12}}>
+                  <Text style={{color: theme.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.3}}>
+                    {sec.title}
+                  </Text>
+                  <Text style={{color: theme.muted, fontSize: 12.5, fontWeight: '600'}}>
+                    {sec.items.length} picks
+                  </Text>
+                </View>
+                <FlatList
+                  horizontal
+                  data={sec.items}
+                  keyExtractor={m => `${sec.key}_${m.id}`}
+                  getItemLayout={posterItemLayout}
+                  showsHorizontalScrollIndicator={false}
+                  initialNumToRender={4}
+                  maxToRenderPerBatch={4}
+                  windowSize={5}
+                  style={{marginHorizontal: -18}}
+                  contentContainerStyle={{paddingHorizontal: 18, gap: 13}}
+                  renderItem={({item: m}) => (
+                    <PosterCard
+                      title={visiblePostTitleMap[m.title] || m.title}
+                      image={m.poster}
+                      rating={m.rating}
+                      subtitle={m.runtimeMinutes ? `${m.runtimeMinutes}m · ${m.year || ''}` : m.genres?.[0] || m.year}
+                      onPress={() => onSearchTitle(m.title)}
+                      onLongPress={() =>
+                        openCardPreview({
+                          title: visiblePostTitleMap[m.title] || m.title,
+                          poster: m.poster,
+                          subtitle: m.genres?.slice(0, 2).join(' · ') || m.year,
+                          rating: m.rating,
+                          isDiscovery: true,
+                        })
+                      }
+                      onPressOut={dismissHoldPreview}
+                    />
+                  )}
+                />
+              </View>
+            );
+          }
+
           if (sec.kind === 'catalog') {
             return (
               <View style={{marginTop: 28}}>
@@ -726,19 +860,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     marginBottom: 12,
                   }}>
                   <Text style={{color: theme.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.3}}>
-                    {sec.title}
+                    {sectionTitleMap[sec.title] || sec.title}
                   </Text>
                   <Pressable
                     onPress={() =>
                       onOpenGrid({
-                        title: sec.title,
+                        title: sectionTitleMap[sec.title] || sec.title,
                         filter: sec.filter,
                         provider: activeProviderValue,
                         posts: sec.posts,
                       })
                     }>
                     <Text style={{color: theme.muted, fontSize: 13.5, fontWeight: '600'}}>
-                      See all
+                      {t('seeAll')}
                     </Text>
                   </Pressable>
                 </View>
@@ -756,11 +890,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   contentContainerStyle={{paddingHorizontal: 18, gap: 13}}
                   ListFooterComponent={
                     <SeeAllRailCard
-                      label="See all"
+                      label={t('seeAll')}
                       count={sec.posts.length}
                       onPress={() =>
                         onOpenGrid({
-                          title: sec.title,
+                          title: sectionTitleMap[sec.title] || sec.title,
                           filter: sec.filter,
                           provider: activeProviderValue,
                           posts: sec.posts,
@@ -770,7 +904,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   }
                   renderItem={({item: p}) => (
                     <PosterCard
-                      title={p.title}
+                      title={visiblePostTitleMap[p.title] || p.title}
                       image={p.image}
                       rating={p.rating}
                       subtitle={p.year || p.tag}
@@ -785,7 +919,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       }
                       onLongPress={() =>
                         openCardPreview({
-                          title: p.title,
+                          title: visiblePostTitleMap[p.title] || p.title,
                           poster: p.image,
                           subtitle: p.year || p.tag,
                           rating: p.rating,

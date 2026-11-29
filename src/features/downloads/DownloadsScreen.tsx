@@ -17,6 +17,7 @@ import {GlassSurface} from '../../design-system/components/GlassSurface';
 import {showToast} from '../../design-system/components/ToastHost';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
 import {useDownloadStore, type DownloadTaskItem} from '../../engine/downloader/downloadStore';
+import {useT} from '../../engine/i18n/i18nStore';
 import {useLibraryStore} from '../../engine/library/libraryStore';
 
 const fmtBytes = (b: number) => {
@@ -35,6 +36,7 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
   onPlayOffline,
 }) => {
   const theme = useLumeoTheme();
+  const {t} = useT();
   const insets = useSafeAreaInsets();
   const {
     items,
@@ -61,7 +63,7 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
         }}>
         <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16}}>
           <Text style={{color: theme.text, fontSize: 34, fontWeight: '800', letterSpacing: -0.9}}>
-            Downloads
+            {t('downloadsTitle')}
           </Text>
           <View style={{flexDirection: 'row', gap: 8}}>
             <AnimatedPressable
