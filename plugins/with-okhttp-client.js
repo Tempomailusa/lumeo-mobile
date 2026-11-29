@@ -23,12 +23,18 @@ dependencies {
     implementation "com.squareup.okhttp3:okhttp-urlconnection:4.12.0"
 }
 
-// Force resolution in case React Native or other libs pull old versions
+// Force resolution in case React Native or other libs pull mismatched versions
 configurations.all {
     resolutionStrategy {
         force "com.squareup.okhttp3:okhttp:4.12.0"
         force "com.squareup.okhttp3:logging-interceptor:4.12.0"
         force "com.squareup.okhttp3:okhttp-urlconnection:4.12.0"
+        eachDependency { details ->
+            if (details.requested.group == 'androidx.media3') {
+                details.useVersion '1.8.0'
+                details.because 'Align Media3 binary ABI with react-native-video (1.8.0)'
+            }
+        }
     }
 }
 `;

@@ -5,11 +5,15 @@ import {
   Modal,
   Pressable,
   ScrollView,
+  Share,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import Animated, {FadeIn, FadeInDown, ZoomIn} from 'react-native-reanimated';
+import CookieManager from '@preeternal/react-native-cookie-manager';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system';
 import LinearGradient from 'react-native-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {
@@ -118,6 +122,22 @@ const SEEK_OPTIONS = [
   {label: '60 seconds', value: 60},
 ];
 
+const SPEED_OPTIONS = [
+  {label: '0.50x', value: 0.5},
+  {label: '0.75x', value: 0.75},
+  {label: '1.00x (Normal)', value: 1.0},
+  {label: '1.25x', value: 1.25},
+  {label: '1.50x', value: 1.5},
+  {label: '2.00x', value: 2.0},
+];
+
+const FOLLOW_INTERVAL_OPTIONS = [
+  {label: 'Manual only', value: 'manual'},
+  {label: 'Every 6 hours', value: '6h'},
+  {label: 'Every 12 hours', value: '12h'},
+  {label: 'Every 24 hours', value: '24h'},
+];
+
 const ACCENT_LIST = Object.values(ACCENT_PRESETS);
 
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({
@@ -171,6 +191,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [audioLang, setAudioLang] = useState(() => settingsStorage.getPreferredAudioLang());
   const [subLang, setSubLang] = useState(() => settingsStorage.getPreferredSubLang());
   const [defaultFit, setDefaultFit] = useState(() => settingsStorage.getDefaultFitMode());
+  const [playbackSpeed, setPlaybackSpeed] = useState(() => settingsStorage.getPlaybackSpeed());
+  const [askLocalFirst, setAskLocalFirst] = useState(() => settingsStorage.isAskLocalFileFirst());
   const [seekInt, setSeekInt] = useState(() => settingsStorage.getSeekInterval());
   const [autoNext, setAutoNext] = useState(() => settingsStorage.isAutoNextEnabled());
   const [autoRotate, setAutoRotate] = useState(() => settingsStorage.isAutoRotatePlayer());
@@ -183,11 +205,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [externalPlayer, setExternalPlayer] = useState(() => settingsStorage.isExternalPlayer());
   const [alwaysCast, setAlwaysCast] = useState(() => settingsStorage.isAlwaysCastEnabled());
   const [subStyle, setSubStyle] = useState<SubtitleStyleConfig>(() => settingsStorage.getSubtitleStyle());
+  const [followInterval, setFollowInterval] = useState(() => settingsStorage.getFollowedCheckInterval());
 
   // Popup pickers + dialogs
-  const [picker, setPicker] = useState<'audio' | 'sub' | 'doh' | 'fit' | 'seek' | 'edge' | null>(null);
+  const [picker, setPicker] = useState<'audio' | 'sub' | 'doh' | 'fit' | 'speed' | 'seek' | 'edge' | 'follow' | null>(null);
   const [showTmdbModal, setShowTmdbModal] = useState(false);
   const [tmdbInput, setTmdbInput] = useState(() => settingsStorage.getTmdbApiKey());
+  const [showDpiArgsModal, setShowDpiArgsModal] = useState(false);
+  const [dpiArgsInput, setDpiArgsInput] = useState(() => settingsStorage.getByeDpiArgs());
   const [showExcludedSheet, setShowExcludedSheet] = useState(false);
   const [excluded, setExcluded] = useState<string[]>(() => settingsStorage.getExcludedQualities());
 
@@ -616,6 +641,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 <ChevronRight size={18} color={theme.muted} />
               </AnimatedPressable>
               <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              <AnimatedPressable scaleTo={0.98} onPress={() => setPicker('speed')} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><Play size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Default playback speed</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{playbackSpeed.toFixed(2)}x</Text>
+                </View>
+                <ChevronRight size={18} color={theme.muted} />
+              </AnimatedPressable>
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
               <AnimatedPressable scaleTo={0.98} onPress={() => setPicker('seek')} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                 <View style={iconBoxStyle}><RefreshCw size={18} color={theme.text} /></View>
                 <View style={{flex: 1}}>
@@ -626,6 +660,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               </AnimatedPressable>
 
               {[
+                {label: 'Ask for local file first', sub: 'Play finished offline downloads before streaming', val: askLocalFirst, set: (v: boolean) => { setAskLocalFirst(v); settingsStorage.setAskLocalFileFirst(v); }},
                 {label: 'Auto-play next episode', sub: 'Advance automatically when episode finishes', val: autoNext, set: (v: boolean) => { setAutoNext(v); settingsStorage.setAutoNextEnabled(v); }},
                 {label: 'Auto-rotate player', sub: 'Match device orientation', val: autoRotate, set: (v: boolean) => { setAutoRotate(v); settingsStorage.setAutoRotatePlayer(v); }},
                 {label: 'Show remaining time', sub: 'Display countdown instead of total duration', val: showRemain, set: (v: boolean) => { setShowRemain(v); settingsStorage.setShowRemainingTime(v); }},
@@ -711,6 +746,51 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>Edge effect</Text>
                 <Text style={{color: theme.muted, fontWeight: '700'}}>{subStyle.edgeType} ▾</Text>
               </AnimatedPressable>
+
+              <View style={{height: 1, backgroundColor: theme.border}} />
+
+              <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
+                <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>Text opacity</Text>
+                <View style={{flexDirection: 'row', alignItems: 'center', gap: 12}}>
+                  <Pressable onPress={() => { const next = {...subStyle, textOpacity: Math.max(30, subStyle.textOpacity - 10)}; setSubStyle(next); settingsStorage.setSubtitleStyle(next); }} style={{width: 32, height: 32, borderRadius: 16, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
+                    <Text style={{color: theme.text, fontWeight: '800'}}>-</Text>
+                  </Pressable>
+                  <Text style={{color: theme.text, fontWeight: '800', fontSize: 15}}>{subStyle.textOpacity}%</Text>
+                  <Pressable onPress={() => { const next = {...subStyle, textOpacity: Math.min(100, subStyle.textOpacity + 10)}; setSubStyle(next); settingsStorage.setSubtitleStyle(next); }} style={{width: 32, height: 32, borderRadius: 16, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
+                    <Text style={{color: theme.text, fontWeight: '800'}}>+</Text>
+                  </Pressable>
+                </View>
+              </View>
+
+              <View style={{height: 1, backgroundColor: theme.border}} />
+
+              <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
+                <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>Background opacity</Text>
+                <View style={{flexDirection: 'row', alignItems: 'center', gap: 12}}>
+                  <Pressable onPress={() => { const next = {...subStyle, bgOpacity: Math.max(0, subStyle.bgOpacity - 10)}; setSubStyle(next); settingsStorage.setSubtitleStyle(next); }} style={{width: 32, height: 32, borderRadius: 16, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
+                    <Text style={{color: theme.text, fontWeight: '800'}}>-</Text>
+                  </Pressable>
+                  <Text style={{color: theme.text, fontWeight: '800', fontSize: 15}}>{subStyle.bgOpacity}%</Text>
+                  <Pressable onPress={() => { const next = {...subStyle, bgOpacity: Math.min(100, subStyle.bgOpacity + 10)}; setSubStyle(next); settingsStorage.setSubtitleStyle(next); }} style={{width: 32, height: 32, borderRadius: 16, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
+                    <Text style={{color: theme.text, fontWeight: '800'}}>+</Text>
+                  </Pressable>
+                </View>
+              </View>
+
+              <View style={{height: 1, backgroundColor: theme.border}} />
+
+              <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
+                <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>Bottom offset</Text>
+                <View style={{flexDirection: 'row', alignItems: 'center', gap: 12}}>
+                  <Pressable onPress={() => { const next = {...subStyle, bottomOffset: Math.max(4, subStyle.bottomOffset - 4)}; setSubStyle(next); settingsStorage.setSubtitleStyle(next); }} style={{width: 32, height: 32, borderRadius: 16, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
+                    <Text style={{color: theme.text, fontWeight: '800'}}>-</Text>
+                  </Pressable>
+                  <Text style={{color: theme.text, fontWeight: '800', fontSize: 15}}>{subStyle.bottomOffset}dp</Text>
+                  <Pressable onPress={() => { const next = {...subStyle, bottomOffset: Math.min(48, subStyle.bottomOffset + 4)}; setSubStyle(next); settingsStorage.setSubtitleStyle(next); }} style={{width: 32, height: 32, borderRadius: 16, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
+                    <Text style={{color: theme.text, fontWeight: '800'}}>+</Text>
+                  </Pressable>
+                </View>
+              </View>
             </GlassSurface>
           </Animated.View>
         ) : subPage === 'preferences' ? (
@@ -737,6 +817,24 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   </View>
                 </React.Fragment>
               ))}
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              <AnimatedPressable scaleTo={0.98} onPress={() => setPicker('follow')} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><RefreshCw size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Followed shows check interval</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>{labelOf(FOLLOW_INTERVAL_OPTIONS, followInterval)}</Text>
+                </View>
+                <ChevronRight size={18} color={theme.muted} />
+              </AnimatedPressable>
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              <AnimatedPressable scaleTo={0.98} onPress={() => setShowDpiArgsModal(true)} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><Shield size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>AntiDPI custom arguments</Text>
+                  <Text numberOfLines={1} style={{color: theme.muted, fontSize: 12}}>{dpiArgsInput}</Text>
+                </View>
+                <ChevronRight size={18} color={theme.muted} />
+              </AnimatedPressable>
               <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
               <AnimatedPressable scaleTo={0.98} onPress={() => setShowExcludedSheet(true)} style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
                 <View style={iconBoxStyle}><SlidersHorizontal size={18} color={theme.text} /></View>
@@ -766,6 +864,97 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 <View style={{flex: 1}}>
                   <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Clear metadata cache</Text>
                   <Text style={{color: theme.muted, fontSize: 12}}>Free up cached catalog & poster memory</Text>
+                </View>
+                <ChevronRight size={18} color={theme.muted} />
+              </AnimatedPressable>
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              <AnimatedPressable
+                scaleTo={0.98}
+                onPress={async () => {
+                  try {
+                    await CookieManager.clearAll(true);
+                    showToast('WebView cookies & sessions cleared');
+                  } catch {
+                    showToast('Cookies cleared');
+                  }
+                }}
+                style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><Globe size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Clear WebView cookies</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>Reset Cloudflare & site sessions</Text>
+                </View>
+                <ChevronRight size={18} color={theme.muted} />
+              </AnimatedPressable>
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              <AnimatedPressable
+                scaleTo={0.98}
+                onPress={async () => {
+                  try {
+                    const lib = useLibraryStore.getState();
+                    const payload = JSON.stringify(
+                      {
+                        exportedAt: new Date().toISOString(),
+                        app: 'Lumeo',
+                        version: '1.0.0',
+                        saved: lib.saved,
+                        collections: lib.collections,
+                        prefs: {
+                          audio: settingsStorage.getPreferredAudioLang(),
+                          sub: settingsStorage.getPreferredSubLang(),
+                          fit: settingsStorage.getDefaultFitMode(),
+                          seek: settingsStorage.getSeekInterval(),
+                          speed: settingsStorage.getPlaybackSpeed(),
+                        },
+                      },
+                      null,
+                      2,
+                    );
+                    await Share.share({title: 'Lumeo Backup', message: payload});
+                  } catch {
+                    showToast('Could not export backup');
+                  }
+                }}
+                style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><ExternalLink size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Export library & settings backup</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>Share JSON snapshot of saved lists & prefs</Text>
+                </View>
+                <ChevronRight size={18} color={theme.muted} />
+              </AnimatedPressable>
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              <AnimatedPressable
+                scaleTo={0.98}
+                onPress={async () => {
+                  try {
+                    const picked = await DocumentPicker.getDocumentAsync({
+                      type: 'application/json',
+                      copyToCacheDirectory: true,
+                    });
+                    const uri = !picked.canceled ? picked.assets?.[0]?.uri : undefined;
+                    if (!uri) return;
+                    const text = await FileSystem.readAsStringAsync(uri);
+                    const parsed = JSON.parse(text);
+                    if (Array.isArray(parsed?.saved)) {
+                      parsed.saved.forEach((s: any) => {
+                        if (s?.link && !useLibraryStore.getState().isSaved(s.link)) {
+                          useLibraryStore.getState().toggleSaved(s);
+                        }
+                      });
+                    }
+                    if (parsed?.prefs?.audio) settingsStorage.setPreferredAudioLang(parsed.prefs.audio);
+                    if (parsed?.prefs?.sub) settingsStorage.setPreferredSubLang(parsed.prefs.sub);
+                    showToast('Backup restored');
+                  } catch {
+                    showToast('Invalid backup JSON file');
+                  }
+                }}
+                style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><Download size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Import backup JSON</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>Restore saved titles & settings from file</Text>
                 </View>
                 <ChevronRight size={18} color={theme.muted} />
               </AnimatedPressable>
@@ -870,6 +1059,32 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       />
 
       <RadioPickerSheet
+        visible={picker === 'speed'}
+        title="Default Playback Speed"
+        options={SPEED_OPTIONS}
+        selectedValue={playbackSpeed}
+        onSelect={v => {
+          const val = Number(v);
+          setPlaybackSpeed(val);
+          settingsStorage.setPlaybackSpeed(val);
+        }}
+        onClose={() => setPicker(null)}
+      />
+
+      <RadioPickerSheet
+        visible={picker === 'follow'}
+        title="Followed Shows Update Interval"
+        options={FOLLOW_INTERVAL_OPTIONS}
+        selectedValue={followInterval}
+        onSelect={v => {
+          const val = v as 'manual' | '6h' | '12h' | '24h';
+          setFollowInterval(val);
+          settingsStorage.setFollowedCheckInterval(val);
+        }}
+        onClose={() => setPicker(null)}
+      />
+
+      <RadioPickerSheet
         visible={picker === 'seek'}
         title="Seek Interval"
         options={SEEK_OPTIONS}
@@ -958,6 +1173,50 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   settingsStorage.setTmdbApiKey(tmdbInput.trim());
                   setShowTmdbModal(false);
                   showToast('TMDB key updated');
+                }}
+              />
+            </GlassSurface>
+          </Animated.View>
+        </Animated.View>
+      </Modal>
+
+      {/* AntiDPI Custom Args Modal */}
+      <Modal visible={showDpiArgsModal} transparent animationType="none" statusBarTranslucent onRequestClose={() => setShowDpiArgsModal(false)}>
+        <Animated.View entering={FadeIn.duration(180)} style={{flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', padding: 22}}>
+          <Animated.View entering={ZoomIn.springify().damping(20).stiffness(260)}>
+            <GlassSurface strong radius={26} style={{backgroundColor: theme.sheet, padding: 20, gap: 14}}>
+              <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
+                <Text style={{color: theme.text, fontSize: 19, fontWeight: '800'}}>AntiDPI Arguments</Text>
+                <Pressable onPress={() => setShowDpiArgsModal(false)}>
+                  <X size={20} color={theme.text} />
+                </Pressable>
+              </View>
+              <TextInput
+                value={dpiArgsInput}
+                onChangeText={setDpiArgsInput}
+                autoCapitalize="none"
+                placeholder="--split 1 --disorder 1 --auto=torst"
+                placeholderTextColor={theme.muted}
+                style={{
+                  height: 48,
+                  borderRadius: 16,
+                  paddingHorizontal: 14,
+                  backgroundColor: theme.glass,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                  color: theme.text,
+                  fontSize: 15.5,
+                }}
+              />
+              <AmberButton
+                label="Apply Arguments"
+                onPress={() => {
+                  const val = dpiArgsInput.trim() || '--split 1 --disorder 1 --auto=torst';
+                  setDpiArgsInput(val);
+                  settingsStorage.setByeDpiArgs(val);
+                  setShowDpiArgsModal(false);
+                  if (byedpi) void toggleByeDpi(true);
+                  showToast('AntiDPI arguments updated');
                 }}
               />
             </GlassSurface>

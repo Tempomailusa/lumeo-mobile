@@ -156,6 +156,7 @@ const TabsNavigator: React.FC<TabsNavigatorProps> = React.memo(
                 onOpenProfiles={onOpenProfiles}
                 onOpenProviders={() => navRef.navigate('ProviderManager')}
                 onSearchTitle={onSearchTitle}
+                onPlayLocal={params => navRef.navigate('Player', params)}
               />
             )}
           </Tab.Screen>
@@ -313,6 +314,10 @@ const LumeoShell: React.FC = () => {
                 initialPosts={route.params.posts}
                 onBack={() => navigation.goBack()}
                 onOpenTitle={openTitle}
+                onSearchTitle={query => {
+                  navigation.goBack();
+                  openSearchWith(query);
+                }}
               />
             )}
           </RootStack.Screen>

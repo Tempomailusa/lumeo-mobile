@@ -21,11 +21,15 @@ import Animated, {
 import LinearGradient from 'react-native-linear-gradient';
 import {useFocusEffect} from '@react-navigation/native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import * as DocumentPicker from 'expo-document-picker';
 import {
+  ArrowRight,
   Bell,
   Calendar,
   ChevronDown,
   ChevronRight,
+  Film,
+  FolderOpen,
   Layers,
   MapPin,
   Play,
@@ -40,6 +44,7 @@ import {GlassSurface} from '../../design-system/components/GlassSurface';
 import {HeroDeck, type HeroDeckItem} from '../../design-system/components/HeroDeck';
 import {PosterCard} from '../../design-system/components/PosterCard';
 import {PosterRailSkeleton} from '../../design-system/components/Skeleton';
+import {showToast} from '../../design-system/components/ToastHost';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
 import {
   fetchAnimeTrending,
@@ -52,6 +57,7 @@ import {useProviderStore} from '../../engine/providers/activeProviderStore';
 import {providerManager} from '../../engine/providers/providerManager';
 import type {Catalog, Post} from '../../engine/providers/types';
 import {useProfilesStore} from '../../engine/storage/profilesStore';
+import {settingsStorage} from '../../engine/storage/settingsStore';
 import {NonIntrusiveBanner} from '../ads/adManager';
 
 const HOME_CHIPS = ['All', 'Movies', 'Series', '4K', 'Anime', 'Regional'] as const;
@@ -63,6 +69,13 @@ interface HomeScreenProps {
   onOpenProfiles: () => void;
   onOpenProviders: () => void;
   onSearchTitle: (query: string) => void;
+  onPlayLocal: (params: {
+    infoLink: string;
+    episodeLink: string;
+    provider: string;
+    title: string;
+    type: string;
+  }) => void;
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
@@ -72,6 +85,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenProfiles,
   onOpenProviders,
   onSearchTitle,
+  onPlayLocal,
 }) => {
   const theme = useLumeoTheme();
   const insets = useSafeAreaInsets();
@@ -96,6 +110,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [animeTrending, setAnimeTrending] = useState<PublicMetaItem[]>([]);
   const [calendarItems, setCalendarItems] = useState<PublicMetaItem[]>([]);
   const [showCalendarModal, setShowCalendarModal] = useState(false);
+  const [previewItem, setPreviewItem] = useState<{
+    title: string;
+    poster?: string;
+    subtitle?: string;
+    rating?: string | number;
+    link?: string;
+    provider?: string;
+    isDiscovery?: boolean;
+  } | null>(null);
+  const [, setPrefsTick] = useState(0);
 
   const loadedProviderRef = useRef<string>('');
 
@@ -152,6 +176,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 filter: c.filter,
                 page: 1,
               });
+              // Warm image cache for instant horizontal scrolling
+              posts.slice(0, 8).forEach(p => {
+                if (p.image) void Image.prefetch(p.image).catch(() => {});
+              });
               return [c.filter, posts] as const;
             } catch {
               return [c.filter, [] as Post[]] as const;
@@ -183,9 +211,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeProviderValue, activeValue, installed.length]);
 
-  // Auto-load when returning to HomeTab if nothing is loaded yet
+  // Auto-load when returning to HomeTab + refresh user appearance toggles
   useFocusEffect(
     useCallback(() => {
+      setPrefsTick(t => t + 1);
       if (activeProviderValue && catalogs.length === 0 && !loadingRows) {
         void loadProviderHome(true);
       }
@@ -202,6 +231,27 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       loadDiscovery,
     ]),
   );
+
+  const handleLoadLocalFile = async () => {
+    try {
+      const res = await DocumentPicker.getDocumentAsync({
+        type: 'video/*',
+        copyToCacheDirectory: false,
+      });
+      const file = !res.canceled ? res.assets?.[0] : undefined;
+      if (!file?.uri) return;
+      const cleanName = (file.name || 'Local Video').replace(/\.[^.]+$/, '');
+      onPlayLocal({
+        infoLink: file.uri,
+        episodeLink: file.uri,
+        provider: 'local',
+        title: cleanName,
+        type: 'movie',
+      });
+    } catch {
+      showToast('Could not open file picker');
+    }
+  };
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -224,55 +274,52 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     return matched.length > 0 ? matched : catalogs;
   }, [catalogs, chip]);
 
+  const showBookmarkOnHero = settingsStorage.isShowHeroBookmark();
   const heroItems: HeroDeckItem[] = useMemo(() => {
+    if (!activeProviderValue) return [];
     const firstCatalog = filteredCatalogs[0];
     const providerPosts = firstCatalog ? rows[firstCatalog.filter] || [] : [];
-    if (providerPosts.length > 0) {
-      return providerPosts.slice(0, 6).map(p => {
-        const prov = p.provider || activeProviderValue;
-        return {
-          id: p.link,
-          title: p.title,
-          image: p.image,
-          subtitle: `${activeProvider?.display_name || 'Lumeo'} · ${p.year || 'Featured'}`,
-          saved: isSaved(p.link),
-          onOpen: () =>
-            onOpenTitle({
-              link: p.link,
-              provider: prov,
-              poster: p.image,
-              title: p.title,
-            }),
-          onToggleSave: () =>
-            toggleSaved({
-              link: p.link,
-              title: p.title,
-              poster: p.image,
-              provider: prov,
-              type: 'movie',
-              year: p.year,
-              rating: p.rating,
-            }),
-        };
-      });
-    }
-    return top10Movies.slice(0, 6).map(m => ({
-      id: m.id,
-      title: m.title,
-      image: m.poster || m.backdrop || '',
-      subtitle: `Trending · ${m.year || '2026'}${m.rating ? ` · ★ ${m.rating}` : ''}`,
-      onOpen: () => onSearchTitle(m.title),
-    }));
+    return providerPosts.slice(0, 6).map(p => {
+      const prov = p.provider || activeProviderValue;
+      const alreadySaved = isSaved(p.link);
+      return {
+        id: p.link,
+        title: p.title,
+        image: p.image,
+        subtitle: `${activeProvider?.display_name || 'Lumeo'} · ${p.year || 'Featured'}`,
+        saved: alreadySaved,
+        onOpen: () =>
+          onOpenTitle({
+            link: p.link,
+            provider: prov,
+            poster: p.image,
+            title: p.title,
+          }),
+        onToggleSave: showBookmarkOnHero
+          ? () => {
+              const nextSaved = toggleSaved({
+                link: p.link,
+                title: p.title,
+                poster: p.image,
+                provider: prov,
+                type: 'movie',
+                year: p.year,
+                rating: p.rating,
+              });
+              showToast(nextSaved ? 'Saved to Library' : 'Removed from Library');
+            }
+          : undefined,
+      };
+    });
   }, [
     filteredCatalogs,
     rows,
     activeProviderValue,
     activeProvider,
-    top10Movies,
+    showBookmarkOnHero,
     isSaved,
     toggleSaved,
     onOpenTitle,
-    onSearchTitle,
   ]);
 
   const handleActiveHeroChange = useCallback(
@@ -285,16 +332,32 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     [heroImage],
   );
 
-  const latestResume = history[0];
+  const latestResume = settingsStorage.isShowContinueWatching() ? history[0] : undefined;
   const pinnedCollections = collections.filter(c => c.pinnedToHome && c.itemLinks.length > 0);
-  const showSkeletonRails =
-    (activeProviderValue && loadingRows && Object.keys(rows).length === 0) ||
-    (!activeProviderValue && loadingDiscovery && top10Movies.length === 0);
+  const showSkeletonRails = Boolean(
+    activeProviderValue && loadingRows && Object.keys(rows).length === 0,
+  );
+
+  const openCardPreview = useCallback(
+    (item: {
+      title: string;
+      poster?: string;
+      subtitle?: string;
+      rating?: string | number;
+      link?: string;
+      provider?: string;
+      isDiscovery?: boolean;
+    }) => {
+      if (!settingsStorage.isHoldPreviewEnabled()) return;
+      setPreviewItem(item);
+    },
+    [],
+  );
 
   return (
     <AmbientCanvas>
-      {/* Lightweight Dual-Layer Ambient Blurred Backdrop */}
-      {(prevHeroImage || heroImage) ? (
+      {/* Lightweight Dual-Layer Ambient Blurred Backdrop (only when active source renders Hero) */}
+      {activeProvider && heroItems.length > 0 && (prevHeroImage || heroImage) ? (
         <Animated.View
           pointerEvents="none"
           style={[
@@ -427,68 +490,114 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </GlassSurface>
         </View>
 
-        {/* Category Filter Chips */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={{marginHorizontal: -18, marginTop: 18}}
-          contentContainerStyle={{paddingHorizontal: 18, gap: 9}}>
-          {HOME_CHIPS.map(c => (
-            <GlassChip
-              key={c}
-              label={c}
-              active={chip === c}
-              onPress={() => setChip(c)}
+        {/* Category Filter Chips & HeroDeck (shown only once a provider source is connected) */}
+        {activeProvider ? (
+          <>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{marginHorizontal: -18, marginTop: 18}}
+              contentContainerStyle={{paddingHorizontal: 18, gap: 9}}>
+              {HOME_CHIPS.map(c => (
+                <GlassChip
+                  key={c}
+                  label={c}
+                  active={chip === c}
+                  onPress={() => setChip(c)}
+                />
+              ))}
+            </ScrollView>
+
+            {/* 3D Layered Hero Deck (auto-renders shimmer skeleton while empty) */}
+            <HeroDeck
+              items={heroItems}
+              loading={loadingRows}
+              scrollY={scrollY}
+              onActiveChange={handleActiveHeroChange}
             />
-          ))}
-        </ScrollView>
+          </>
+        ) : (
+          /* Clean 2-Card Empty Workspace when user chose "Explore app first" (No banners until source added) */
+          <Animated.View entering={FadeInDown.delay(60).duration(360)} style={{marginTop: 28, gap: 14}}>
+            <View style={{paddingHorizontal: 4, marginBottom: 4}}>
+              <Text style={{color: theme.text, fontSize: 22, fontWeight: '800', letterSpacing: -0.4}}>
+                Get started with Lumeo
+              </Text>
+              <Text style={{color: theme.muted, fontSize: 13.5, marginTop: 4, lineHeight: 19}}>
+                Connect a content provider or play a local video stored on your device.
+              </Text>
+            </View>
 
-        {/* 3D Layered Hero Deck (auto-renders shimmer skeleton while empty) */}
-        <HeroDeck
-          items={heroItems}
-          loading={loadingRows || loadingDiscovery}
-          scrollY={scrollY}
-          onActiveChange={handleActiveHeroChange}
-        />
-
-        {/* Compact Source Connect Strip when no provider installed yet */}
-        {!activeProvider ? (
-          <Animated.View entering={FadeInDown.delay(100).duration(380)}>
             <AnimatedPressable onPress={onOpenProviders} scaleTo={0.98}>
               <GlassSurface
-                radius={22}
+                strong
+                radius={24}
                 style={{
-                  paddingHorizontal: 16,
-                  paddingVertical: 14,
-                  marginTop: 22,
+                  paddingHorizontal: 18,
+                  paddingVertical: 18,
                   flexDirection: 'row',
                   alignItems: 'center',
-                  gap: 12,
+                  gap: 14,
                 }}>
                 <View
                   style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 20,
+                    width: 48,
+                    height: 48,
+                    borderRadius: 16,
                     backgroundColor: theme.navActiveBg,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}>
-                  <Plus size={20} color={theme.navActiveText} strokeWidth={2.5} />
+                  <Plus size={22} color={theme.navActiveText} strokeWidth={2.5} />
                 </View>
                 <View style={{flex: 1}}>
-                  <Text style={{color: theme.text, fontSize: 15, fontWeight: '800', letterSpacing: -0.2}}>
-                    Add provider source
+                  <Text style={{color: theme.text, fontSize: 16.5, fontWeight: '800', letterSpacing: -0.2}}>
+                    Add Source
                   </Text>
-                  <Text style={{color: theme.muted, fontSize: 12.5, marginTop: 1}}>
-                    Enter "lumeo" in Provider Manager to install sources
+                  <Text style={{color: theme.muted, fontSize: 12.5, marginTop: 2}}>
+                    Type "lumeo" or enter a provider repo URL
                   </Text>
                 </View>
-                <ChevronRight size={18} color={theme.muted} />
+                <ChevronRight size={19} color={theme.muted} />
+              </GlassSurface>
+            </AnimatedPressable>
+
+            <AnimatedPressable onPress={() => void handleLoadLocalFile()} scaleTo={0.98}>
+              <GlassSurface
+                radius={24}
+                style={{
+                  paddingHorizontal: 18,
+                  paddingVertical: 18,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 14,
+                }}>
+                <View
+                  style={{
+                    width: 48,
+                    height: 48,
+                    borderRadius: 16,
+                    backgroundColor: theme.glassStrong,
+                    borderWidth: 1,
+                    borderColor: theme.border,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <FolderOpen size={22} color={theme.text} />
+                </View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 16.5, fontWeight: '800', letterSpacing: -0.2}}>
+                    Load Local File
+                  </Text>
+                  <Text style={{color: theme.muted, fontSize: 12.5, marginTop: 2}}>
+                    Play .mp4, .mkv, or .webm from device storage
+                  </Text>
+                </View>
+                <ChevronRight size={19} color={theme.muted} />
               </GlassSurface>
             </AnimatedPressable>
           </Animated.View>
-        ) : null}
+        )}
 
         {/* Continue Watching */}
         {latestResume ? (
@@ -609,11 +718,25 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 keyExtractor={(p, idx) => `${p.link}_${idx}`}
                 showsHorizontalScrollIndicator={false}
                 removeClippedSubviews
-                initialNumToRender={4}
-                maxToRenderPerBatch={4}
-                windowSize={5}
+                initialNumToRender={5}
+                maxToRenderPerBatch={6}
+                windowSize={7}
                 style={{marginHorizontal: -18}}
                 contentContainerStyle={{paddingHorizontal: 18, gap: 13}}
+                ListFooterComponent={
+                  <SeeAllRailCard
+                    label="See all"
+                    count={posts.length}
+                    onPress={() =>
+                      onOpenGrid({
+                        title: cat.title,
+                        filter: cat.filter,
+                        provider: activeProviderValue,
+                        posts,
+                      })
+                    }
+                  />
+                }
                 renderItem={({item: p}) => (
                   <PosterCard
                     title={p.title}
@@ -629,6 +752,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                         title: p.title,
                       })
                     }
+                    onLongPress={() =>
+                      openCardPreview({
+                        title: p.title,
+                        poster: p.image,
+                        subtitle: p.year || p.tag,
+                        rating: p.rating,
+                        link: p.link,
+                        provider: p.provider || activeProviderValue,
+                      })
+                    }
                   />
                 )}
               />
@@ -636,8 +769,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           );
         })}
 
-        {/* Trending Top 10 */}
-        {top10Movies.length > 0 ? (
+        {/* Trending Top 10 (only shown when activeProvider connected) */}
+        {activeProvider && top10Movies.length > 0 ? (
           <View style={{marginTop: 30}}>
             <View
               style={{
@@ -649,9 +782,26 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <Text style={{color: theme.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.3}}>
                 Trending Top 10
               </Text>
-              <Text style={{color: theme.muted, fontSize: 12.5, fontWeight: '600'}}>
-                Tap to search
-              </Text>
+              <Pressable
+                onPress={() =>
+                  onOpenGrid({
+                    title: 'Trending Top 10',
+                    filter: 'trending_top10',
+                    provider: '__discovery__',
+                    posts: top10Movies.map(m => ({
+                      title: m.title,
+                      link: m.id,
+                      image: m.poster || '',
+                      provider: '__discovery__',
+                      year: m.year,
+                      rating: m.rating,
+                    })),
+                  })
+                }>
+                <Text style={{color: theme.muted, fontSize: 13.5, fontWeight: '600'}}>
+                  See all
+                </Text>
+              </Pressable>
             </View>
             <FlatList
               horizontal
@@ -659,15 +809,45 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               keyExtractor={item => item.id}
               showsHorizontalScrollIndicator={false}
               removeClippedSubviews
-              initialNumToRender={4}
-              maxToRenderPerBatch={4}
-              windowSize={5}
+              initialNumToRender={5}
+              maxToRenderPerBatch={6}
+              windowSize={7}
               style={{marginHorizontal: -18}}
               contentContainerStyle={{paddingHorizontal: 18, gap: 10}}
+              ListFooterComponent={
+                <SeeAllRailCard
+                  label="See all"
+                  count={top10Movies.length}
+                  onPress={() =>
+                    onOpenGrid({
+                      title: 'Trending Top 10',
+                      filter: 'trending_top10',
+                      provider: '__discovery__',
+                      posts: top10Movies.map(m => ({
+                        title: m.title,
+                        link: m.id,
+                        image: m.poster || '',
+                        provider: '__discovery__',
+                        year: m.year,
+                        rating: m.rating,
+                      })),
+                    })
+                  }
+                />
+              }
               renderItem={({item, index: idx}) => (
                 <AnimatedPressable
                   scaleTo={0.96}
                   onPress={() => onSearchTitle(item.title)}
+                  onLongPress={() =>
+                    openCardPreview({
+                      title: item.title,
+                      poster: item.poster,
+                      subtitle: item.year,
+                      rating: item.rating,
+                      isDiscovery: true,
+                    })
+                  }
                   style={{flexDirection: 'row', alignItems: 'flex-end', width: 146}}>
                   <Text
                     style={{
@@ -687,6 +867,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       image={item.poster}
                       rating={item.rating}
                       onPress={() => onSearchTitle(item.title)}
+                      onLongPress={() =>
+                        openCardPreview({
+                          title: item.title,
+                          poster: item.poster,
+                          subtitle: item.year,
+                          rating: item.rating,
+                          isDiscovery: true,
+                        })
+                      }
                     />
                   </View>
                 </AnimatedPressable>
@@ -695,23 +884,72 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </View>
         ) : null}
 
-        {/* Trending Anime */}
-        {(chip === 'All' || chip === 'Anime') && animeTrending.length > 0 ? (
+        {/* Trending Anime (only shown when activeProvider connected) */}
+        {activeProvider && (chip === 'All' || chip === 'Anime') && animeTrending.length > 0 ? (
           <View style={{marginTop: 30}}>
-            <Text style={{color: theme.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.3, marginBottom: 12}}>
-              Trending Anime
-            </Text>
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'baseline',
+                marginBottom: 12,
+              }}>
+              <Text style={{color: theme.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.3}}>
+                Trending Anime
+              </Text>
+              <Pressable
+                onPress={() =>
+                  onOpenGrid({
+                    title: 'Trending Anime',
+                    filter: 'anime_trending',
+                    provider: '__discovery__',
+                    posts: animeTrending.map(a => ({
+                      title: a.title,
+                      link: a.id,
+                      image: a.poster || '',
+                      provider: '__discovery__',
+                      year: a.year,
+                      rating: a.rating,
+                    })),
+                  })
+                }>
+                <Text style={{color: theme.muted, fontSize: 13.5, fontWeight: '600'}}>
+                  See all
+                </Text>
+              </Pressable>
+            </View>
             <FlatList
               horizontal
               data={animeTrending}
               keyExtractor={a => a.id}
               showsHorizontalScrollIndicator={false}
               removeClippedSubviews
-              initialNumToRender={4}
-              maxToRenderPerBatch={4}
-              windowSize={5}
+              initialNumToRender={5}
+              maxToRenderPerBatch={6}
+              windowSize={7}
               style={{marginHorizontal: -18}}
               contentContainerStyle={{paddingHorizontal: 18, gap: 13}}
+              ListFooterComponent={
+                <SeeAllRailCard
+                  label="See all"
+                  count={animeTrending.length}
+                  onPress={() =>
+                    onOpenGrid({
+                      title: 'Trending Anime',
+                      filter: 'anime_trending',
+                      provider: '__discovery__',
+                      posts: animeTrending.map(a => ({
+                        title: a.title,
+                        link: a.id,
+                        image: a.poster || '',
+                        provider: '__discovery__',
+                        year: a.year,
+                        rating: a.rating,
+                      })),
+                    })
+                  }
+                />
+              }
               renderItem={({item: a}) => (
                 <PosterCard
                   title={a.title}
@@ -719,6 +957,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   rating={a.rating}
                   subtitle={a.year}
                   onPress={() => onSearchTitle(a.title)}
+                  onLongPress={() =>
+                    openCardPreview({
+                      title: a.title,
+                      poster: a.poster,
+                      subtitle: a.year,
+                      rating: a.rating,
+                      isDiscovery: true,
+                    })
+                  }
                 />
               )}
             />
@@ -731,20 +978,69 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           if (items.length === 0) return null;
           return (
             <View key={col.id} style={{marginTop: 30}}>
-              <Text style={{color: theme.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.3, marginBottom: 12}}>
-                {col.name}
-              </Text>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'baseline',
+                  marginBottom: 12,
+                }}>
+                <Text style={{color: theme.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.3}}>
+                  {col.name}
+                </Text>
+                <Pressable
+                  onPress={() =>
+                    onOpenGrid({
+                      title: col.name,
+                      filter: col.id,
+                      provider: '__collection__',
+                      posts: items.map(s => ({
+                        title: s.title,
+                        link: s.link,
+                        image: s.poster || '',
+                        provider: s.provider,
+                        year: s.year,
+                        rating: s.rating,
+                      })),
+                    })
+                  }>
+                  <Text style={{color: theme.muted, fontSize: 13.5, fontWeight: '600'}}>
+                    See all
+                  </Text>
+                </Pressable>
+              </View>
               <FlatList
                 horizontal
                 data={items}
                 keyExtractor={item => item.link}
                 showsHorizontalScrollIndicator={false}
                 removeClippedSubviews
-                initialNumToRender={4}
-                maxToRenderPerBatch={4}
-                windowSize={5}
+                initialNumToRender={5}
+                maxToRenderPerBatch={6}
+                windowSize={7}
                 style={{marginHorizontal: -18}}
                 contentContainerStyle={{paddingHorizontal: 18, gap: 13}}
+                ListFooterComponent={
+                  <SeeAllRailCard
+                    label="See all"
+                    count={items.length}
+                    onPress={() =>
+                      onOpenGrid({
+                        title: col.name,
+                        filter: col.id,
+                        provider: '__collection__',
+                        posts: items.map(s => ({
+                          title: s.title,
+                          link: s.link,
+                          image: s.poster || '',
+                          provider: s.provider,
+                          year: s.year,
+                          rating: s.rating,
+                        })),
+                      })
+                    }
+                  />
+                }
                 renderItem={({item}) => (
                   <PosterCard
                     title={item.title}
@@ -758,6 +1054,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                         provider: item.provider,
                         poster: item.poster,
                         title: item.title,
+                      })
+                    }
+                    onLongPress={() =>
+                      openCardPreview({
+                        title: item.title,
+                        poster: item.poster,
+                        subtitle: item.year,
+                        rating: item.rating,
+                        link: item.link,
+                        provider: item.provider,
                       })
                     }
                   />
@@ -837,6 +1143,153 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </View>
         </View>
       </Modal>
+
+      {/* Hold-to-Preview Quick Peek Modal */}
+      <Modal
+        visible={Boolean(previewItem)}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setPreviewItem(null)}>
+        <Pressable
+          onPress={() => setPreviewItem(null)}
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(0,0,0,0.72)',
+            justifyContent: 'center',
+            paddingHorizontal: 26,
+          }}>
+          {previewItem ? (
+            <GlassSurface strong radius={28} style={{backgroundColor: theme.sheet, padding: 18, gap: 14}}>
+              <View style={{flexDirection: 'row', gap: 14, alignItems: 'center'}}>
+                {previewItem.poster ? (
+                  <Image
+                    source={{uri: previewItem.poster}}
+                    style={{width: 82, height: 120, borderRadius: 16}}
+                  />
+                ) : (
+                  <View
+                    style={{
+                      width: 82,
+                      height: 120,
+                      borderRadius: 16,
+                      backgroundColor: theme.glass,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                    <Film size={24} color={theme.muted} />
+                  </View>
+                )}
+                <View style={{flex: 1, gap: 5}}>
+                  <Text numberOfLines={2} style={{color: theme.text, fontSize: 19, fontWeight: '800'}}>
+                    {previewItem.title}
+                  </Text>
+                  <Text style={{color: theme.muted, fontSize: 13}}>
+                    {[previewItem.subtitle, previewItem.rating ? `★ ${previewItem.rating}` : '']
+                      .filter(Boolean)
+                      .join(' · ') || 'Preview title'}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={{flexDirection: 'row', gap: 10}}>
+                <AnimatedPressable
+                  scaleTo={0.96}
+                  onPress={() => {
+                    const current = previewItem;
+                    setPreviewItem(null);
+                    if (current.isDiscovery) {
+                      onSearchTitle(current.title);
+                    } else if (current.link && current.provider) {
+                      onOpenTitle({
+                        link: current.link,
+                        provider: current.provider,
+                        poster: current.poster,
+                        title: current.title,
+                      });
+                    }
+                  }}
+                  style={{
+                    flex: 1,
+                    height: 46,
+                    borderRadius: 23,
+                    backgroundColor: theme.navActiveBg,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexDirection: 'row',
+                    gap: 8,
+                  }}>
+                  <Play size={16} color={theme.navActiveText} fill={theme.navActiveText} />
+                  <Text style={{color: theme.navActiveText, fontWeight: '800', fontSize: 14}}>
+                    {previewItem.isDiscovery ? 'Search Title' : 'Open Title'}
+                  </Text>
+                </AnimatedPressable>
+                <Pressable
+                  onPress={() => setPreviewItem(null)}
+                  style={{
+                    height: 46,
+                    paddingHorizontal: 18,
+                    borderRadius: 23,
+                    backgroundColor: theme.glass,
+                    borderWidth: 1,
+                    borderColor: theme.border,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <Text style={{color: theme.text, fontWeight: '700'}}>Close</Text>
+                </Pressable>
+              </View>
+            </GlassSurface>
+          ) : null}
+        </Pressable>
+      </Modal>
     </AmbientCanvas>
+  );
+};
+
+const SeeAllRailCard: React.FC<{
+  label: string;
+  count: number;
+  onPress: () => void;
+}> = ({label, count, onPress}) => {
+  const theme = useLumeoTheme();
+  return (
+    <AnimatedPressable
+      scaleTo={0.95}
+      onPress={onPress}
+      style={{
+        width: 112,
+        aspectRatio: 2 / 3,
+      }}>
+      <GlassSurface
+        radius={18}
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          paddingHorizontal: 10,
+          gap: 10,
+        }}>
+        <View
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: 22,
+            backgroundColor: theme.navActiveBg,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}>
+          <ArrowRight size={20} color={theme.navActiveText} strokeWidth={2.5} />
+        </View>
+        <View style={{alignItems: 'center'}}>
+          <Text style={{color: theme.text, fontSize: 13.5, fontWeight: '800'}}>
+            {label}
+          </Text>
+          <Text style={{color: theme.muted, fontSize: 11, fontWeight: '600', marginTop: 2}}>
+            {count}+ items
+          </Text>
+        </View>
+      </GlassSurface>
+    </AnimatedPressable>
   );
 };

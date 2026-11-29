@@ -19,6 +19,7 @@ interface CatalogGridScreenProps {
   initialPosts?: Post[];
   onBack: () => void;
   onOpenTitle: (params: {link: string; provider: string; poster?: string; title?: string}) => void;
+  onSearchTitle?: (query: string) => void;
 }
 
 export const CatalogGridScreen: React.FC<CatalogGridScreenProps> = ({
@@ -28,6 +29,7 @@ export const CatalogGridScreen: React.FC<CatalogGridScreenProps> = ({
   initialPosts = [],
   onBack,
   onOpenTitle,
+  onSearchTitle,
 }) => {
   const theme = useLumeoTheme();
   const insets = useSafeAreaInsets();
@@ -37,8 +39,10 @@ export const CatalogGridScreen: React.FC<CatalogGridScreenProps> = ({
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [activeFilter, setActiveFilter] = useState<string>('All');
+  const isVirtualList = provider.startsWith('__');
 
   useEffect(() => {
+    if (isVirtualList) return;
     if (initialPosts.length > 0 && page === 1) return;
     if (!provider) return;
     setLoading(true);
@@ -48,7 +52,7 @@ export const CatalogGridScreen: React.FC<CatalogGridScreenProps> = ({
         setPosts(prev => (page === 1 ? next : [...prev, ...next]));
       })
       .finally(() => setLoading(false));
-  }, [provider, filter, page, initialPosts.length]);
+  }, [provider, filter, page, initialPosts.length, isVirtualList]);
 
   const filteredPosts = useMemo(() => {
     let list = [...posts];
@@ -117,7 +121,7 @@ export const CatalogGridScreen: React.FC<CatalogGridScreenProps> = ({
         contentContainerStyle={{paddingHorizontal: 18, paddingBottom: 110, gap: 16}}
         columnWrapperStyle={{gap: 12}}
         onEndReached={() => {
-          if (!loading && posts.length >= 10) setPage(p => p + 1);
+          if (!isVirtualList && !loading && posts.length >= 10) setPage(p => p + 1);
         }}
         onEndReachedThreshold={0.5}
         ListFooterComponent={
@@ -132,14 +136,18 @@ export const CatalogGridScreen: React.FC<CatalogGridScreenProps> = ({
               rating={item.rating}
               subtitle={item.year}
               watched={isWatched(item.link)}
-              onPress={() =>
-                onOpenTitle({
-                  link: item.link,
-                  provider: item.provider || provider,
-                  poster: item.image,
-                  title: item.title,
-                })
-              }
+              onPress={() => {
+                if ((item.provider || provider) === '__discovery__') {
+                  onSearchTitle?.(item.title);
+                } else {
+                  onOpenTitle({
+                    link: item.link,
+                    provider: item.provider || provider,
+                    poster: item.image,
+                    title: item.title,
+                  });
+                }
+              }}
             />
           </View>
         )}

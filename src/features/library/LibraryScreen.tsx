@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {
   Image,
   Modal,
@@ -20,6 +20,7 @@ import {PosterCard} from '../../design-system/components/PosterCard';
 import {showToast} from '../../design-system/components/ToastHost';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
 import {useLibraryStore} from '../../engine/library/libraryStore';
+import {fetchTrendingTop10} from '../../engine/metadata/publicMetadata';
 import {NonIntrusiveBanner} from '../ads/adManager';
 
 interface LibraryScreenProps {
@@ -48,6 +49,22 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
   const [showNewCol, setShowNewCol] = useState(false);
   const [colName, setColName] = useState('');
   const [pinHome, setPinHome] = useState(true);
+  const [stackPosters, setStackPosters] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (saved.length > 0 || stackPosters.length >= 3) return;
+    let cancelled = false;
+    fetchTrendingTop10('movie')
+      .then(items => {
+        if (cancelled) return;
+        const urls = items.map(i => i.poster).filter((u): u is string => Boolean(u)).slice(0, 3);
+        if (urls.length > 0) setStackPosters(urls);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [saved.length, stackPosters.length]);
 
   const handleCreate = () => {
     if (!colName.trim()) return;
@@ -125,7 +142,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
         {tab === 'all' ? (
           saved.length === 0 ? (
             <Animated.View entering={FadeInDown.duration(340)} style={{alignItems: 'center', marginTop: 54, paddingHorizontal: 20}}>
-              {/* Fanned 3-card empty stack matching movie app.html */}
+              {/* Fanned 3-card empty stack with real movie posters */}
               <View style={{width: 240, height: 170, position: 'relative', marginBottom: 22, alignItems: 'center'}}>
                 <View
                   style={{
@@ -135,13 +152,17 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                     width: 96,
                     height: 142,
                     borderRadius: 16,
+                    overflow: 'hidden',
                     backgroundColor: theme.glass,
                     borderWidth: 1,
                     borderColor: theme.border,
                     transform: [{rotate: '-11deg'}],
                     opacity: 0.72,
-                  }}
-                />
+                  }}>
+                  {stackPosters[1] ? (
+                    <Image source={{uri: stackPosters[1]}} style={{width: '100%', height: '100%', opacity: 0.72}} resizeMode="cover" />
+                  ) : null}
+                </View>
                 <View
                   style={{
                     position: 'absolute',
@@ -150,13 +171,17 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                     width: 96,
                     height: 142,
                     borderRadius: 16,
+                    overflow: 'hidden',
                     backgroundColor: theme.glass,
                     borderWidth: 1,
                     borderColor: theme.border,
                     transform: [{rotate: '11deg'}],
                     opacity: 0.72,
-                  }}
-                />
+                  }}>
+                  {stackPosters[2] ? (
+                    <Image source={{uri: stackPosters[2]}} style={{width: '100%', height: '100%', opacity: 0.72}} resizeMode="cover" />
+                  ) : null}
+                </View>
                 <View
                   style={{
                     position: 'absolute',
@@ -164,12 +189,16 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                     width: 102,
                     height: 150,
                     borderRadius: 18,
+                    overflow: 'hidden',
                     backgroundColor: theme.glassStrong,
                     borderWidth: 1,
                     borderColor: theme.topHighlight,
                     zIndex: 2,
-                  }}
-                />
+                  }}>
+                  {stackPosters[0] ? (
+                    <Image source={{uri: stackPosters[0]}} style={{width: '100%', height: '100%', opacity: 0.88}} resizeMode="cover" />
+                  ) : null}
+                </View>
                 <View
                   style={{
                     position: 'absolute',

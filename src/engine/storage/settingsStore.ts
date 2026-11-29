@@ -60,6 +60,17 @@ export const settingsStorage = {
   setExternalDownloader: (v: boolean) => appStorage.setBool('lumeo.extDownloader', v),
 
   // Player & Language Memory
+  getPlaybackSpeed: () => appStorage.getNumber('lumeo.playbackSpeed', 1.0),
+  setPlaybackSpeed: (v: number) => appStorage.setNumber('lumeo.playbackSpeed', v),
+  isAskLocalFileFirst: () => appStorage.getBool('lumeo.askLocalFirst', false),
+  setAskLocalFileFirst: (v: boolean) => appStorage.setBool('lumeo.askLocalFirst', v),
+  getFollowedCheckInterval: () =>
+    (appStorage.getString('lumeo.followInterval') as 'manual' | '6h' | '12h' | '24h') || '12h',
+  setFollowedCheckInterval: (v: 'manual' | '6h' | '12h' | '24h') =>
+    appStorage.setString('lumeo.followInterval', v),
+  getLastFollowedCheckAt: () => Number(appStorage.getString('lumeo.lastFollowCheck') || '0'),
+  setLastFollowedCheckAt: (ts: number) =>
+    appStorage.setString('lumeo.lastFollowCheck', String(ts)),
   getPreferredAudioLang: () => appStorage.getString('lumeo.prefAudio') || 'auto',
   setPreferredAudioLang: (v: string) => appStorage.setString('lumeo.prefAudio', v),
   getPreferredSubLang: () => appStorage.getString('lumeo.prefSub') || 'off',

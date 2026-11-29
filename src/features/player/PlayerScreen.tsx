@@ -15,12 +15,14 @@ import {
 } from 'react-native';
 import {Gesture, GestureDetector} from 'react-native-gesture-handler';
 import Animated, {
+  Easing,
   FadeIn,
   FadeOut,
   SlideInRight,
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
+  withRepeat,
   withTiming,
 } from 'react-native-reanimated';
 import Video, {
@@ -70,6 +72,7 @@ import {GlassSurface} from '../../design-system/components/GlassSurface';
 import {showToast} from '../../design-system/components/ToastHost';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
 import {castService} from '../../engine/cast/castService';
+import {useDownloadStore} from '../../engine/downloader/downloadStore';
 import {useLibraryStore} from '../../engine/library/libraryStore';
 import {
   getTitlePlayerPrefs,
@@ -201,6 +204,12 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
   const showRemaining = settingsStorage.isShowRemainingTime();
   const prefAudioLang = settingsStorage.getPreferredAudioLang();
   const prefSubLang = settingsStorage.getPreferredSubLang();
+  const swipeEnabled = settingsStorage.isSwipeGesturesEnabled();
+  const autoRotateEnabled = settingsStorage.isAutoRotatePlayer();
+  const volumeBoost = settingsStorage.isVolumeBoostEnabled();
+  const ambientGlow = settingsStorage.isAmbientGlowEnabled();
+  const notifControls = settingsStorage.isNotificationControlsEnabled();
+  const subStyle = useMemo(() => settingsStorage.getSubtitleStyle(), []);
 
   // Direct fullscreen landscape by default (real Vega player flow)
   const [landscape, setLandscape] = useState(savedPrefs.orientation !== 'portrait');
@@ -212,7 +221,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
   const [fitMode, setFitMode] = useState<VideoFitMode>(
     savedPrefs.fitMode || settingsStorage.getDefaultFitMode(),
   );
-  const [speed, setSpeed] = useState(1.0);
+  const [speed, setSpeed] = useState(() => settingsStorage.getPlaybackSpeed());
   const [position, setPosition] = useState(initialPosition);
   const [duration, setDuration] = useState(0);
   const [controlsVisible, setControlsVisible] = useState(true);
@@ -259,20 +268,64 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
   const scrubStartRef = useRef(0);
   const scrubActiveRef = useRef(false);
 
+  const winWSV = useSharedValue(winW);
+  const durationSV = useSharedValue(duration);
+  const swipeEnabledSV = useSharedValue(swipeEnabled);
+  const lockedSV = useSharedValue(locked);
   const longPressOpacity = useSharedValue(0);
+  const loaderSpin = useSharedValue(0);
+
+  useEffect(() => {
+    winWSV.value = winW;
+  }, [winW, winWSV]);
+
+  useEffect(() => {
+    durationSV.value = duration;
+  }, [duration, durationSV]);
+
+  useEffect(() => {
+    swipeEnabledSV.value = swipeEnabled;
+  }, [swipeEnabled, swipeEnabledSV]);
+
+  useEffect(() => {
+    lockedSV.value = locked;
+  }, [locked, lockedSV]);
+
+  useEffect(() => {
+    if (loading) {
+      loaderSpin.value = 0;
+      loaderSpin.value = withRepeat(
+        withTiming(360, {duration: 1400, easing: Easing.linear}),
+        -1,
+        false,
+      );
+    } else {
+      loaderSpin.value = 0;
+    }
+  }, [loading, loaderSpin]);
+
+  const loaderRingStyle = useAnimatedStyle(() => ({
+    transform: [{rotate: `${loaderSpin.value}deg`}],
+  }));
 
   // Lock landscape & immersive bars on focus; restore portrait cleanly on leave
   useFocusEffect(
     useCallback(() => {
       try {
         navigation?.setOptions?.({
-          orientation: landscape ? 'landscape' : 'portrait_up',
+          orientation: autoRotateEnabled
+            ? 'all'
+            : landscape
+              ? 'landscape'
+              : 'portrait_up',
           statusBarHidden: true,
           navigationBarHidden: true,
         });
       } catch {}
       try {
-        if (landscape) {
+        if (autoRotateEnabled) {
+          Orientation?.unlockAllOrientations?.();
+        } else if (landscape) {
           Orientation?.lockToLandscape?.();
         } else {
           Orientation?.lockToPortrait?.();
@@ -292,7 +345,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
           NavigationBar?.setVisibilityAsync?.('visible').catch(() => {});
         } catch {}
       };
-    }, [landscape, navigation]),
+    }, [landscape, autoRotateEnabled, navigation]),
   );
 
   // Clean Android hardware back button handling
@@ -317,27 +370,102 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
     return () => sub.remove();
   }, [guideStep, activeDrawer, locked, onBack]);
 
-  // Fetch streams
+  // Fetch streams (supports local device files, Ask Local File First, Always Cast, & External Player)
   useEffect(() => {
+    let cancelled = false;
     setLoading(true);
     setVideoCrashFallback(false);
     setSelectedSrv(0);
-    providerManager
-      .getStreams({providerValue: provider, link: episodeLink, type})
-      .then(list => {
+
+    const resolveStreams = async () => {
+      try {
+        // Direct local video file (picked via Load Local File or offline path)
+        if (
+          provider === 'local' ||
+          episodeLink.startsWith('file://') ||
+          episodeLink.startsWith('content://')
+        ) {
+          const ext = /\.m3u8(\?|$)/i.test(episodeLink)
+            ? 'm3u8'
+            : /\.mpd(\?|$)/i.test(episodeLink)
+              ? 'mpd'
+              : 'mp4';
+          if (!cancelled) {
+            setStreams([
+              {
+                server: 'Local Device File',
+                link: episodeLink,
+                type: ext,
+                quality: 'Local',
+              },
+            ]);
+          }
+          return;
+        }
+
+        // Ask Local File First: prefer downloaded offline copy if already finished
+        let localMatchStream: Stream | null = null;
+        if (settingsStorage.isAskLocalFileFirst()) {
+          const offlineTask = useDownloadStore
+            .getState()
+            .items.find(
+              t =>
+                t.status === 'completed' &&
+                t.filePath &&
+                (t.link === episodeLink || t.title.toLowerCase() === title.toLowerCase()),
+            );
+          if (offlineTask?.filePath) {
+            const localUri = offlineTask.filePath.startsWith('file://') || offlineTask.filePath.startsWith('content://')
+              ? offlineTask.filePath
+              : `file://${offlineTask.filePath}`;
+            localMatchStream = {
+              server: 'Downloaded Copy (Offline)',
+              link: localUri,
+              type: offlineTask.streamType || 'mp4',
+              quality: offlineTask.quality || 'Offline',
+            };
+          }
+        }
+
+        const list = localMatchStream
+          ? [localMatchStream]
+          : await providerManager.getStreams({providerValue: provider, link: episodeLink, type});
+        if (cancelled) return;
+
         const excluded = settingsStorage.getExcludedQualities();
         const filtered = list.filter(
           s => !excluded.some(q => (s.quality || '').includes(q.replace('p', ''))),
         );
         const finalStreams = filtered.length > 0 ? filtered : list;
         setStreams(finalStreams);
+
         if (settingsStorage.isExternalPlayer() && finalStreams[0]?.link) {
           void Linking.openURL(finalStreams[0].link).catch(() => {});
+        } else if (settingsStorage.isAlwaysCastEnabled() && finalStreams[0]?.link) {
+          void castService
+            .playOnGoogleCast({
+              url: finalStreams[0].link,
+              title: episodeTitle ? `${title} · ${episodeTitle}` : title,
+              poster,
+            })
+            .catch(() => {});
         }
-      })
-      .catch((e: any) => showToast(e?.message || 'Failed to resolve stream'))
-      .finally(() => setLoading(false));
-  }, [provider, episodeLink, type]);
+      } catch (e: any) {
+        if (!cancelled) {
+          showToast(e?.message || 'Failed to resolve stream');
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void resolveStreams();
+    return () => {
+      cancelled = true;
+    };
+  }, [provider, episodeLink, type, title, episodeTitle, poster]);
 
   // Auto-hide controls after 4.5s
   const resetControlsTimer = useCallback(() => {
@@ -525,16 +653,21 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
     [handleSeek],
   );
 
-  // RNGH Unified Gesture System on Video Overlay
+  // RNGH Unified Gesture System on Video Overlay (worklet-safe with SharedValues)
+  const toggleControlsFromWorklet = useCallback(() => {
+    setControlsVisible(v => !v);
+  }, []);
+
   const singleTap = useMemo(
     () =>
       Gesture.Tap()
         .maxDuration(240)
         .onEnd(() => {
-          if (locked) return;
-          runOnJS(setControlsVisible)(!controlsVisible);
+          'worklet';
+          if (lockedSV.value) return;
+          runOnJS(toggleControlsFromWorklet)();
         }),
-    [locked, controlsVisible],
+    [lockedSV, toggleControlsFromWorklet],
   );
 
   const doubleTap = useMemo(
@@ -543,11 +676,12 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
         .numberOfTaps(2)
         .maxDuration(260)
         .onEnd(e => {
-          if (locked) return;
-          const delta = e.x < winWRef.current / 2 ? -seekStep : seekStep;
+          'worklet';
+          if (lockedSV.value) return;
+          const delta = e.x < winWSV.value / 2 ? -seekStep : seekStep;
           runOnJS(triggerRippleSeek)(delta);
         }),
-    [locked, seekStep, triggerRippleSeek],
+    [lockedSV, winWSV, seekStep, triggerRippleSeek],
   );
 
   const longPressScrub = useMemo(
@@ -555,22 +689,26 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
       Gesture.Pan()
         .activateAfterLongPress(320)
         .onStart(() => {
-          if (locked) return;
+          'worklet';
+          if (lockedSV.value) return;
           longPressOpacity.value = withTiming(1, {duration: 150});
           runOnJS(startLongScrub)();
         })
         .onUpdate(e => {
-          if (locked) return;
+          'worklet';
+          if (lockedSV.value) return;
           runOnJS(updateLongScrub)(e.translationX);
         })
         .onEnd(e => {
+          'worklet';
           longPressOpacity.value = withTiming(0, {duration: 160});
-          if (!locked) runOnJS(commitLongScrub)(e.translationX);
+          if (!lockedSV.value) runOnJS(commitLongScrub)(e.translationX);
         })
         .onFinalize(() => {
+          'worklet';
           longPressOpacity.value = withTiming(0, {duration: 160});
         }),
-    [locked, longPressOpacity, startLongScrub, updateLongScrub, commitLongScrub],
+    [lockedSV, longPressOpacity, startLongScrub, updateLongScrub, commitLongScrub],
   );
 
   const verticalSwipe = useMemo(
@@ -579,17 +717,20 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
         .activeOffsetY([-16, 16])
         .failOffsetX([-20, 20])
         .onStart(e => {
-          if (locked || !settingsStorage.isSwipeGesturesEnabled()) return;
+          'worklet';
+          if (lockedSV.value || !swipeEnabledSV.value) return;
           runOnJS(beginEdgeSwipe)(e.x);
         })
         .onUpdate(e => {
-          if (locked || !settingsStorage.isSwipeGesturesEnabled()) return;
+          'worklet';
+          if (lockedSV.value || !swipeEnabledSV.value) return;
           runOnJS(moveEdgeSwipe)(e.translationY);
         })
         .onFinalize(() => {
+          'worklet';
           runOnJS(endEdgeSwipe)();
         }),
-    [locked, beginEdgeSwipe, moveEdgeSwipe, endEdgeSwipe],
+    [lockedSV, swipeEnabledSV, beginEdgeSwipe, moveEdgeSwipe, endEdgeSwipe],
   );
 
   const composedGesture = useMemo(
@@ -605,15 +746,15 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
   // Horizontal drag on timeline seekbar
   const seekBarPan = useMemo(
     () =>
-      Gesture.Pan()
-        .onUpdate(e => {
-          const trackW = Math.max(100, winWRef.current - 52);
-          const ratio = Math.max(0, Math.min(1, e.x / trackW));
-          if (durationRef.current > 0) {
-            runOnJS(handleSeek)(ratio * durationRef.current);
-          }
-        }),
-    [handleSeek],
+      Gesture.Pan().onUpdate(e => {
+        'worklet';
+        const trackW = Math.max(100, winWSV.value - 52);
+        const ratio = Math.max(0, Math.min(1, e.x / trackW));
+        if (durationSV.value > 0) {
+          runOnJS(handleSeek)(ratio * durationSV.value);
+        }
+      }),
+    [winWSV, durationSV, handleSeek],
   );
 
   const searchOpenSubtitles = async () => {
@@ -681,7 +822,23 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
 
       {/* Fullscreen Video Layer inside non-collapsable SurfaceView wrapper (prevents Fabric crash) */}
       <View collapsable={false} style={{flex: 1, backgroundColor: '#000000'}}>
-        {activeStream?.link && playableMediaUri && !videoCrashFallback ? (
+        {ambientGlow && poster ? (
+          <Image
+            source={{uri: poster}}
+            blurRadius={28}
+            resizeMode="cover"
+            resizeMethod="resize"
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              opacity: 0.28,
+            }}
+          />
+        ) : null}
+        {!loading && activeStream?.link && playableMediaUri && !videoCrashFallback ? (
           <VideoErrorBoundary onFail={() => setVideoCrashFallback(true)}>
             <Video
               key={`${activeStream.link}_${selectedSrv}`}
@@ -694,10 +851,21 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
               }}
               paused={paused || guideStep !== null}
               rate={speed}
+              volume={volumeBoost ? 1.5 : 1.0}
+              showNotificationControls={notifControls}
               resizeMode={resizeEnum}
               useTextureView={false}
               viewType={ViewType.SURFACE}
               progressUpdateInterval={1000}
+              subtitleStyle={
+                {
+                  fontSize: subStyle.fontSize,
+                  opacity: Math.max(0.2, subStyle.textOpacity / 100),
+                  paddingBottom: subStyle.bottomOffset,
+                  textColor: subStyle.textColor,
+                  edgeType: subStyle.edgeType.toLowerCase(),
+                } as any
+              }
               selectedAudioTrack={
                 selectedAudioIdx !== undefined
                   ? {type: SelectedTrackType.INDEX, value: String(selectedAudioIdx)}
@@ -786,10 +954,11 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             />
           ) : null}
 
-          {/* Stream Loading Spinner */}
+          {/* Animated Pre-Player Stream Resolving Stage */}
           {loading ? (
-            <View
-              pointerEvents="none"
+            <Animated.View
+              entering={FadeIn.duration(180)}
+              exiting={FadeOut.duration(180)}
               style={{
                 position: 'absolute',
                 top: 0,
@@ -798,14 +967,65 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                 bottom: 0,
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: 'rgba(0,0,0,0.42)',
-                gap: 10,
+                backgroundColor: 'rgba(8,9,14,0.86)',
+                gap: 16,
               }}>
-              <ActivityIndicator size="large" color="#FFFFFF" />
-              <Text style={{color: 'rgba(255,255,255,0.82)', fontSize: 13, fontWeight: '700'}}>
-                Resolving fastest stream...
-              </Text>
-            </View>
+              <Pressable
+                onPress={onBack}
+                style={{
+                  position: 'absolute',
+                  top: Math.max(insets.top + 8, 18),
+                  left: Math.max(insets.left + 12, 20),
+                  width: 42,
+                  height: 42,
+                  borderRadius: 21,
+                  backgroundColor: 'rgba(255,255,255,0.14)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <ArrowLeft size={20} color="#FFFFFF" />
+              </Pressable>
+
+              <View style={{width: 82, height: 82, alignItems: 'center', justifyContent: 'center'}}>
+                <Animated.View
+                  style={[
+                    {
+                      position: 'absolute',
+                      width: 82,
+                      height: 82,
+                      borderRadius: 41,
+                      borderWidth: 3,
+                      borderColor: 'rgba(255,255,255,0.14)',
+                      borderTopColor: theme.amberEnd,
+                      borderRightColor: theme.amberStart,
+                    },
+                    loaderRingStyle,
+                  ]}
+                />
+                <View
+                  style={{
+                    width: 54,
+                    height: 54,
+                    borderRadius: 27,
+                    backgroundColor: 'rgba(255,255,255,0.1)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <Clock size={24} color="#FFFFFF" />
+                </View>
+              </View>
+
+              <View style={{alignItems: 'center', gap: 4, paddingHorizontal: 28}}>
+                <Text numberOfLines={1} style={{color: '#FFFFFF', fontSize: 17, fontWeight: '800', letterSpacing: -0.3}}>
+                  {title}
+                </Text>
+                <Text style={{color: 'rgba(255,255,255,0.72)', fontSize: 13, fontWeight: '600'}}>
+                  {provider === 'local'
+                    ? 'Preparing local media file...'
+                    : 'Resolving fastest server & stream...'}
+                </Text>
+              </View>
+            </Animated.View>
           ) : null}
 
           {/* Error / External Player Fallback */}

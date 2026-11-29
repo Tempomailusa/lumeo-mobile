@@ -13,7 +13,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import LinearGradient from 'react-native-linear-gradient';
-import {Check, Play, Plus} from 'lucide-react-native';
+import {Bookmark, Check, Play, Plus} from 'lucide-react-native';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
 import {useLumeoTheme} from '../ThemeProvider';
 import {settingsStorage} from '../../engine/storage/settingsStore';
@@ -239,6 +239,8 @@ const DeckCardLayer: React.FC<DeckCardLayerProps> = React.memo(
               {showSave && item.onToggleSave ? (
                 <AnimatedPressable
                   scaleTo={0.9}
+                  accessibilityRole="button"
+                  accessibilityLabel={item.saved ? 'Saved to library' : 'Save to library'}
                   onPress={() => {
                     if (settingsStorage.isHapticEnabled()) {
                       ReactNativeHapticFeedback.trigger('selection', {
@@ -249,21 +251,29 @@ const DeckCardLayer: React.FC<DeckCardLayerProps> = React.memo(
                     item.onToggleSave?.();
                   }}
                   style={{
-                    width: 44,
                     height: 44,
+                    paddingHorizontal: item.saved ? 14 : 0,
+                    minWidth: item.saved ? 84 : 44,
                     borderRadius: 22,
                     backgroundColor: item.saved
                       ? navActiveBg
                       : 'rgba(255,255,255,0.2)',
                     borderWidth: 1,
-                    borderColor: 'rgba(255,255,255,0.28)',
+                    borderColor: item.saved ? navActiveBg : 'rgba(255,255,255,0.32)',
+                    flexDirection: 'row',
                     alignItems: 'center',
                     justifyContent: 'center',
+                    gap: 5,
                   }}>
                   {item.saved ? (
-                    <Check size={18} color={navActiveText} strokeWidth={2.8} />
+                    <>
+                      <Check size={16} color={navActiveText} strokeWidth={2.8} />
+                      <Text style={{color: navActiveText, fontSize: 12.5, fontWeight: '800'}}>
+                        Saved
+                      </Text>
+                    </>
                   ) : (
-                    <Plus size={18} color="#FFFFFF" strokeWidth={2.5} />
+                    <Bookmark size={18} color="#FFFFFF" strokeWidth={2.2} />
                   )}
                 </AnimatedPressable>
               ) : null}

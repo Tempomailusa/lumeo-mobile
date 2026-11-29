@@ -40,10 +40,57 @@ export const ProfileLockModal: React.FC<ProfileLockModalProps> = ({
 
   const [pinTarget, setPinTarget] = useState<LumeoProfile | null>(null);
   const [pinInput, setPinInput] = useState('');
+  const [pinSetupTarget, setPinSetupTarget] = useState<LumeoProfile | null>(null);
+  const [setupPinInput, setSetupPinInput] = useState('');
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
   const [newKids, setNewKids] = useState(false);
   const [newPin, setNewPin] = useState('');
+
+  const handleToggleBiometric = async (next: boolean) => {
+    if (!next) {
+      setBiometricEnabled(false);
+      showToast('Biometric unlock disabled');
+      return;
+    }
+    try {
+      const hasHw = await LocalAuthentication.hasHardwareAsync();
+      if (!hasHw) {
+        showToast('Biometric hardware not available on this device');
+        return;
+      }
+      const enrolled = await LocalAuthentication.isEnrolledAsync();
+      if (!enrolled) {
+        showToast('Set up fingerprint or face unlock in Android Settings first');
+        return;
+      }
+      const res = await LocalAuthentication.authenticateAsync({
+        promptMessage: 'Confirm biometrics to enable Biometric Unlock',
+        cancelLabel: 'Cancel',
+        fallbackLabel: 'Use PIN',
+      });
+      if (res.success) {
+        setBiometricEnabled(true);
+        showToast('Biometric unlock enabled');
+      } else {
+        showToast('Biometric verification canceled');
+      }
+    } catch {
+      showToast('Could not verify biometrics');
+    }
+  };
+
+  const handleSaveCustomPin = () => {
+    if (!pinSetupTarget) return;
+    if (setupPinInput.length !== 4) {
+      showToast('Enter a 4-digit PIN');
+      return;
+    }
+    setProfilePin(pinSetupTarget.id, setupPinInput);
+    showToast(`PIN updated for ${pinSetupTarget.name}`);
+    setSetupPinInput('');
+    setPinSetupTarget(null);
+  };
 
   const handleSelectProfile = async (profile: LumeoProfile) => {
     if (!profile.pinHash) {
@@ -127,11 +174,19 @@ export const ProfileLockModal: React.FC<ProfileLockModalProps> = ({
           }}>
           <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14}}>
             <Text style={{color: theme.text, fontSize: 22, fontWeight: '800'}}>
-              {pinTarget ? `Enter PIN for ${pinTarget.name}` : creating ? 'New Profile' : 'Profiles & Lock'}
+              {pinTarget
+                ? `Enter PIN for ${pinTarget.name}`
+                : pinSetupTarget
+                  ? `${pinSetupTarget.pinHash ? 'Manage' : 'Set'} PIN · ${pinSetupTarget.name}`
+                  : creating
+                    ? 'New Profile'
+                    : 'Profiles & Lock'}
             </Text>
             <Pressable
               onPress={() => {
                 setPinTarget(null);
+                setPinSetupTarget(null);
+                setSetupPinInput('');
                 setCreating(false);
                 onClose();
               }}
@@ -172,6 +227,74 @@ export const ProfileLockModal: React.FC<ProfileLockModalProps> = ({
                 }}
               />
               <AmberButton label="Unlock Profile" onPress={confirmPin} />
+            </View>
+          ) : pinSetupTarget ? (
+            <View style={{gap: 14}}>
+              <Text style={{color: theme.muted, fontSize: 13}}>
+                Enter a 4-digit PIN to protect {pinSetupTarget.name} profile access.
+              </Text>
+              <TextInput
+                value={setupPinInput}
+                onChangeText={t => setSetupPinInput(t.replace(/[^0-9]/g, '').slice(0, 4))}
+                keyboardType="number-pad"
+                secureTextEntry
+                autoFocus
+                maxLength={4}
+                placeholder="Enter 4-digit PIN"
+                placeholderTextColor={theme.muted}
+                style={{
+                  height: 52,
+                  borderRadius: 18,
+                  paddingHorizontal: 16,
+                  backgroundColor: theme.glass,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                  color: theme.text,
+                  fontSize: 20,
+                  fontWeight: '700',
+                  letterSpacing: 8,
+                  textAlign: 'center',
+                }}
+              />
+              <AmberButton label="Save 4-Digit PIN" onPress={handleSaveCustomPin} />
+              <View style={{flexDirection: 'row', gap: 10}}>
+                {pinSetupTarget.pinHash ? (
+                  <Pressable
+                    onPress={() => {
+                      setProfilePin(pinSetupTarget.id, undefined);
+                      showToast(`PIN removed from ${pinSetupTarget.name}`);
+                      setSetupPinInput('');
+                      setPinSetupTarget(null);
+                    }}
+                    style={{
+                      flex: 1,
+                      height: 44,
+                      borderRadius: 22,
+                      backgroundColor: 'rgba(255,95,86,0.16)',
+                      borderWidth: 1,
+                      borderColor: theme.danger,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                    <Text style={{color: theme.danger, fontWeight: '700'}}>Remove PIN</Text>
+                  </Pressable>
+                ) : null}
+                <Pressable
+                  onPress={() => {
+                    setSetupPinInput('');
+                    setPinSetupTarget(null);
+                  }}
+                  style={{
+                    flex: 1,
+                    height: 44,
+                    borderRadius: 22,
+                    backgroundColor: theme.glassStrong,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <Text style={{color: theme.text, fontWeight: '700'}}>Back</Text>
+                </Pressable>
+              </View>
             </View>
           ) : creating ? (
             <View style={{gap: 14}}>
@@ -263,25 +386,22 @@ export const ProfileLockModal: React.FC<ProfileLockModalProps> = ({
                         </Text>
                       </View>
                       {p.pinHash ? <Lock size={16} color={theme.muted} /> : null}
-                      {!p.isKids && p.id === activeProfileId ? (
+                      {!p.isKids ? (
                         <Pressable
                           onPress={() => {
-                            if (p.pinHash) {
-                              setProfilePin(p.id, undefined);
-                              showToast('PIN removed');
-                            } else {
-                              setProfilePin(p.id, '1234');
-                              showToast('Default PIN 1234 set (tap again to clear)');
-                            }
+                            setSetupPinInput('');
+                            setPinSetupTarget(p);
                           }}
                           style={{
-                            paddingHorizontal: 10,
-                            paddingVertical: 5,
+                            paddingHorizontal: 11,
+                            paddingVertical: 6,
                             borderRadius: 12,
                             backgroundColor: theme.glassStrong,
+                            borderWidth: 1,
+                            borderColor: theme.border,
                           }}>
                           <Text style={{color: theme.text, fontSize: 11.5, fontWeight: '700'}}>
-                            {p.pinHash ? 'Clear PIN' : 'Set PIN'}
+                            {p.pinHash ? 'Manage PIN' : 'Set PIN'}
                           </Text>
                         </Pressable>
                       ) : null}
@@ -300,13 +420,18 @@ export const ProfileLockModal: React.FC<ProfileLockModalProps> = ({
                   borderRadius: 18,
                   backgroundColor: theme.glass,
                 }}>
-                <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
+                <View style={{flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1}}>
                   <Fingerprint size={20} color={theme.amberEnd} />
-                  <Text style={{color: theme.text, fontSize: 14.5, fontWeight: '700'}}>
-                    Biometric Unlock
-                  </Text>
+                  <View style={{flex: 1}}>
+                    <Text style={{color: theme.text, fontSize: 14.5, fontWeight: '700'}}>
+                      Biometric Unlock
+                    </Text>
+                    <Text style={{color: theme.muted, fontSize: 11.5}}>
+                      Require fingerprint or face unlock for protected profiles
+                    </Text>
+                  </View>
                 </View>
-                <GlassToggle value={biometricEnabled} onValueChange={setBiometricEnabled} />
+                <GlassToggle value={biometricEnabled} onValueChange={v => void handleToggleBiometric(v)} />
               </View>
 
               <Pressable
