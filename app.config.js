@@ -142,14 +142,14 @@ module.exports = () => {
       autolinking: {exclude: ['expo-splash-screen']},
       plugins,
       slug: 'lumeo',
-      version: '1.0.4',
+      version: '1.0.6',
       userInterfaceStyle: 'automatic',
       experiments: {
         reactCompiler: true,
       },
       android: {
         package: PACKAGE_NAME,
-        versionCode: 105,
+        versionCode: 106,
         permissions: [
           'FOREGROUND_SERVICE',
           'FOREGROUND_SERVICE_DATA_SYNC',

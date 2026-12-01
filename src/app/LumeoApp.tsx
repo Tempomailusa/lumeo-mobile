@@ -258,7 +258,10 @@ const LumeoShell: React.FC = () => {
   const idleModRef = React.useRef<typeof import('../engine/performance/idleWork') | null>(null);
 
   React.useEffect(() => {
-    BootSplash.hide({fade: false}).catch(() => {});
+    // Safety fallback in case splash overlay layout callback isn't fired within 350ms
+    const splashSafety = setTimeout(() => {
+      BootSplash.hide({fade: false}).catch(() => {});
+    }, 350);
     void import('./navigationBridge').then(m => {
       m.registerProviderNavigator(() => navRef.navigate('ProviderManager'));
     });
@@ -269,6 +272,7 @@ const LumeoShell: React.FC = () => {
       setTrailerModalComp(() => m.TrailerPlayerModal);
     });
     return () => {
+      clearTimeout(splashSafety);
       void import('./navigationBridge').then(m => m.registerProviderNavigator(null));
     };
   }, []);
@@ -318,9 +322,6 @@ const LumeoShell: React.FC = () => {
       <NavigationContainer
         ref={navRef}
         theme={navTheme}
-        onReady={() => {
-          BootSplash.hide({fade: false}).catch(() => {});
-        }}
         onStateChange={() => {
           try {
             const current = navRef.getCurrentRoute();
@@ -441,7 +442,22 @@ const LumeoShell: React.FC = () => {
       {TrailerModalComp ? <TrailerModalComp /> : null}
       <ToastHost />
       {showSplash ? (
-        <LumeoSplashOverlay onFinish={() => setShowSplash(false)} />
+        <LumeoSplashOverlay
+          onReady={() => {
+            BootSplash.hide({fade: false}).catch(() => {});
+          }}
+          onFinish={() => {
+            setShowSplash(false);
+            // Defer non-critical background loops until splash has cleanly exited for 60fps launch
+            setTimeout(() => {
+              extensionManager.startAutoUpdateLoop();
+              void checkFollowedShowsForUpdates(false);
+              if (ADS_ENABLED) {
+                mobileAds().initialize().catch(() => {});
+              }
+            }, 120);
+          }}
+        />
       ) : null}
     </>
   );
@@ -450,22 +466,24 @@ const LumeoShell: React.FC = () => {
 export default function LumeoApp() {
   useEffect(() => {
     appAnalytics.init();
-    void import('../engine/home/homePreloadService').then(m => m.startInitialHomePreload());
-    void (async () => {
-      await syncDohSettings();
-      if (settingsStorage.isWarpEnabled()) {
-        await syncWarpSettings();
-      } else {
-        await syncByeDpiSettings();
-      }
-    })();
-    extensionManager.startAutoUpdateLoop();
-    void checkFollowedShowsForUpdates(false);
+    // Stagger network preload & proxy bringup slightly so frame-0 splash logo animation stays at 60fps
+    const preloadTimer = setTimeout(() => {
+      void import('../engine/home/homePreloadService').then(m => m.startInitialHomePreload());
+    }, 240);
+    const networkTimer = setTimeout(() => {
+      void (async () => {
+        await syncDohSettings();
+        if (settingsStorage.isWarpEnabled()) {
+          await syncWarpSettings();
+        } else {
+          await syncByeDpiSettings();
+        }
+      })();
+    }, 320);
     const unsubNet = useDownloadStore.getState().initNetworkWatcher();
-    if (ADS_ENABLED) {
-      mobileAds().initialize().catch(() => {});
-    }
     return () => {
+      clearTimeout(preloadTimer);
+      clearTimeout(networkTimer);
       extensionManager.stopAutoUpdateLoop();
       unsubNet();
     };

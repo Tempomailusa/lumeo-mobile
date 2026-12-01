@@ -1,7 +1,9 @@
 import React, {useEffect, useState} from 'react';
 import {
   Image,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -355,41 +357,43 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
       </ScrollView>
 
       <Modal visible={showNewCol} transparent animationType="none" statusBarTranslucent onRequestClose={() => setShowNewCol(false)}>
-        <Animated.View
-          entering={FadeIn.duration(180)}
-          style={{flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', padding: 20}}>
-          <Animated.View entering={FadeIn.duration(180).easing(Easing.bezier(0.32, 0.72, 0, 1))}>
-            <GlassSurface strong radius={26} style={{backgroundColor: theme.sheet, padding: 20, gap: 14}}>
-              <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                <Text style={{color: theme.text, fontSize: 20, fontWeight: '800'}}>{t('newCollection')}</Text>
-                <Pressable onPress={() => setShowNewCol(false)}>
-                  <X size={20} color={theme.text} />
-                </Pressable>
-              </View>
-              <TextInput
-                value={colName}
-                onChangeText={setColName}
-                placeholder={t('listNamePlaceholder')}
-                placeholderTextColor={theme.muted}
-                style={{
-                  height: 48,
-                  borderRadius: 16,
-                  paddingHorizontal: 14,
-                  backgroundColor: theme.glass,
-                  borderWidth: 1,
-                  borderColor: theme.border,
-                  color: theme.text,
-                  fontSize: 16,
-                }}
-              />
-              <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'}}>
-                <Text style={{color: theme.text, fontWeight: '700'}}>{t('pinnedToHome')}</Text>
-                <GlassToggle value={pinHome} onValueChange={setPinHome} />
-              </View>
-              <AmberButton label={t('createList')} onPress={handleCreate} />
-            </GlassSurface>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{flex: 1}}>
+          <Animated.View
+            entering={FadeIn.duration(180)}
+            style={{flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', padding: 20}}>
+            <Animated.View entering={FadeIn.duration(180).easing(Easing.bezier(0.32, 0.72, 0, 1))}>
+              <GlassSurface strong radius={26} style={{backgroundColor: theme.sheet, padding: 20, gap: 14}}>
+                <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
+                  <Text style={{color: theme.text, fontSize: 20, fontWeight: '800'}}>{t('newCollection')}</Text>
+                  <Pressable onPress={() => setShowNewCol(false)}>
+                    <X size={20} color={theme.text} />
+                  </Pressable>
+                </View>
+                <TextInput
+                  value={colName}
+                  onChangeText={setColName}
+                  placeholder={t('listNamePlaceholder')}
+                  placeholderTextColor={theme.muted}
+                  style={{
+                    height: 48,
+                    borderRadius: 16,
+                    paddingHorizontal: 14,
+                    backgroundColor: theme.glass,
+                    borderWidth: 1,
+                    borderColor: theme.border,
+                    color: theme.text,
+                    fontSize: 16,
+                  }}
+                />
+                <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'}}>
+                  <Text style={{color: theme.text, fontWeight: '700'}}>{t('pinnedToHome')}</Text>
+                  <GlassToggle value={pinHome} onValueChange={setPinHome} />
+                </View>
+                <AmberButton label={t('createList')} onPress={handleCreate} />
+              </GlassSurface>
+            </Animated.View>
           </Animated.View>
-        </Animated.View>
+        </KeyboardAvoidingView>
       </Modal>
     </AmbientCanvas>
   );

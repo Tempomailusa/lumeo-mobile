@@ -110,7 +110,8 @@ const sandboxFetch = async (input: any, init: any = {}): Promise<Response> => {
     headers: response.headers,
   });
   Object.defineProperty(result, 'url', {value: response.url});
-  return result;
+  Object.defineProperty(result, 'rawHeaders', {value: response.headers});
+  return result as Response & {rawHeaders: Array<[string, string]>};
 };
 
 const sandboxAxiosAdapter: AxiosAdapter = async config => {
@@ -130,10 +131,17 @@ const sandboxAxiosAdapter: AxiosAdapter = async config => {
   });
   const responseHeaders = new AxiosHeaders();
   response.headers.forEach((v, k) => responseHeaders.set(k, v));
-  const xSetCookie = response.headers.get('x-set-cookie');
-  if (xSetCookie) {
-    responseHeaders.set('set-cookie', xSetCookie);
-    responseHeaders.set('x-set-cookie', xSetCookie);
+  let setCookies = (response.rawHeaders || [])
+    .filter(([key]) => key.toLowerCase() === 'set-cookie')
+    .map(([, value]) => value);
+  if (setCookies.length === 0) {
+    setCookies = (response.rawHeaders || [])
+      .filter(([key]) => key.toLowerCase() === 'x-set-cookie')
+      .map(([, value]) => value);
+  }
+  if (setCookies.length > 0) {
+    responseHeaders.set('set-cookie', setCookies);
+    responseHeaders.set('x-set-cookie', setCookies);
   }
   let data: unknown;
   if (config.responseType === 'arraybuffer') {
@@ -155,7 +163,11 @@ const sandboxAxiosAdapter: AxiosAdapter = async config => {
     statusText: response.statusText,
     headers: responseHeaders,
     config,
-    request: {url, responseURL: response.url},
+    request: {
+      url,
+      responseURL: response.url,
+      res: {responseUrl: response.url},
+    },
   } as any;
   if (config.validateStatus && !config.validateStatus(response.status)) {
     const error: any = new Error(`Request failed with status code ${response.status}`);

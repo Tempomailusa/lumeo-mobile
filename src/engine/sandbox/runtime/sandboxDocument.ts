@@ -86,7 +86,7 @@ const handleInvoke = (message: Extract<HostMessage, {type: 'invoke'}>): void => 
   worker.onmessage = (event: MessageEvent<SandboxMessage>) => {
     const payload = event.data;
     if (!payload || !('type' in payload)) return;
-    if (payload.type === 'rpc') {
+    if (payload.type === 'rpc' || payload.type === 'log') {
       send(payload);
       return;
     }

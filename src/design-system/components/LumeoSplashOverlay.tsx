@@ -28,6 +28,7 @@ const STAR_PATH =
 const EASE_OUT_EXPO = Easing.bezier(0.16, 1, 0.3, 1);
 
 interface LumeoSplashOverlayProps {
+  onReady?: () => void;
   onFinish: () => void;
 }
 
@@ -44,8 +45,9 @@ const WORDMARK_GLYPHS = [
   {key: 'o', width: 27, viewBox: '116 6 27 34', isCircle: true},
 ] as const;
 
-export const LumeoSplashOverlay: React.FC<LumeoSplashOverlayProps> = ({onFinish}) => {
+export const LumeoSplashOverlay: React.FC<LumeoSplashOverlayProps> = ({onReady, onFinish}) => {
   const overlayOpacity = useSharedValue(1);
+  const readyNotifiedRef = React.useRef(false);
 
   const glowOpacity = useSharedValue(0.45);
   const glowScale = useSharedValue(0.95);
@@ -128,10 +130,15 @@ export const LumeoSplashOverlay: React.FC<LumeoSplashOverlayProps> = ({onFinish}
     letterE.value = withDelay(540, withTiming(1, {duration: 340, easing: EASE_OUT_EXPO}));
     letterO.value = withDelay(600, withTiming(1, {duration: 340, easing: EASE_OUT_EXPO}));
 
-    const minAnim = new Promise<void>(resolve => setTimeout(resolve, 1380));
-    const preloadWait = import('../../engine/home/homePreloadService')
-      .then(m => m.waitForInitialHomePreload(2100))
-      .catch(() => undefined);
+    const minAnim = new Promise<void>(resolve => setTimeout(resolve, 1450));
+    const preloadWait = new Promise<void>(resolve => {
+      setTimeout(() => {
+        import('../../engine/home/homePreloadService')
+          .then(m => m.waitForInitialHomePreload(1900))
+          .catch(() => undefined)
+          .finally(resolve);
+      }, 280);
+    });
 
     void Promise.all([minAnim, preloadWait]).then(() => {
       if (!cancelled) dismiss();
@@ -139,7 +146,7 @@ export const LumeoSplashOverlay: React.FC<LumeoSplashOverlayProps> = ({onFinish}
 
     const hardFallback = setTimeout(() => {
       if (!cancelled) dismiss();
-    }, 2600);
+    }, 2700);
 
     return () => {
       cancelled = true;
@@ -224,7 +231,13 @@ export const LumeoSplashOverlay: React.FC<LumeoSplashOverlayProps> = ({onFinish}
   const letterStyles = [styleL, styleU, styleM, styleE, styleO];
 
   return (
-    <Animated.View style={[styles.root, rootStyle]}>
+    <Animated.View
+      onLayout={() => {
+        if (readyNotifiedRef.current) return;
+        readyNotifiedRef.current = true;
+        requestAnimationFrame(() => onReady?.());
+      }}
+      style={[styles.root, rootStyle]}>
       <Pressable onPress={dismiss} style={styles.stage}>
         {/* Ambient corner glows matching logo animation template */}
         <LinearGradient

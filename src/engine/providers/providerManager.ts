@@ -1,6 +1,8 @@
+import {getJarCookieHeader} from '../sandbox/providerCookieJar';
 import {sandboxBridge, setSandboxStateHandler} from '../sandbox/sandboxBridge';
 import {extensionStorage} from './extensionStorage';
 import {commonHeaders} from './headers';
+import {providerAuthor, providerScopeId} from './providerScope';
 import type {
   Catalog,
   EpisodeLink,
@@ -14,21 +16,21 @@ class ProviderManager {
   private readonly stateByProvider = new Map<string, Record<string, unknown>>();
 
   constructor() {
-    setSandboxStateHandler((providerValue, state) => {
-      this.stateByProvider.set(providerValue, state);
+    setSandboxStateHandler((providerValue, state, author) => {
+      this.stateByProvider.set(providerScopeId(author, providerValue), state);
     });
   }
 
-  private getModuleCode(
+  private getModuleInfo(
     providerValue: string,
     file: 'catalog' | 'posts' | 'meta' | 'stream' | 'episodes' | 'settings',
-  ): string {
+  ): {code: string; author: string} {
     const mod = extensionStorage.getModule(providerValue);
     const code = mod?.modules?.[file];
     if (!code) {
       throw new Error(`Provider "${providerValue}" missing module "${file}.js"`);
     }
-    return code;
+    return {code, author: providerAuthor(mod?.sourceAuthor)};
   }
 
   private async invoke<T>(
@@ -38,15 +40,32 @@ class ProviderManager {
     args?: Record<string, unknown>,
     signal?: AbortSignal,
   ): Promise<T> {
-    const moduleCode = this.getModuleCode(providerValue, file);
-    const state = this.stateByProvider.get(providerValue) || {};
+    const info = this.getModuleInfo(providerValue, file);
+    const scope = providerScopeId(info.author, providerValue);
+    const state = this.stateByProvider.get(scope) || {};
     return sandboxBridge.invoke<T>({
       providerValue,
-      moduleCode,
+      author: info.author,
+      moduleCode: info.code,
       exportName,
       args: {...args, commonHeaders},
       state,
       signal,
+    });
+  }
+
+  private withJarCookies(author: string, streams: Stream[]): Stream[] {
+    return streams.map(stream => {
+      const headers =
+        stream.headers && typeof stream.headers === 'object' ? stream.headers : {};
+      if (
+        !/^https?:/i.test(stream.link ?? '') ||
+        Object.keys(headers).some(k => k.toLowerCase() === 'cookie')
+      ) {
+        return stream;
+      }
+      const cookie = getJarCookieHeader(author, stream.link);
+      return cookie ? {...stream, headers: {...headers, Cookie: cookie}} : stream;
     });
   }
 
@@ -147,6 +166,9 @@ class ProviderManager {
     isDownload?: boolean;
     signal?: AbortSignal;
   }): Promise<Stream[]> {
+    const author = providerAuthor(
+      extensionStorage.getModule(params.providerValue)?.sourceAuthor,
+    );
     const res = await this.invoke<Stream[]>(
       params.providerValue,
       'stream',
@@ -158,7 +180,7 @@ class ProviderManager {
       },
       params.signal,
     );
-    return Array.isArray(res) ? res : [];
+    return Array.isArray(res) ? this.withJarCookies(author, res) : [];
   }
 
   async getProviderSettings(providerValue: string): Promise<SettingsField[]> {

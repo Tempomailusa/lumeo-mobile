@@ -3,7 +3,9 @@ import {
   ActivityIndicator,
   FlatList,
   Image,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -654,56 +656,60 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
         animationType="none"
         statusBarTranslucent
         onRequestClose={() => setShowAdd(false)}>
-        <Animated.View
-          entering={FadeIn.duration(180)}
-          style={{
-            flex: 1,
-            backgroundColor: 'rgba(0,0,0,0.72)',
-            justifyContent: 'center',
-            padding: 22,
-          }}>
-          <Animated.View entering={FadeIn.duration(180).easing(Easing.bezier(0.32, 0.72, 0, 1))}>
-            <GlassSurface strong radius={28} style={{backgroundColor: theme.sheet, padding: 22, gap: 16}}>
-              <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                <Text style={{color: theme.text, fontSize: 20, fontWeight: '800', letterSpacing: -0.4}}>
-                  {t('addProviderModalTitle')}
-                </Text>
-                <Pressable hitSlop={8} onPress={() => setShowAdd(false)}>
-                  <X size={20} color={theme.text} />
-                </Pressable>
-              </View>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{flex: 1}}>
+          <Animated.View
+            entering={FadeIn.duration(180)}
+            style={{
+              flex: 1,
+              backgroundColor: 'rgba(0,0,0,0.72)',
+              justifyContent: 'center',
+              padding: 22,
+            }}>
+            <Animated.View entering={FadeIn.duration(180).easing(Easing.bezier(0.32, 0.72, 0, 1))}>
+              <GlassSurface strong radius={28} style={{backgroundColor: theme.sheet, padding: 22, gap: 16}}>
+                <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
+                  <Text style={{color: theme.text, fontSize: 20, fontWeight: '800', letterSpacing: -0.4}}>
+                    {t('addProviderModalTitle')}
+                  </Text>
+                  <Pressable hitSlop={8} onPress={() => setShowAdd(false)}>
+                    <X size={20} color={theme.text} />
+                  </Pressable>
+                </View>
 
-              <TextInput
-                value={sourceInput}
-                onChangeText={setSourceInput}
-                autoFocus
-                autoCapitalize="none"
-                autoCorrect={false}
-                returnKeyType="done"
-                onSubmitEditing={() => void handleAddSource()}
-                placeholder={t('addProviderPlaceholder')}
-                placeholderTextColor={theme.muted}
-                style={{
-                  height: 50,
-                  borderRadius: 18,
-                  paddingHorizontal: 16,
-                  backgroundColor: theme.glass,
-                  borderWidth: 1,
-                  borderColor: theme.border,
-                  color: theme.text,
-                  fontSize: 16,
-                  fontWeight: '600',
-                }}
-              />
+                <TextInput
+                  value={sourceInput}
+                  onChangeText={setSourceInput}
+                  autoFocus
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  returnKeyType="done"
+                  onSubmitEditing={() => void handleAddSource()}
+                  placeholder={t('addProviderPlaceholder')}
+                  placeholderTextColor={theme.muted}
+                  style={{
+                    height: 50,
+                    borderRadius: 18,
+                    paddingHorizontal: 16,
+                    backgroundColor: theme.glass,
+                    borderWidth: 1,
+                    borderColor: theme.border,
+                    color: theme.text,
+                    fontSize: 16,
+                    fontWeight: '600',
+                  }}
+                />
 
-              <AmberButton
-                label={loading ? 'Adding...' : 'Add Provider'}
-                disabled={loading || !sourceInput.trim()}
-                onPress={() => void handleAddSource()}
-              />
-            </GlassSurface>
+                <AmberButton
+                  label={loading ? 'Adding...' : 'Add Provider'}
+                  disabled={loading || !sourceInput.trim()}
+                  onPress={() => void handleAddSource()}
+                />
+              </GlassSurface>
+            </Animated.View>
           </Animated.View>
-        </Animated.View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Per-Provider Settings Modal */}

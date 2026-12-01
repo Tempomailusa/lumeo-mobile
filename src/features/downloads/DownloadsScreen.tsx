@@ -1,7 +1,9 @@
 import React, {useMemo, useState} from 'react';
 import {
   Image,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -507,13 +509,14 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
         animationType="none"
         statusBarTranslucent
         onRequestClose={() => setOpenGroupId(null)}>
-        <Pressable
-          onPress={() => setOpenGroupId(null)}
-          style={{
-            flex: 1,
-            backgroundColor: 'rgba(0,0,0,0.74)',
-            justifyContent: 'flex-end',
-          }}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{flex: 1}}>
+          <Pressable
+            onPress={() => setOpenGroupId(null)}
+            style={{
+              flex: 1,
+              backgroundColor: 'rgba(0,0,0,0.74)',
+              justifyContent: 'flex-end',
+            }}>
           <Animated.View
             entering={FadeIn.duration(180).easing(Easing.bezier(0.32, 0.72, 0, 1))}>
             <Pressable
@@ -639,6 +642,7 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
             </Pressable>
           </Animated.View>
         </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
     </AmbientCanvas>
   );

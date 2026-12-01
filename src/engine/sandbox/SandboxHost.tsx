@@ -47,6 +47,8 @@ export const SandboxHost: React.FC = () => {
         mixedContentMode="never"
         onMessage={e => sandboxBridge.handleMessage(e.nativeEvent.data)}
         onShouldStartLoadWithRequest={req => req.url === SANDBOX_ORIGIN}
+        onRenderProcessGone={requestReload}
+        onContentProcessDidTerminate={requestReload}
       />
     </View>
   );

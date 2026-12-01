@@ -2,8 +2,10 @@ import React, {useState} from 'react';
 import {
   ActivityIndicator,
   Image,
+  KeyboardAvoidingView,
   Linking,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   Share,
@@ -2101,87 +2103,91 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       {/* TMDB API Key Modal */}
       <Modal visible={showTmdbModal} transparent animationType="none" statusBarTranslucent onRequestClose={() => setShowTmdbModal(false)}>
-        <Animated.View entering={FadeIn.duration(180)} style={{flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', padding: 22}}>
-          <Animated.View entering={FadeIn.duration(180).easing(Easing.bezier(0.32, 0.72, 0, 1))}>
-            <GlassSurface strong radius={26} style={{backgroundColor: theme.sheet, padding: 20, gap: 14}}>
-              <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                <Text style={{color: theme.text, fontSize: 19, fontWeight: '800'}}>TMDB API Key</Text>
-                <Pressable onPress={() => setShowTmdbModal(false)}>
-                  <X size={20} color={theme.text} />
-                </Pressable>
-              </View>
-              <TextInput
-                value={tmdbInput}
-                onChangeText={setTmdbInput}
-                autoCapitalize="none"
-                placeholder="Enter TMDB v3 API key"
-                placeholderTextColor={theme.muted}
-                style={{
-                  height: 48,
-                  borderRadius: 16,
-                  paddingHorizontal: 14,
-                  backgroundColor: theme.glass,
-                  borderWidth: 1,
-                  borderColor: theme.border,
-                  color: theme.text,
-                  fontSize: 15.5,
-                }}
-              />
-              <AmberButton
-                label="Save"
-                onPress={() => {
-                  settingsStorage.setTmdbApiKey(tmdbInput.trim());
-                  setShowTmdbModal(false);
-                  showToast('TMDB key updated');
-                }}
-              />
-            </GlassSurface>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{flex: 1}}>
+          <Animated.View entering={FadeIn.duration(180)} style={{flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', padding: 22}}>
+            <Animated.View entering={FadeIn.duration(180).easing(Easing.bezier(0.32, 0.72, 0, 1))}>
+              <GlassSurface strong radius={26} style={{backgroundColor: theme.sheet, padding: 20, gap: 14}}>
+                <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
+                  <Text style={{color: theme.text, fontSize: 19, fontWeight: '800'}}>TMDB API Key</Text>
+                  <Pressable onPress={() => setShowTmdbModal(false)}>
+                    <X size={20} color={theme.text} />
+                  </Pressable>
+                </View>
+                <TextInput
+                  value={tmdbInput}
+                  onChangeText={setTmdbInput}
+                  autoCapitalize="none"
+                  placeholder="Enter TMDB v3 API key"
+                  placeholderTextColor={theme.muted}
+                  style={{
+                    height: 48,
+                    borderRadius: 16,
+                    paddingHorizontal: 14,
+                    backgroundColor: theme.glass,
+                    borderWidth: 1,
+                    borderColor: theme.border,
+                    color: theme.text,
+                    fontSize: 16,
+                  }}
+                />
+                <AmberButton
+                  label="Save"
+                  onPress={() => {
+                    settingsStorage.setTmdbApiKey(tmdbInput.trim());
+                    setShowTmdbModal(false);
+                    showToast('TMDB key updated');
+                  }}
+                />
+              </GlassSurface>
+            </Animated.View>
           </Animated.View>
-        </Animated.View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* AntiDPI Custom Args Modal */}
       <Modal visible={showDpiArgsModal} transparent animationType="none" statusBarTranslucent onRequestClose={() => setShowDpiArgsModal(false)}>
-        <Animated.View entering={FadeIn.duration(180)} style={{flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', padding: 22}}>
-          <Animated.View entering={FadeIn.duration(180).easing(Easing.bezier(0.32, 0.72, 0, 1))}>
-            <GlassSurface strong radius={26} style={{backgroundColor: theme.sheet, padding: 20, gap: 14}}>
-              <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                <Text style={{color: theme.text, fontSize: 19, fontWeight: '800'}}>AntiDPI Arguments</Text>
-                <Pressable onPress={() => setShowDpiArgsModal(false)}>
-                  <X size={20} color={theme.text} />
-                </Pressable>
-              </View>
-              <TextInput
-                value={dpiArgsInput}
-                onChangeText={setDpiArgsInput}
-                autoCapitalize="none"
-                placeholder="--split 1 --disorder 1 --auto=torst"
-                placeholderTextColor={theme.muted}
-                style={{
-                  height: 48,
-                  borderRadius: 16,
-                  paddingHorizontal: 14,
-                  backgroundColor: theme.glass,
-                  borderWidth: 1,
-                  borderColor: theme.border,
-                  color: theme.text,
-                  fontSize: 15.5,
-                }}
-              />
-              <AmberButton
-                label="Apply Arguments"
-                onPress={() => {
-                  const val = dpiArgsInput.trim() || '--split 1 --disorder 1 --auto=torst';
-                  setDpiArgsInput(val);
-                  settingsStorage.setByeDpiArgs(val);
-                  setShowDpiArgsModal(false);
-                  if (byedpi) void toggleByeDpi(true);
-                  showToast('AntiDPI arguments updated');
-                }}
-              />
-            </GlassSurface>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{flex: 1}}>
+          <Animated.View entering={FadeIn.duration(180)} style={{flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', padding: 22}}>
+            <Animated.View entering={FadeIn.duration(180).easing(Easing.bezier(0.32, 0.72, 0, 1))}>
+              <GlassSurface strong radius={26} style={{backgroundColor: theme.sheet, padding: 20, gap: 14}}>
+                <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
+                  <Text style={{color: theme.text, fontSize: 19, fontWeight: '800'}}>AntiDPI Arguments</Text>
+                  <Pressable onPress={() => setShowDpiArgsModal(false)}>
+                    <X size={20} color={theme.text} />
+                  </Pressable>
+                </View>
+                <TextInput
+                  value={dpiArgsInput}
+                  onChangeText={setDpiArgsInput}
+                  autoCapitalize="none"
+                  placeholder="--split 1 --disorder 1 --auto=torst"
+                  placeholderTextColor={theme.muted}
+                  style={{
+                    height: 48,
+                    borderRadius: 16,
+                    paddingHorizontal: 14,
+                    backgroundColor: theme.glass,
+                    borderWidth: 1,
+                    borderColor: theme.border,
+                    color: theme.text,
+                    fontSize: 16,
+                  }}
+                />
+                <AmberButton
+                  label="Apply Arguments"
+                  onPress={() => {
+                    const val = dpiArgsInput.trim() || '--split 1 --disorder 1 --auto=torst';
+                    setDpiArgsInput(val);
+                    settingsStorage.setByeDpiArgs(val);
+                    setShowDpiArgsModal(false);
+                    if (byedpi) void toggleByeDpi(true);
+                    showToast('AntiDPI arguments updated');
+                  }}
+                />
+              </GlassSurface>
+            </Animated.View>
           </Animated.View>
-        </Animated.View>
+        </KeyboardAvoidingView>
       </Modal>
     </AmbientCanvas>
   );

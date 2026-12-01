@@ -115,14 +115,15 @@ export const LumeoStreamLoader: React.FC<LumeoStreamLoaderProps> = ({
         </Svg>
       </Animated.View>
 
-      {/* Center breathing optical play prism */}
+      {/* Center breathing Lumeo 4-point star emblem */}
       <Animated.View style={[StyleSheet.absoluteFill, coreStyle]}>
         <Svg width={size} height={size} viewBox="0 0 100 100">
-          <Circle cx="50" cy="50" r="18" fill="rgba(255,255,255,0.1)" />
+          <Circle cx="50" cy="50" r="19" fill="rgba(255,255,255,0.08)" />
           <Path
-            d="M44.5 40.8 C44.5 39.2 46.2 38.2 47.6 39.0 L61.2 47.2 C62.5 48.0 62.5 49.9 61.2 50.7 L47.6 58.9 C46.2 59.7 44.5 58.7 44.5 57.1 Z"
-            fill="#FFFFFF"
+            d="M50 22 C52.8 40 60 47.2 78 50 C60 52.8 52.8 60 50 78 C47.2 60 40 52.8 22 50 C40 47.2 47.2 40 50 22 Z"
+            fill="url(#lumeoArcGrad)"
           />
+          <Circle cx="50" cy="50" r="4.5" fill="#FFFFFF" opacity="0.95" />
         </Svg>
       </Animated.View>
     </View>

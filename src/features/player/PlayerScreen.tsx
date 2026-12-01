@@ -10,6 +10,7 @@ import {
   Pressable,
   ScrollView,
   StatusBar,
+  StyleSheet,
   Text,
   TextInput,
   useWindowDimensions,
@@ -307,6 +308,8 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
   const failedServersRef = useRef<Set<number>>(new Set());
   const playbackRetryRef = useRef<PlaybackRetryState>(NO_PLAYBACK_RETRY);
   const refreshedLinksRef = useRef(false);
+  const streamAbortRef = useRef<AbortController | null>(null);
+  const lastSavedSecRef = useRef<number>(-1);
 
   // Immersive landscape lifecycle
   useFocusEffect(
@@ -363,6 +366,15 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
 
   const loadStreamsFromSource = useCallback(
     async (isManualRefresh = false): Promise<boolean> => {
+      streamAbortRef.current?.abort();
+      const controller = new AbortController();
+      streamAbortRef.current = controller;
+      let timedOut = false;
+      const timeoutTimer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, 38_000);
+
       if (isManualRefresh) setRefreshingLinks(true);
       else {
         setLoading(true);
@@ -422,6 +434,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
               providerValue: provider,
               link: episodeLink,
               type,
+              signal: controller.signal,
             });
             list = localMatchStream ? [...remote, localMatchStream] : remote;
           } catch (err) {
@@ -432,6 +445,8 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             }
           }
         }
+
+        if (controller.signal.aborted && !timedOut) return false;
 
         const excluded = settingsStorage.getExcludedQualities();
         const filtered = list.filter(
@@ -478,13 +493,20 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
         }
         return true;
       } catch (e: any) {
-        const msg = e?.message || 'Failed to resolve stream links';
+        if (controller.signal.aborted && !timedOut) return false;
+        const msg = timedOut
+          ? 'Stream extraction timed out. Check Anti-DPI / DoH or try switching servers.'
+          : e?.message || 'Failed to resolve stream links';
         if (!isManualRefresh) {
           setStreamFetchError(msg);
         }
         showToast(msg);
         return false;
       } finally {
+        clearTimeout(timeoutTimer);
+        if (streamAbortRef.current === controller) {
+          streamAbortRef.current = null;
+        }
         if (isManualRefresh) setRefreshingLinks(false);
         else setLoading(false);
       }
@@ -494,6 +516,9 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
 
   useEffect(() => {
     void loadStreamsFromSource(false);
+    return () => {
+      streamAbortRef.current?.abort();
+    };
   }, [loadStreamsFromSource]);
 
   // Analytics exit tracking
@@ -1070,7 +1095,9 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                   const cur = Math.max(0, p?.currentTime || 0);
                   setPosition(cur);
                   if (typeof p?.playableDuration === 'number') setBufferedPos(p.playableDuration);
-                  if (Math.floor(cur) % 5 === 0) {
+                  const sec = Math.floor(cur);
+                  if (sec % 5 === 0 && lastSavedSecRef.current !== sec) {
+                    lastSavedSecRef.current = sec;
                     recordProgress({
                       link: infoLink,
                       episodeLink,
@@ -1525,35 +1552,48 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
         />
       ) : null}
 
-      {/* 11. Vega SlideInDown Bottom Sheet (Server+Quality / Audio / Subtitles / Speed / Sleep / More) */}
+      {/* 11. Lumeo Glassmorphic Bottom Sheet (Server+Quality / Audio / Subtitles / Speed / Sleep / Settings) */}
       {activeSheet ? (
-        <Pressable
-          onPress={() => setActiveSheet(null)}
+        <View
           style={{
             position: 'absolute',
             top: 0,
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: 'rgba(0,0,0,0.55)',
+            backgroundColor: 'rgba(0,0,0,0.58)',
             justifyContent: 'flex-end',
             alignItems: 'center',
             zIndex: 70,
           }}>
+          <Pressable
+            onPress={() => setActiveSheet(null)}
+            style={StyleSheet.absoluteFill}
+          />
           <Animated.View
-            entering={SlideInDown.duration(240)}
+            entering={SlideInDown.duration(220)}
             style={{
-              width: Math.min(activeSheet === 'speed' || activeSheet === 'sleep' ? 500 : 660, winW * 0.94),
-              height: activeSheet === 'speed' || activeSheet === 'sleep' ? Math.min(250, winH * 0.78) : Math.min(340, winH * 0.86),
+              width: Math.min(
+                activeSheet === 'speed' || activeSheet === 'sleep' ? 500 : winW > winH ? 720 : 640,
+                winW * 0.94,
+              ),
+              height:
+                activeSheet === 'speed' || activeSheet === 'sleep'
+                  ? Math.min(250, Math.round(winH * 0.84))
+                  : winH < 500
+                    ? Math.min(340, Math.round(winH * 0.91))
+                    : Math.min(520, Math.round(winH * 0.82)),
               borderTopLeftRadius: 24,
               borderTopRightRadius: 24,
               backgroundColor: 'rgba(13,14,20,0.97)',
               borderWidth: 1,
               borderBottomWidth: 0,
               borderColor: 'rgba(255,255,255,0.14)',
-              padding: 16,
+              paddingHorizontal: 16,
+              paddingTop: 14,
+              paddingBottom: Math.max(12, insets.bottom + 8),
             }}>
-            <Pressable onPress={e => e.stopPropagation()} style={{flex: 1}}>
+            <View style={{flex: 1}}>
               {activeSheet !== 'server' ? (
                 <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10}}>
                   <Text style={{color: '#FFF', fontSize: 17, fontWeight: '800', textTransform: 'capitalize'}}>
@@ -1619,7 +1659,12 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                   }}
                 />
               ) : (
-                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{gap: 10, paddingBottom: 16}}>
+                <ScrollView
+                  style={{flex: 1}}
+                  nestedScrollEnabled
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator={true}
+                  contentContainerStyle={{gap: 10, paddingBottom: 24}}>
                   {activeSheet === 'audio' ? (
                     <>
                       <View style={{flexDirection: 'row', gap: 8}}>
@@ -1760,49 +1805,94 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                     </>
                   ) : activeSheet === 'more' ? (
                     <>
-                      <GlassSurface radius={14} style={{padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                        <View>
-                          <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13.5}}>Hold screen for 2× Speed</Text>
-                          <Text style={{color: 'rgba(255,255,255,0.58)', fontSize: 11}}>Long-press while controls hidden</Text>
-                        </View>
-                        <GlassToggle
-                          value={hold2xEnabled}
-                          onValueChange={v => {
-                            setHold2xEnabled(v);
-                            settingsStorage.setHold2xEnabled(v);
-                          }}
-                        />
-                      </GlassSurface>
-                      <GlassSurface radius={14} style={{padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                        <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13.5}}>{t('swipeGestures')}</Text>
-                        <GlassToggle
-                          value={swipeEnabled}
-                          onValueChange={v => {
-                            setSwipeEnabled(v);
-                            settingsStorage.setSwipeGesturesEnabled(v);
-                          }}
-                        />
-                      </GlassSurface>
-                      <GlassSurface radius={14} style={{padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                        <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13.5}}>Ambient Glow</Text>
-                        <GlassToggle
-                          value={ambientGlow}
-                          onValueChange={v => {
-                            setAmbientGlow(v);
-                            settingsStorage.setAmbientGlowEnabled(v);
-                          }}
-                        />
-                      </GlassSurface>
-                      <GlassSurface radius={14} style={{padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                        <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13.5}}>Hide Seek Buttons</Text>
-                        <GlassToggle
-                          value={hideSeekButtons}
-                          onValueChange={v => {
-                            setHideSeekButtons(v);
-                            settingsStorage.setHideSeekButtons(v);
-                          }}
-                        />
-                      </GlassSurface>
+                      <View style={{flexDirection: winW > winH ? 'row' : 'column', flexWrap: 'wrap', gap: 8}}>
+                        <GlassSurface
+                          radius={14}
+                          style={{
+                            width: winW > winH ? '49%' : '100%',
+                            padding: 11,
+                            flexDirection: 'row',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                          }}>
+                          <View style={{flex: 1, paddingRight: 8}}>
+                            <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13}}>Hold for 2× Speed</Text>
+                            <Text numberOfLines={1} style={{color: 'rgba(255,255,255,0.58)', fontSize: 11}}>
+                              Long-press when hidden
+                            </Text>
+                          </View>
+                          <GlassToggle
+                            value={hold2xEnabled}
+                            onValueChange={v => {
+                              setHold2xEnabled(v);
+                              settingsStorage.setHold2xEnabled(v);
+                            }}
+                          />
+                        </GlassSurface>
+                        <GlassSurface
+                          radius={14}
+                          style={{
+                            width: winW > winH ? '49%' : '100%',
+                            padding: 11,
+                            flexDirection: 'row',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                          }}>
+                          <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13, flex: 1, paddingRight: 8}}>
+                            {t('swipeGestures')}
+                          </Text>
+                          <GlassToggle
+                            value={swipeEnabled}
+                            onValueChange={v => {
+                              setSwipeEnabled(v);
+                              settingsStorage.setSwipeGesturesEnabled(v);
+                            }}
+                          />
+                        </GlassSurface>
+                        <GlassSurface
+                          radius={14}
+                          style={{
+                            width: winW > winH ? '49%' : '100%',
+                            padding: 11,
+                            flexDirection: 'row',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                          }}>
+                          <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13, flex: 1, paddingRight: 8}}>
+                            Ambient Glow
+                          </Text>
+                          <GlassToggle
+                            value={ambientGlow}
+                            onValueChange={v => {
+                              setAmbientGlow(v);
+                              settingsStorage.setAmbientGlowEnabled(v);
+                            }}
+                          />
+                        </GlassSurface>
+                        <GlassSurface
+                          radius={14}
+                          style={{
+                            width: winW > winH ? '49%' : '100%',
+                            padding: 11,
+                            flexDirection: 'row',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                          }}>
+                          <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13, flex: 1, paddingRight: 8}}>
+                            Hide Seek Buttons
+                          </Text>
+                          <GlassToggle
+                            value={hideSeekButtons}
+                            onValueChange={v => {
+                              setHideSeekButtons(v);
+                              settingsStorage.setHideSeekButtons(v);
+                            }}
+                          />
+                        </GlassSurface>
+                      </View>
+                      <Text style={{color: 'rgba(255,255,255,0.6)', fontSize: 11.5, fontWeight: '700', marginTop: 2}}>
+                        Picture Mode
+                      </Text>
                       <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8}}>
                         {(
                           [
@@ -1979,9 +2069,9 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                   )}
                 </ScrollView>
               )}
-            </Pressable>
+            </View>
           </Animated.View>
-        </Pressable>
+        </View>
       ) : null}
 
       {/* 12. Vega Right Slide-Over Episodes Sidebar Drawer */}

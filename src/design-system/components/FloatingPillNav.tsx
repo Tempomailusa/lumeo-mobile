@@ -1,5 +1,5 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {Pressable, Text, View} from 'react-native';
+import React, {useEffect, useMemo, useRef} from 'react';
+import {Pressable, Text, useWindowDimensions, View} from 'react-native';
 import Animated, {
   Easing,
   interpolate,
@@ -30,7 +30,7 @@ const TAB_META: Record<
 };
 
 const EASE_BOTTOM_BAR = Easing.bezier(0.22, 1, 0.36, 1);
-const ANIM_MS = 230;
+const ANIM_MS = 185;
 const SLOT_IDLE = 46;
 const BAR_GAP = 6;
 const BAR_PAD = 6;
@@ -61,51 +61,39 @@ const AnimatedTabButton: React.FC<AnimatedTabButtonProps> = React.memo(
     onPress,
     immediate,
   }) => {
-    const widthSV = useSharedValue(targetWidth);
     const labelSV = useSharedValue(isFocused && showLabels ? 1 : 0);
 
     useEffect(() => {
       if (immediate) {
-        widthSV.value = targetWidth;
         labelSV.value = isFocused && showLabels ? 1 : 0;
         return;
       }
-      widthSV.value = withTiming(targetWidth, {
-        duration: ANIM_MS,
-        easing: EASE_BOTTOM_BAR,
-      });
       if (isFocused && showLabels) {
         labelSV.value = withDelay(
-          75,
-          withTiming(1, {duration: 280, easing: EASE_BOTTOM_BAR}),
+          45,
+          withTiming(1, {duration: 190, easing: EASE_BOTTOM_BAR}),
         );
       } else {
-        labelSV.value = withTiming(0, {duration: 140, easing: Easing.out(Easing.quad)});
+        labelSV.value = 0;
       }
-    }, [targetWidth, isFocused, showLabels, immediate, widthSV, labelSV]);
-
-    const btnAnimStyle = useAnimatedStyle(() => ({
-      width: widthSV.value,
-    }));
+    }, [isFocused, showLabels, immediate, labelSV]);
 
     const labelAnimStyle = useAnimatedStyle(() => ({
       opacity: labelSV.value,
-      transform: [{translateX: interpolate(labelSV.value, [0, 1], [-6, 0])}],
+      transform: [{translateX: interpolate(labelSV.value, [0, 1], [-4, 0])}],
     }));
 
     const showActiveText = isFocused && showLabels;
 
     return (
-      <Animated.View
-        style={[
-          {
-            height: SLOT_IDLE,
-            borderRadius: 23,
-            overflow: 'hidden',
-            backgroundColor: isFocused ? 'transparent' : idleBg,
-          },
-          btnAnimStyle,
-        ]}>
+      <View
+        style={{
+          width: targetWidth,
+          height: SLOT_IDLE,
+          borderRadius: 23,
+          overflow: 'hidden',
+          backgroundColor: isFocused ? 'transparent' : idleBg,
+        }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={label}
@@ -118,8 +106,8 @@ const AnimatedTabButton: React.FC<AnimatedTabButtonProps> = React.memo(
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: showActiveText ? 'flex-start' : 'center',
-            paddingHorizontal: showActiveText ? 15 : 0,
-            gap: showActiveText ? 8 : 0,
+            paddingHorizontal: showActiveText ? 13 : 0,
+            gap: showActiveText ? 7 : 0,
           }}>
           <View style={{width: 22, height: 22, alignItems: 'center', justifyContent: 'center', flexShrink: 0}}>
             <Icon
@@ -132,13 +120,15 @@ const AnimatedTabButton: React.FC<AnimatedTabButtonProps> = React.memo(
             <Animated.Text
               allowFontScaling={false}
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.82}
               style={[
                 {
+                  flex: 1,
                   color: activeColor,
-                  fontSize: 13.5,
+                  fontSize: 13,
                   fontWeight: '700',
                   letterSpacing: -0.2,
-                  flexShrink: 0,
                 },
                 labelAnimStyle,
               ]}>
@@ -146,7 +136,7 @@ const AnimatedTabButton: React.FC<AnimatedTabButtonProps> = React.memo(
             </Animated.Text>
           ) : null}
         </Pressable>
-      </Animated.View>
+      </View>
     );
   },
 );
@@ -155,12 +145,12 @@ export const FloatingPillNav: React.FC<BottomTabBarProps> = React.memo(
   ({state, navigation}) => {
     const theme = useLumeoTheme();
     useThemeStore(s => s.uiRevision);
-    const {t, lang} = useT();
+    const {t} = useT();
     const insets = useSafeAreaInsets();
+    const {width: winW} = useWindowDimensions();
     const hideDownloads = settingsStorage.isHideDownloadsTab();
     const showLabels = settingsStorage.isShowTabBarLabels();
 
-    const [labelWidths, setLabelWidths] = useState<Record<string, number>>({});
     const mountedRef = useRef(false);
 
     const visibleRoutes = useMemo(
@@ -184,17 +174,19 @@ export const FloatingPillNav: React.FC<BottomTabBarProps> = React.memo(
       [visibleRoutes, t],
     );
 
+    // Keep active pill slot fixed width so the outer bar never triggers Yoga shadow/width reflows when jumping across tabs (Home -> Settings).
+    const activeSlotWidth = useMemo(() => {
+      const idleCount = Math.max(1, visibleRoutes.length - 1);
+      const maxAvailable = Math.max(96, winW - 36 - BAR_PAD * 2 - idleCount * SLOT_IDLE - idleCount * BAR_GAP);
+      return Math.min(116, maxAvailable);
+    }, [visibleRoutes.length, winW]);
+
     const targetWidths = useMemo(
       () =>
-        visibleRoutes.map((r, idx) => {
-          if (!showLabels || idx !== activeVisualIndex) return SLOT_IDLE;
-          const lbl = routeLabels[idx] || '';
-          const measured =
-            labelWidths[`${lang}:${r.name}:${lbl}`] ??
-            Math.max(38, Math.ceil(lbl.length * 8.6));
-          return Math.round(15 + 22 + 8 + measured + 16);
-        }),
-      [visibleRoutes, showLabels, activeVisualIndex, routeLabels, labelWidths, lang],
+        visibleRoutes.map((_, idx) =>
+          !showLabels || idx !== activeVisualIndex ? SLOT_IDLE : activeSlotWidth,
+        ),
+      [visibleRoutes, showLabels, activeVisualIndex, activeSlotWidth],
     );
 
     const offsets = useMemo(() => {
@@ -212,37 +204,25 @@ export const FloatingPillNav: React.FC<BottomTabBarProps> = React.memo(
     }, [targetWidths]);
 
     const indX: SharedValue<number> = useSharedValue(offsets[activeVisualIndex] ?? BAR_PAD);
-    const indW: SharedValue<number> = useSharedValue(targetWidths[activeVisualIndex] ?? SLOT_IDLE);
-    const navW: SharedValue<number> = useSharedValue(totalNavWidth);
-
+    const activeIndWidth = targetWidths[activeVisualIndex] ?? SLOT_IDLE;
     const isImmediate = !mountedRef.current;
 
     useEffect(() => {
       const tx = offsets[activeVisualIndex] ?? BAR_PAD;
-      const tw = targetWidths[activeVisualIndex] ?? SLOT_IDLE;
       if (!mountedRef.current) {
         mountedRef.current = true;
         indX.value = tx;
-        indW.value = tw;
-        navW.value = totalNavWidth;
         return;
       }
       indX.value = withTiming(tx, {duration: ANIM_MS, easing: EASE_BOTTOM_BAR});
-      indW.value = withTiming(tw, {duration: ANIM_MS, easing: EASE_BOTTOM_BAR});
-      navW.value = withTiming(totalNavWidth, {duration: ANIM_MS, easing: EASE_BOTTOM_BAR});
-    }, [activeVisualIndex, offsets, targetWidths, totalNavWidth, indX, indW, navW]);
-
-    const barAnimStyle = useAnimatedStyle(() => ({
-      width: navW.value,
-    }));
+    }, [activeVisualIndex, offsets, indX]);
 
     const indAnimStyle = useAnimatedStyle(() => ({
-      width: indW.value,
       transform: [{translateX: indX.value}],
     }));
 
     const isDark = theme.mode === 'dark';
-    const barBg = isDark ? 'rgba(28, 28, 33, 0.88)' : 'rgba(255, 255, 255, 0.92)';
+    const barBg = isDark ? 'rgba(28, 28, 33, 0.90)' : 'rgba(255, 255, 255, 0.94)';
     const barBorder = isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(22, 22, 28, 0.10)';
     const tabIdleBg = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(22, 22, 28, 0.06)';
 
@@ -257,66 +237,42 @@ export const FloatingPillNav: React.FC<BottomTabBarProps> = React.memo(
           alignItems: 'center',
           zIndex: 40,
         }}>
-        {/* Hidden one-time label width measurer for exact indicator sizing in any language */}
         <View
-          pointerEvents="none"
-          style={{position: 'absolute', opacity: 0, left: -9999, top: 0}}>
-          {visibleRoutes.map((r, idx) => {
-            const lbl = routeLabels[idx];
-            return (
-              <Text
-                key={`m_${lang}_${r.name}_${lbl}`}
-                allowFontScaling={false}
-                style={{fontSize: 13.5, fontWeight: '700', letterSpacing: -0.2}}
-                onLayout={e => {
-                  const w = Math.ceil(e.nativeEvent.layout.width);
-                  const k = `${lang}:${r.name}:${lbl}`;
-                  if (w > 0 && labelWidths[k] !== w) {
-                    setLabelWidths(prev => ({...prev, [k]: w}));
-                  }
-                }}>
-                {lbl}
-              </Text>
-            );
-          })}
-        </View>
-
-        <Animated.View
-          style={[
-            {
-              height: 58,
-              padding: BAR_PAD,
-              borderRadius: 29,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: BAR_GAP,
-              backgroundColor: barBg,
-              borderWidth: 1,
-              borderColor: barBorder,
-              shadowColor: '#000',
-              shadowOpacity: isDark ? 0.55 : 0.18,
-              shadowRadius: 20,
-              shadowOffset: {width: 0, height: 10},
-              elevation: 14,
-              position: 'relative',
-            },
-            barAnimStyle,
-          ]}>
-          {/* Sliding active pill indicator matching bottom baar.html */}
+          style={{
+            width: totalNavWidth,
+            height: 58,
+            padding: BAR_PAD,
+            borderRadius: 29,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: BAR_GAP,
+            backgroundColor: barBg,
+            borderWidth: 1,
+            borderColor: barBorder,
+            shadowColor: '#000',
+            shadowOpacity: isDark ? 0.55 : 0.18,
+            shadowRadius: 20,
+            shadowOffset: {width: 0, height: 10},
+            elevation: 14,
+            position: 'relative',
+          }}>
+          {/* Pure GPU translateX sliding active pill indicator (zero per-frame layout reflow) */}
           <Animated.View
             pointerEvents="none"
+            renderToHardwareTextureAndroid
             style={[
               {
                 position: 'absolute',
                 top: BAR_PAD,
                 left: 0,
+                width: activeIndWidth,
                 height: SLOT_IDLE,
                 borderRadius: 23,
                 backgroundColor: theme.navActiveBg,
                 shadowColor: '#000',
-                shadowOpacity: 0.35,
-                shadowRadius: 10,
-                shadowOffset: {width: 0, height: 4},
+                shadowOpacity: 0.32,
+                shadowRadius: 8,
+                shadowOffset: {width: 0, height: 3},
                 elevation: 4,
               },
               indAnimStyle,
@@ -359,7 +315,7 @@ export const FloatingPillNav: React.FC<BottomTabBarProps> = React.memo(
               />
             );
           })}
-        </Animated.View>
+        </View>
       </View>
     );
   },

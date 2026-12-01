@@ -5,12 +5,16 @@ import {
   type SandboxMessage,
 } from './protocol';
 import {utf8ToBase64} from './base64';
+import {providerAuthor} from '../providers/providerScope';
 import {handleProviderRpc} from './providerRpc';
 
 type Injector = (script: string) => void;
 
 interface PendingInvoke {
   providerValue: string;
+  author: string;
+  controller: AbortController;
+  started: boolean;
   resolve: (value: unknown) => void;
   reject: (reason: Error) => void;
   timer: ReturnType<typeof setTimeout>;
@@ -27,7 +31,10 @@ const randomToken = (): string => {
 class SandboxBridge {
   private injector: Injector | null = null;
   private ready = false;
+  private activeInvokes = 0;
+  private readonly maxActiveInvokes = 2;
   private readonly queue: HostMessage[] = [];
+  private readonly invokeQueue: Array<Extract<HostMessage, {type: 'invoke'}>> = [];
   private readonly pending = new Map<string, PendingInvoke>();
   private reloadRequester: (() => void) | null = null;
 
@@ -39,10 +46,13 @@ class SandboxBridge {
   unregister(): void {
     this.injector = null;
     this.ready = false;
+    this.activeInvokes = 0;
     this.queue.length = 0;
+    this.invokeQueue.length = 0;
     for (const [token, entry] of this.pending) {
       clearTimeout(entry.timer);
       entry.signal?.removeEventListener?.('abort', entry.onAbort as never);
+      entry.controller.abort();
       entry.reject(new Error('Provider sandbox was torn down'));
       this.pending.delete(token);
     }
@@ -50,6 +60,17 @@ class SandboxBridge {
 
   handleReload(): void {
     this.ready = false;
+    this.activeInvokes = 0;
+    // Re-reject stale in-flight calls on WebView crash/reload so callers don't hang
+    for (const [token, entry] of this.pending) {
+      if (entry.started) {
+        this.pending.delete(token);
+        clearTimeout(entry.timer);
+        entry.signal?.removeEventListener?.('abort', entry.onAbort as never);
+        entry.controller.abort();
+        entry.reject(new Error('Provider sandbox reloaded'));
+      }
+    }
   }
 
   private post(message: HostMessage): void {
@@ -61,12 +82,42 @@ class SandboxBridge {
     this.injector(`window.__sandboxReceive("${encoded}");true;`);
   }
 
+  private drainInvokeQueue(): void {
+    if (!this.ready || !this.injector) return;
+    while (this.activeInvokes < this.maxActiveInvokes && this.invokeQueue.length > 0) {
+      const msg = this.invokeQueue.shift();
+      if (!msg) break;
+      const entry = this.pending.get(msg.token);
+      if (!entry) continue;
+      entry.started = true;
+      this.activeInvokes++;
+      this.startTimeout(msg.token, entry);
+      this.post(msg);
+    }
+  }
+
+  private startTimeout(token: string, entry: PendingInvoke): void {
+    clearTimeout(entry.timer);
+    entry.timer = setTimeout(() => {
+      const current = this.pending.get(token);
+      if (!current) return;
+      this.pending.delete(token);
+      if (current.started && this.activeInvokes > 0) this.activeInvokes--;
+      current.signal?.removeEventListener?.('abort', current.onAbort as never);
+      current.controller.abort();
+      this.post({type: 'cancel', token});
+      this.drainInvokeQueue();
+      current.reject(new Error('Provider execution timed out'));
+    }, SANDBOX_INVOKE_TIMEOUT_MS);
+  }
+
   private flush(): void {
     if (!this.ready) return;
     while (this.queue.length > 0 && this.injector) {
       const msg = this.queue.shift();
       if (msg) this.post(msg);
     }
+    this.drainInvokeQueue();
   }
 
   handleMessage(rawData: string): void {
@@ -91,7 +142,13 @@ class SandboxBridge {
     if (msg.type === 'rpc') {
       const entry = this.pending.get(msg.token);
       if (!entry) return;
-      handleProviderRpc(entry.providerValue, msg.operation, msg.args)
+      handleProviderRpc(
+        entry.providerValue,
+        msg.operation,
+        msg.args,
+        entry.author,
+        entry.controller.signal,
+      )
         .then(result => {
           this.post({type: 'rpc-result', token: msg.token, id: msg.id, result});
         })
@@ -110,9 +167,13 @@ class SandboxBridge {
       const entry = this.pending.get(msg.token);
       if (!entry) return;
       this.pending.delete(msg.token);
+      if (entry.started && this.activeInvokes > 0) this.activeInvokes--;
       clearTimeout(entry.timer);
       entry.signal?.removeEventListener?.('abort', entry.onAbort as never);
-      if (msg.state && onStateSaved) onStateSaved(entry.providerValue, msg.state);
+      if (msg.state && onStateSaved) {
+        onStateSaved(entry.providerValue, msg.state, entry.author);
+      }
+      this.drainInvokeQueue();
       if (msg.error) entry.reject(new Error(msg.error));
       else entry.resolve(msg.result);
     }
@@ -120,13 +181,23 @@ class SandboxBridge {
 
   invoke<T>(params: {
     providerValue: string;
+    author?: string;
     moduleCode: string;
     exportName?: string;
     args?: Record<string, unknown>;
     state?: Record<string, unknown>;
     signal?: AbortSignal;
   }): Promise<T> {
-    const {providerValue, moduleCode, exportName, args, state = {}, signal} = params;
+    const {
+      providerValue,
+      author = 'default',
+      moduleCode,
+      exportName,
+      args,
+      state = {},
+      signal,
+    } = params;
+    const normalizedAuthor = providerAuthor(author);
     if (signal?.aborted) {
       return Promise.reject(new Error('Provider request aborted'));
     }
@@ -134,15 +205,21 @@ class SandboxBridge {
       return Promise.reject(new Error('Provider module exceeds size limit'));
     }
     const token = randomToken();
+    const controller = new AbortController();
 
     return new Promise<T>((resolve, reject) => {
+      // Queued items have an idle waiting timeout; execution timeout starts on dispatch
       const timer = setTimeout(() => {
         const current = this.pending.get(token);
         if (!current) return;
         this.pending.delete(token);
+        if (current.started && this.activeInvokes > 0) this.activeInvokes--;
+        const qIdx = this.invokeQueue.findIndex(m => m.token === token);
+        if (qIdx >= 0) this.invokeQueue.splice(qIdx, 1);
         current.signal?.removeEventListener?.('abort', current.onAbort as never);
-        this.post({type: 'cancel', token});
-        this.reloadRequester?.();
+        current.controller.abort();
+        if (current.started) this.post({type: 'cancel', token});
+        this.drainInvokeQueue();
         reject(new Error('Provider execution timed out'));
       }, SANDBOX_INVOKE_TIMEOUT_MS);
 
@@ -151,13 +228,21 @@ class SandboxBridge {
         if (!current) return;
         this.pending.delete(token);
         clearTimeout(current.timer);
-        this.post({type: 'cancel', token});
+        if (current.started && this.activeInvokes > 0) this.activeInvokes--;
+        const qIdx = this.invokeQueue.findIndex(m => m.token === token);
+        if (qIdx >= 0) this.invokeQueue.splice(qIdx, 1);
+        current.controller.abort();
+        if (current.started) this.post({type: 'cancel', token});
+        this.drainInvokeQueue();
         reject(new Error('Provider request aborted'));
       };
       signal?.addEventListener?.('abort', onAbort, {once: true});
 
       this.pending.set(token, {
         providerValue,
+        author: normalizedAuthor,
+        controller,
+        started: false,
         resolve: resolve as (v: unknown) => void,
         reject,
         timer,
@@ -165,7 +250,7 @@ class SandboxBridge {
         signal,
       });
 
-      this.post({
+      this.invokeQueue.push({
         type: 'invoke',
         token,
         moduleCode,
@@ -174,16 +259,17 @@ class SandboxBridge {
         state,
         timeoutMs: SANDBOX_INVOKE_TIMEOUT_MS,
       });
+      this.drainInvokeQueue();
     });
   }
 }
 
 let onStateSaved:
-  | ((providerValue: string, state: Record<string, unknown>) => void)
+  | ((providerValue: string, state: Record<string, unknown>, author?: string) => void)
   | null = null;
 
 export const setSandboxStateHandler = (
-  handler: (providerValue: string, state: Record<string, unknown>) => void,
+  handler: (providerValue: string, state: Record<string, unknown>, author?: string) => void,
 ): void => {
   onStateSaved = handler;
 };

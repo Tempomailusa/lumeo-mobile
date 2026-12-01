@@ -10,6 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import {FlashList} from '@shopify/flash-list';
 import Animated, {Easing, FadeIn} from 'react-native-reanimated';
 import LinearGradient from 'react-native-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -59,6 +60,10 @@ import type {EpisodeLink, LinkGroup, MediaInfo} from '../../engine/providers/typ
 import {recordTasteSignal} from '../../engine/recommendations/smartPicker';
 import {settingsStorage} from '../../engine/storage/settingsStore';
 import {maybeShowDownloadInterstitial} from '../ads/adManager';
+
+const META_TTL_MS = 5 * 60 * 1000;
+const metaSessionCache = new Map<string, {data: MediaInfo; ts: number}>();
+const episodesSessionCache = new Map<string, {data: EpisodeLink[]; ts: number}>();
 
 const fmtDurationShort = (sec: number) => {
   const s = Math.max(0, Math.floor(sec));
@@ -161,12 +166,24 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
   const [showCollectionModal, setShowCollectionModal] = useState(false);
 
   const loadMeta = useCallback(async () => {
-    setLoading(true);
+    const cacheKey = `${provider}:${link}`;
+    const cached = metaSessionCache.get(cacheKey);
+    if (cached && Date.now() - cached.ts < META_TTL_MS) {
+      setInfo(cached.data);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 22_000);
     try {
       const data = await providerManager.getMetaData({
         providerValue: provider,
         link,
+        signal: controller.signal,
       });
+      metaSessionCache.set(cacheKey, {data, ts: Date.now()});
       setInfo(data);
       const effectiveTitle = cleanMediaTitle(data.title) || cleanMediaTitle(fallbackTitle) || '';
       recordTasteSignal({
@@ -195,11 +212,12 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
           .catch(() => {});
       }
     } catch (e: any) {
-      showToast(e?.message || 'Could not load title info');
+      if (!cached) showToast(e?.message || 'Could not load title info');
     } finally {
+      clearTimeout(timer);
       setLoading(false);
     }
-  }, [provider, link]);
+  }, [provider, link, fallbackTitle]);
 
   useEffect(() => {
     void loadMeta();
@@ -210,6 +228,7 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
   useEffect(() => {
     if (!activeGroup) {
       setEpisodes([]);
+      setLoadingEpisodes(false);
       return;
     }
     if (activeGroup.directLinks?.length) {
@@ -222,17 +241,42 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
           skip: d.skip,
         })),
       );
+      setLoadingEpisodes(false);
       return;
     }
     if (activeGroup.episodesLink) {
+      const epCacheKey = `${provider}:${activeGroup.episodesLink}`;
+      const cachedEp = episodesSessionCache.get(epCacheKey);
+      if (cachedEp && Date.now() - cachedEp.ts < META_TTL_MS) {
+        setEpisodes(cachedEp.data);
+        setLoadingEpisodes(false);
+        return;
+      }
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 22_000);
       setLoadingEpisodes(true);
       providerManager
-        .getEpisodeLinks({providerValue: provider, url: activeGroup.episodesLink})
-        .then(setEpisodes)
+        .getEpisodeLinks({
+          providerValue: provider,
+          url: activeGroup.episodesLink,
+          signal: controller.signal,
+        })
+        .then(eps => {
+          episodesSessionCache.set(epCacheKey, {data: eps, ts: Date.now()});
+          setEpisodes(eps);
+        })
         .catch(() => setEpisodes([]))
-        .finally(() => setLoadingEpisodes(false));
+        .finally(() => {
+          clearTimeout(timer);
+          setLoadingEpisodes(false);
+        });
+      return () => {
+        clearTimeout(timer);
+        controller.abort();
+      };
     } else {
       setEpisodes([]);
+      setLoadingEpisodes(false);
     }
   }, [activeGroup, provider]);
 
@@ -563,7 +607,26 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
 
   const dynamicAccent = settingsStorage.isDynamicTitleAccent();
 
-  // Only show dropdown when there are multiple Seasons / Quality groups (servers stay inside PlayerScreen)
+  const historyByEpLink = useMemo(() => {
+    const map = new Map<string, (typeof history)[number]>();
+    for (const h of history) {
+      if (!h.watched && (h.position || 0) > 5) {
+        map.set(h.episodeLink || h.link, h);
+      }
+    }
+    return map;
+  }, [history]);
+
+  const filteredEpisodes = useMemo(() => {
+    if (loadingEpisodes) return [];
+    const q = episodeQuery.trim().toLowerCase();
+    if (!q) return episodes;
+    return episodes.filter(ep => {
+      const lbl = (epTrMap[ep.title] || ep.title).toLowerCase();
+      return lbl.includes(q) || (ep.description || '').toLowerCase().includes(q);
+    });
+  }, [loadingEpisodes, episodes, episodeQuery, epTrMap]);
+
   const linkGroups = info?.linkList || [];
   const hasMultipleGroups = linkGroups.length > 1;
   const dropdownOptions = linkGroups.map((g, i) => ({
@@ -572,11 +635,8 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
     description: g.quality || undefined,
   }));
 
-  return (
-    <AmbientCanvas>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{paddingBottom: 130}}>
+  const detailHeader = (
+    <>
         {/* Top Blurred Poster Stage */}
         <View style={{height: 410, position: 'relative'}}>
           {displayPoster ? (
@@ -944,205 +1004,204 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                   ) : null}
                 </GlassSurface>
               ) : null}
-
-              {episodes
-                .filter(ep => {
-                  const q = episodeQuery.trim().toLowerCase();
-                  if (!q) return true;
-                  const lbl = (epTrMap[ep.title] || ep.title).toLowerCase();
-                  return (
-                    lbl.includes(q) ||
-                    (ep.description || '').toLowerCase().includes(q)
-                  );
-                })
-                .map((ep, idx) => {
-                  const epWatched = isWatched(ep.link);
-                  const epHist = history.find(
-                    h => (h.episodeLink || h.link) === ep.link && !h.watched && (h.position || 0) > 5,
-                  );
-                  const epPct =
-                    epHist && epHist.duration > 0
-                      ? Math.min(100, Math.round((epHist.position / epHist.duration) * 100))
-                      : 0;
-                  const parsedNums = parseSeasonEpNums(ep.title, activeGroup?.title);
-                  const metaEp = extraVideos.find(
-                    v =>
-                      (v.season === parsedNums.season || !v.season) &&
-                      (v.episode === parsedNums.episode ||
-                        (!parsedNums.episode && v.episode === idx + 1)),
-                  );
-                  const bannerUri =
-                    ep.image?.trim() ||
-                    metaEp?.thumbnail?.trim() ||
-                    extraBackdrop ||
-                    info?.image ||
-                    displayPoster;
-                  const epTitleText = epTrMap[ep.title] || ep.title;
-                  const epDescText =
-                    ep.description?.trim() ||
-                    metaEp?.overview?.trim() ||
-                    displaySynopsis?.trim() ||
-                    '';
-
-                  return (
-                    <AnimatedPressable
-                      key={`${ep.link}_${idx}`}
-                      scaleTo={0.985}
-                      onPress={() =>
-                        onPlay({
-                          infoLink: link,
-                          episodeLink: ep.link,
-                          provider,
-                          title: displayTitle,
-                          episodeTitle: ep.title,
-                          poster: bannerUri || displayPoster,
-                          type: info?.type || 'series',
-                          allEpisodes: episodes,
-                          initialPosition: epHist?.position || 0,
-                        })
-                      }>
-                      <GlassSurface
-                        radius={22}
-                        style={{
-                          padding: 10,
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 11,
-                        }}>
-                        {/* Compact Banner Thumbnail from Provider / Metadata */}
-                        <View
-                          style={{
-                            width: 92,
-                            height: 56,
-                            borderRadius: 14,
-                            overflow: 'hidden',
-                            backgroundColor: theme.glassStrong,
-                            position: 'relative',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}>
-                          {bannerUri ? (
-                            <Image
-                              source={{uri: bannerUri}}
-                              resizeMode="cover"
-                              resizeMethod="resize"
-                              style={{width: '100%', height: '100%'}}
-                            />
-                          ) : null}
-                          <View
-                            style={{
-                              position: 'absolute',
-                              inset: 0,
-                              backgroundColor: 'rgba(0,0,0,0.28)',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                            }}>
-                            <View
-                              style={{
-                                width: 28,
-                                height: 28,
-                                borderRadius: 14,
-                                backgroundColor: epWatched
-                                  ? theme.navActiveBg
-                                  : 'rgba(0,0,0,0.62)',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                              }}>
-                              {epWatched ? (
-                                <Check size={14} color={theme.navActiveText} />
-                              ) : (
-                                <Play size={13} color="#FFF" fill="#FFF" />
-                              )}
-                            </View>
-                          </View>
-                          {epPct > 0 ? (
-                            <View
-                              style={{
-                                position: 'absolute',
-                                left: 0,
-                                right: 0,
-                                bottom: 0,
-                                height: 3,
-                                backgroundColor: 'rgba(255,255,255,0.25)',
-                              }}>
-                              <View
-                                style={{
-                                  height: '100%',
-                                  width: `${epPct}%`,
-                                  backgroundColor: theme.amberEnd,
-                                }}
-                              />
-                            </View>
-                          ) : null}
-                        </View>
-
-                        {/* Episode Title + Short Description + More Pill */}
-                        <View style={{flex: 1, minWidth: 0, gap: 3}}>
-                          <View style={{flexDirection: 'row', alignItems: 'center', gap: 6}}>
-                            <Text
-                              numberOfLines={1}
-                              style={{
-                                color: theme.text,
-                                fontSize: 14,
-                                fontWeight: '800',
-                                flexShrink: 1,
-                              }}>
-                              {epTitleText}
-                            </Text>
-                            {epHist ? (
-                              <Text style={{color: theme.amberEnd, fontSize: 10.5, fontWeight: '800'}}>
-                                {fmtDurationShort(epHist.position)}
-                              </Text>
-                            ) : null}
-                          </View>
-
-                          {epDescText ? (
-                            <View style={{gap: 2}}>
-                              <Text
-                                numberOfLines={2}
-                                style={{
-                                  color: theme.muted,
-                                  fontSize: 11.5,
-                                  lineHeight: 15.5,
-                                }}>
-                                {epDescText}
-                              </Text>
-                              <Pressable
-                                hitSlop={6}
-                                onPress={e => {
-                                  e.stopPropagation();
-                                  setSelectedEpDetail({
-                                    title: epTitleText,
-                                    description: epDescText,
-                                    bannerUri,
-                                    ep,
-                                    initialPos: epHist?.position || 0,
-                                  });
-                                }}
-                                style={{alignSelf: 'flex-start'}}>
-                                <Text
-                                  style={{
-                                    color: theme.amberEnd,
-                                    fontSize: 11.5,
-                                    fontWeight: '800',
-                                  }}>
-                                  More
-                                </Text>
-                              </Pressable>
-                            </View>
-                          ) : null}
-                        </View>
-
-                        {/* Real-Time Download Button with Live Progress */}
-                        {renderDownloadButton(ep, 'md')}
-                      </GlassSurface>
-                    </AnimatedPressable>
-                  );
-                })}
             </View>
           ) : null}
         </View>
-      </ScrollView>
+    </>
+  );
+
+  return (
+    <AmbientCanvas>
+      <FlashList
+        data={filteredEpisodes}
+        keyExtractor={(ep, idx) => `${ep.link}_${idx}`}
+        drawDistance={420}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={detailHeader}
+        ListFooterComponent={<View style={{height: 120}} />}
+        renderItem={({item: ep, index: idx}) => {
+          const epWatched = isWatched(ep.link);
+          const epHist = historyByEpLink.get(ep.link);
+          const epPct =
+            epHist && epHist.duration > 0
+              ? Math.min(100, Math.round((epHist.position / epHist.duration) * 100))
+              : 0;
+          const parsedNums = parseSeasonEpNums(ep.title, activeGroup?.title);
+          const metaEp = extraVideos.find(
+            v =>
+              (v.season === parsedNums.season || !v.season) &&
+              (v.episode === parsedNums.episode ||
+                (!parsedNums.episode && v.episode === idx + 1)),
+          );
+          const bannerUri =
+            ep.image?.trim() ||
+            metaEp?.thumbnail?.trim() ||
+            extraBackdrop ||
+            info?.image ||
+            displayPoster;
+          const epTitleText = epTrMap[ep.title] || ep.title;
+          const epDescText =
+            ep.description?.trim() ||
+            metaEp?.overview?.trim() ||
+            displaySynopsis?.trim() ||
+            '';
+
+          return (
+            <View style={{paddingHorizontal: 18, paddingTop: 10}}>
+              <Pressable
+                onPress={() =>
+                  onPlay({
+                    infoLink: link,
+                    episodeLink: ep.link,
+                    provider,
+                    title: displayTitle,
+                    episodeTitle: ep.title,
+                    poster: bannerUri || displayPoster,
+                    type: info?.type || 'series',
+                    allEpisodes: episodes,
+                    initialPosition: epHist?.position || 0,
+                  })
+                }
+                style={({pressed}) => ({
+                  padding: 10,
+                  borderRadius: 22,
+                  backgroundColor: theme.glass,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                  borderTopColor: theme.topHighlight,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 11,
+                  opacity: pressed ? 0.85 : 1,
+                })}>
+                <View
+                  style={{
+                    width: 92,
+                    height: 56,
+                    borderRadius: 14,
+                    overflow: 'hidden',
+                    backgroundColor: theme.glassStrong,
+                    position: 'relative',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  {bannerUri ? (
+                    <Image
+                      source={{uri: bannerUri}}
+                      resizeMode="cover"
+                      resizeMethod="resize"
+                      fadeDuration={0}
+                      style={{width: '100%', height: '100%'}}
+                    />
+                  ) : null}
+                  <View
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      backgroundColor: 'rgba(0,0,0,0.28)',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                    <View
+                      style={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: 14,
+                        backgroundColor: epWatched ? theme.navActiveBg : 'rgba(0,0,0,0.62)',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}>
+                      {epWatched ? (
+                        <Check size={14} color={theme.navActiveText} />
+                      ) : (
+                        <Play size={13} color="#FFF" fill="#FFF" />
+                      )}
+                    </View>
+                  </View>
+                  {epPct > 0 ? (
+                    <View
+                      style={{
+                        position: 'absolute',
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        height: 3,
+                        backgroundColor: 'rgba(255,255,255,0.25)',
+                      }}>
+                      <View
+                        style={{
+                          height: '100%',
+                          width: `${epPct}%`,
+                          backgroundColor: theme.amberEnd,
+                        }}
+                      />
+                    </View>
+                  ) : null}
+                </View>
+
+                <View style={{flex: 1, minWidth: 0, gap: 3}}>
+                  <View style={{flexDirection: 'row', alignItems: 'center', gap: 6}}>
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        color: theme.text,
+                        fontSize: 14,
+                        fontWeight: '800',
+                        flexShrink: 1,
+                      }}>
+                      {epTitleText}
+                    </Text>
+                    {epHist ? (
+                      <Text style={{color: theme.amberEnd, fontSize: 10.5, fontWeight: '800'}}>
+                        {fmtDurationShort(epHist.position)}
+                      </Text>
+                    ) : null}
+                  </View>
+
+                  {epDescText ? (
+                    <View style={{gap: 2}}>
+                      <Text
+                        numberOfLines={2}
+                        style={{
+                          color: theme.muted,
+                          fontSize: 11.5,
+                          lineHeight: 15.5,
+                        }}>
+                        {epDescText}
+                      </Text>
+                      <Pressable
+                        hitSlop={6}
+                        onPress={e => {
+                          e.stopPropagation();
+                          setSelectedEpDetail({
+                            title: epTitleText,
+                            description: epDescText,
+                            bannerUri,
+                            ep,
+                            initialPos: epHist?.position || 0,
+                          });
+                        }}
+                        style={{alignSelf: 'flex-start'}}>
+                        <Text
+                          style={{
+                            color: theme.amberEnd,
+                            fontSize: 11.5,
+                            fontWeight: '800',
+                          }}>
+                          More
+                        </Text>
+                      </Pressable>
+                    </View>
+                  ) : null}
+                </View>
+
+                {renderDownloadButton(ep, 'md')}
+              </Pressable>
+            </View>
+          );
+        }}
+      />
 
       {/* Dropdown Picker Sheet for Seasons / Quality Versions */}
       <RadioPickerSheet

@@ -1,9 +1,9 @@
 import * as Crypto from 'expo-crypto';
 import {getBaseUrl} from '../providers/urlCache';
-import {getCookieMap} from '../network/cookieManager';
 import {openWebView} from './wafResolver';
 import type {OpenWebViewOptions} from '../providers/types';
 import {bytesToBase64} from './base64';
+import {getJarCookieMap, storeJarCookies} from './providerCookieJar';
 import {providerFetch} from './providerFetch';
 import type {RpcOperation, SerializedRequest} from './protocol';
 import {validateProviderUrl} from './urlGuard';
@@ -33,12 +33,16 @@ export const handleProviderRpc = async (
   providerValue: string,
   operation: RpcOperation,
   args: any,
+  author?: string,
+  signal?: AbortSignal,
 ): Promise<unknown> => {
   switch (operation) {
     case 'fetch':
       return providerFetch(
+        author || 'default',
         args?.url,
         (args?.init ?? {headers: [], body: {kind: 'none'}}) as SerializedRequest,
+        signal,
       );
 
     case 'getBaseUrl':
@@ -46,7 +50,7 @@ export const handleProviderRpc = async (
 
     case 'getCookies': {
       const url = validateProviderUrl(args?.url);
-      return getCookieMap(url.toString());
+      return getJarCookieMap(author, url.toString());
     }
 
     case 'openWebView': {
@@ -55,6 +59,16 @@ export const handleProviderRpc = async (
         url.toString(),
         (args?.options ?? undefined) as OpenWebViewOptions | undefined,
       );
+      if (result.cookieMap && Object.keys(result.cookieMap).length > 0) {
+        storeJarCookies(
+          author,
+          result.url || url.toString(),
+          Object.entries(result.cookieMap).map(([name, value]) => ({
+            name,
+            value,
+          })),
+        );
+      }
       return {...result, cookie: result.cookies};
     }
 

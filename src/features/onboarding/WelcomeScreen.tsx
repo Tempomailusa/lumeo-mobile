@@ -6,6 +6,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   Text,
   TextInput,
   View,
@@ -144,7 +145,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({onComplete}) => {
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={{flex: 1, backgroundColor: theme.bg, overflow: 'hidden'}}>
       {/* Tilted drifting poster collage matching movie app.html */}
       <View
@@ -239,23 +240,31 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({onComplete}) => {
         </Pressable>
       </View>
 
-      {/* Step Content */}
-      <Animated.View
-        entering={FadeInUp.duration(360)}
-        style={{
-          position: 'absolute',
-          left: 14,
-          right: 14,
-          bottom: Math.max(16, insets.bottom + 12),
-          paddingHorizontal: 22,
-          paddingTop: 26,
-          paddingBottom: 22,
-          borderRadius: 34,
-          backgroundColor: theme.sheet,
-          borderWidth: 1,
-          borderColor: theme.border,
-          borderTopColor: theme.topHighlight,
+      {/* Step Content (Non-absolute ScrollView inside KeyboardAvoidingView so Step 2 stays visible above Android keyboard) */}
+      <ScrollView
+        bounces={false}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        style={{flex: 1}}
+        contentContainerStyle={{
+          flexGrow: 1,
+          justifyContent: 'flex-end',
+          paddingHorizontal: 14,
+          paddingTop: 16,
+          paddingBottom: Math.max(16, insets.bottom + 12),
         }}>
+        <Animated.View
+          entering={FadeInUp.duration(360)}
+          style={{
+            paddingHorizontal: 22,
+            paddingTop: 26,
+            paddingBottom: 22,
+            borderRadius: 34,
+            backgroundColor: theme.sheet,
+            borderWidth: 1,
+            borderColor: theme.border,
+            borderTopColor: theme.topHighlight,
+          }}>
         {step === 1 ? (
           <Animated.View entering={FadeIn.duration(220)} style={{alignItems: 'center'}}>
             <View
@@ -410,6 +419,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({onComplete}) => {
           </Animated.View>
         )}
       </Animated.View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 };

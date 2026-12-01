@@ -1,6 +1,8 @@
 import React, {useState} from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -164,15 +166,18 @@ export const ProfileLockModal: React.FC<ProfileLockModalProps> = ({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: 'rgba(0,0,0,0.75)',
-          justifyContent: 'center',
-          padding: 20,
-        }}>
-        <GlassSurface
+    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{flex: 1}}>
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(0,0,0,0.75)',
+            justifyContent: 'center',
+            padding: 20,
+          }}>
+          <GlassSurface
           strong
           radius={30}
           style={{
@@ -582,7 +587,8 @@ export const ProfileLockModal: React.FC<ProfileLockModalProps> = ({
             </ScrollView>
           )}
         </GlassSurface>
-      </View>
+        </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };

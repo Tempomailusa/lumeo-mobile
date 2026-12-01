@@ -48,4 +48,5 @@ class MmkvAdapter {
 export const appStorage = new MmkvAdapter('lumeo.main');
 export const cacheStorage = new MmkvAdapter('lumeo.cache');
 export const providerKvStorage = new MmkvAdapter('lumeo.providerKv');
+export const providerCookieStorage = new MmkvAdapter('lumeo.providerCookies');
 export const progressStorage = new MmkvAdapter('lumeo.progress');
