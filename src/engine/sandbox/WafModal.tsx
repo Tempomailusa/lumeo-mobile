@@ -26,6 +26,11 @@ export const WafModal: React.FC = () => {
     finishCurrent();
   };
 
+  const headerUa = Object.entries(req.options?.headers || {}).find(
+    ([k]) => k.toLowerCase() === 'user-agent',
+  )?.[1];
+  const resolvedUa = headerUa || commonHeaders['User-Agent'];
+
   const resolveFromWebView = async (url: string, html: string) => {
     if (settledRef.current) return;
     settledRef.current = true;
@@ -36,7 +41,7 @@ export const WafModal: React.FC = () => {
         data: html,
         cookies,
         cookieMap,
-        userAgent: commonHeaders['User-Agent'],
+        userAgent: resolvedUa,
         url,
       });
     } finally {
@@ -58,7 +63,11 @@ export const WafModal: React.FC = () => {
   `;
 
   return (
-    <Modal visible animationType="slide" statusBarTranslucent>
+    <Modal
+      visible
+      animationType="slide"
+      statusBarTranslucent
+      supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']}>
       <SafeAreaView style={{flex: 1, backgroundColor: theme.bg}}>
         <View
           style={{
@@ -109,7 +118,7 @@ export const WafModal: React.FC = () => {
         <WebView
           ref={webRef}
           source={{uri: req.url, headers: req.options?.headers}}
-          userAgent={commonHeaders['User-Agent']}
+          userAgent={resolvedUa}
           sharedCookiesEnabled
           thirdPartyCookiesEnabled
           javaScriptEnabled

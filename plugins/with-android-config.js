@@ -8,6 +8,7 @@ const withAndroidNativeConfig = config => {
     const application = manifestConfig.modResults.manifest.application?.[0];
     if (application?.$) {
       application.$['android:usesCleartextTraffic'] = 'true';
+      application.$['android:largeHeap'] = 'true';
     }
 
     return manifestConfig;

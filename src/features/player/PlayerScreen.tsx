@@ -2,9 +2,11 @@ import React, {Component, useCallback, useEffect, useMemo, useRef, useState} fro
 import {
   ActivityIndicator,
   BackHandler,
+  findNodeHandle,
   Image,
   Linking,
-  Modal,
+  NativeModules,
+  Platform,
   Pressable,
   ScrollView,
   StatusBar,
@@ -13,12 +15,12 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import {Gesture, GestureDetector} from 'react-native-gesture-handler';
 import Animated, {
   FadeIn,
   FadeOut,
+  SlideInDown,
   SlideInRight,
-  runOnJS,
+  useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -30,51 +32,38 @@ import Video, {
   ViewType,
   type VideoRef,
 } from 'react-native-video';
-import * as Brightness from 'expo-brightness';
 import * as DocumentPicker from 'expo-document-picker';
 import * as NavigationBar from 'expo-navigation-bar';
 import * as VideoThumbnails from 'expo-video-thumbnails';
-import {VolumeManager} from 'react-native-volume-manager';
 import Orientation from 'react-native-orientation-locker';
 import LinearGradient from 'react-native-linear-gradient';
 import {useFocusEffect, useNavigation} from '@react-navigation/native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
 import axios from 'axios';
 import {
   ArrowLeft,
   Cast,
   Check,
-  Clock,
-  Cpu,
-  ExternalLink,
-  FastForward,
-  Gauge,
-  Hand,
   Headphones,
-  HelpCircle,
   ListVideo,
   Lock,
   Maximize2,
   Minimize2,
   Moon,
-  MoveHorizontal,
   Pause,
+  PictureInPicture2,
   Play,
-  Rewind,
   RotateCw,
   Search,
   Server,
   SkipForward,
   SlidersHorizontal,
+  Sparkles,
   Subtitles,
-  Sun,
   Unlock,
-  Volume2,
   X,
 } from 'lucide-react-native';
 import {LumeoStreamLoader} from '../../design-system/components/LumeoStreamLoader';
-import {AnimatedPressable} from '../../design-system/components/AnimatedPressable';
 import {GlassSurface} from '../../design-system/components/GlassSurface';
 import {GlassToggle} from '../../design-system/components/GlassToggle';
 import {showToast} from '../../design-system/components/ToastHost';
@@ -87,6 +76,16 @@ import {useI18nStore, useT} from '../../engine/i18n/i18nStore';
 import {getLanguageMeta} from '../../engine/i18n/languages';
 import {useLibraryStore} from '../../engine/library/libraryStore';
 import {
+  decidePlaybackError,
+  formatPlaybackErrorDetails,
+  getReloadStartMs,
+  isNetworkPlaybackError,
+  markPlaybackLoaded,
+  NO_PLAYBACK_RETRY,
+  type PlaybackErrorDetails,
+  type PlaybackRetryState,
+} from '../../engine/player/playbackErrorRetry';
+import {
   getTitlePlayerPrefs,
   saveTitlePlayerPrefs,
   useMiniPlayerStore,
@@ -96,6 +95,17 @@ import {providerManager} from '../../engine/providers/providerManager';
 import type {EpisodeLink, Stream} from '../../engine/providers/types';
 import {recordTasteSignal} from '../../engine/recommendations/smartPicker';
 import {settingsStorage} from '../../engine/storage/settingsStore';
+import {VegaGestures} from './components/VegaGestures';
+import {VegaSeekControls} from './components/VegaSeekArc';
+import {VegaSeekbar} from './components/VegaSeekbar';
+import {
+  VegaBottomControlBar,
+  VegaErrorOverlay,
+  VegaSourceColumns,
+  type BottomBarItem,
+} from './components/VegaPlayerOverlayUI';
+
+const AnimatedVideo = Animated.createAnimatedComponent(Video);
 
 interface PlayerScreenProps {
   infoLink: string;
@@ -129,34 +139,6 @@ class VideoErrorBoundary extends Component<
   }
 }
 
-const GUIDE_STEPS = [
-  {
-    title: 'Long-Press & Drag to Scrub',
-    desc: 'Press and hold anywhere on the screen, then slide left or right to smoothly scrub forward or backward through any movie or episode.',
-    badge: 'HOLD + SLIDE',
-  },
-  {
-    title: 'Double-Tap Quick Seek',
-    desc: 'Double-tap the left or right half of the player to jump backward or forward by your seek interval.',
-    badge: 'DOUBLE TAP',
-  },
-  {
-    title: 'Edge Swipe Brightness & Volume',
-    desc: 'Slide up or down on the left side for Brightness, and the right side for Volume.',
-    badge: 'EDGE SWIPE',
-  },
-  {
-    title: 'Servers, Speed & Subtitles',
-    desc: 'Tap Servers to switch playback mirrors anytime, Subtitles for OpenSubtitles & sync, or Speed / Fit in the top bar.',
-    badge: 'IN-PLAYER TOOLS',
-  },
-  {
-    title: 'Screen Lock & Episodes',
-    desc: 'Lock touches while watching, or open Episodes to jump to any chapter without leaving fullscreen.',
-    badge: 'LOCK & CHAPTERS',
-  },
-];
-
 const withAlpha = (hex: string, opacity: number) => {
   let rgb = (hex || '#FFFFFF').replace('#', '');
   if (rgb.length === 3) {
@@ -171,14 +153,6 @@ const withAlpha = (hex: string, opacity: number) => {
     .toString(16)
     .padStart(2, '0');
   return `#${alpha}${rgb}`;
-};
-
-const fmtTime = (sec: number) => {
-  const s = Math.max(0, Math.floor(sec));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const r = s % 60;
-  return `${h ? `${h}:` : ''}${String(m).padStart(h ? 2 : 1, '0')}:${String(r).padStart(2, '0')}`;
 };
 
 const normalizeTextTrackMime = (raw?: string): string => {
@@ -225,6 +199,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
   const {width: winW, height: winH} = useWindowDimensions();
 
   const videoRef = useRef<VideoRef>(null);
+  const videoHostRef = useRef<View>(null);
   const recordProgress = useLibraryStore(s => s.recordProgress);
   const setMiniPlayer = useMiniPlayerStore(s => s.setActive);
 
@@ -235,19 +210,21 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
   const prefAudioLang = settingsStorage.getPreferredAudioLang();
   const prefSubLang = settingsStorage.getPreferredSubLang();
   const [swipeEnabled, setSwipeEnabled] = useState(() => settingsStorage.isSwipeGesturesEnabled());
+  const [hold2xEnabled, setHold2xEnabled] = useState(() => settingsStorage.isHold2xEnabled());
   const autoRotateEnabled = settingsStorage.isAutoRotatePlayer();
-  const volumeBoost = settingsStorage.isVolumeBoostEnabled();
+  const volumeBoostSetting = settingsStorage.isVolumeBoostEnabled();
   const [ambientGlow, setAmbientGlow] = useState(() => settingsStorage.isAmbientGlowEnabled());
   const hiddenControls = useMemo(() => settingsStorage.getHiddenPlayerControls(), []);
   const showCtrl = useCallback((id: string) => !hiddenControls.includes(id), [hiddenControls]);
   const notifControls = settingsStorage.isNotificationControlsEnabled();
   const [subStyle, setSubStyle] = useState(() => settingsStorage.getSubtitleStyle());
 
-  // Direct fullscreen landscape by default (real Vega player flow)
   const [landscape, setLandscape] = useState(savedPrefs.orientation !== 'portrait');
   const [streams, setStreams] = useState<Stream[]>([]);
   const [selectedSrv, setSelectedSrv] = useState(0);
+  const [failedServers, setFailedServers] = useState<Set<number>>(() => new Set());
   const [loading, setLoading] = useState(true);
+  const [streamFetchError, setStreamFetchError] = useState<string | null>(null);
   const [buffering, setBuffering] = useState(false);
   const [paused, setPaused] = useState(false);
   const [locked, setLocked] = useState(false);
@@ -255,23 +232,36 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
     savedPrefs.fitMode || settingsStorage.getDefaultFitMode(),
   );
   const [speed, setSpeed] = useState(() => settingsStorage.getPlaybackSpeed());
+  const [hold2xRate, setHold2xRate] = useState<number | null>(null);
+  const [gestureVolumeBoost, setGestureVolumeBoost] = useState(1);
   const [position, setPosition] = useState(initialPosition);
   const [bufferedPos, setBufferedPos] = useState(0);
   const [duration, setDuration] = useState(0);
   const [controlsVisible, setControlsVisible] = useState(true);
+  const [showUnlockBtn, setShowUnlockBtn] = useState(false);
   const [videoCrashFallback, setVideoCrashFallback] = useState(false);
   const [useTexture, setUseTexture] = useState(false);
+  const [decoderMode, setDecoderMode] = useState<'hardware' | 'software'>('hardware');
+  const [reloadStartMs, setReloadStartMs] = useState<number | undefined>(
+    initialPosition > 2 ? Math.round(initialPosition * 1000) : undefined,
+  );
+  const [playbackError, setPlaybackError] = useState<PlaybackErrorDetails | null>(null);
+  const [refreshingLinks, setRefreshingLinks] = useState(false);
 
-  // Drawers inside landscape player (Audio, Quality, Subtitles, Servers, Episodes, Speed, Fit, Sleep, More)
-  const [activeDrawer, setActiveDrawer] = useState<
-    'audio' | 'quality' | 'servers' | 'episodes' | 'subtitles' | 'speed' | 'fit' | 'sleep' | 'decoder' | 'more' | null
+  // Sheets & Drawers (matching Vega: bottom sheets for audio/subtitles/server/speed/sleep/more + right drawer for episodes)
+  const [activeSheet, setActiveSheet] = useState<
+    'audio' | 'subtitles' | 'server' | 'speed' | 'sleep' | 'more' | null
   >(null);
+  const [showEpisodesDrawer, setShowEpisodesDrawer] = useState(false);
+  const [episodeFilter, setEpisodeFilter] = useState('');
   const [sleepMinutes, setSleepMinutes] = useState<number>(0);
   const [sleepEndOfEpisode, setSleepEndOfEpisode] = useState(false);
 
-  // Tracks (Audio, Subtitles, Video Quality)
+  // Tracks & Subtitle search
   const [audioTracks, setAudioTracks] = useState<Array<{index: number; title?: string; language?: string}>>([]);
-  const [videoTracks, setVideoTracks] = useState<Array<{index?: number; width?: number; height?: number; bitrate?: number}>>([]);
+  const [videoTracks, setVideoTracks] = useState<
+    Array<{index?: number; width?: number; height?: number; bitrate?: number}>
+  >([]);
   const [selectedVideoIdx, setSelectedVideoIdx] = useState<number | 'auto'>('auto');
   const [subOffset, setSubOffset] = useState(savedPrefs.subtitleOffsetSec || 0);
   const [audioDelayMs, setAudioDelayMs] = useState(0);
@@ -287,88 +277,51 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
   const appLang = useI18nStore(s => s.lang);
   const appLangMeta = getLanguageMeta(appLang);
 
-  // Seekbar Storyboard Preview
-  const [seekStoryboard, setSeekStoryboard] = useState<{
-    sec: number;
-    ratio: number;
-    thumbUri?: string;
-  } | null>(null);
+  // Double-tap feedback synced to VegaSeekControls
+  const [skipFeedbackLeft, setSkipFeedbackLeft] = useState(0);
+  const [skipFeedbackRight, setSkipFeedbackRight] = useState(0);
+  const skipFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Seekbar storyboard thumbnail preview cache
+  const [storyboardUri, setStoryboardUri] = useState<string | undefined>();
   const thumbTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const thumbCacheRef = useRef<Record<number, string>>({});
 
-  // First-time interactive guide
-  const [guideStep, setGuideStep] = useState<number | null>(() =>
-    settingsStorage.hasSeenPlayerGuide() ? null : 0,
-  );
-
-  // HUD indicators + Long-press timeline scrubber state
-  const [brightnessHud, setBrightnessHud] = useState<number | null>(null);
-  const [volumeHud, setVolumeHud] = useState<number | null>(null);
-  const [seekRipple, setSeekRipple] = useState<string | null>(null);
-  const [scrubOverlay, setScrubOverlay] = useState<{
-    startSec: number;
-    targetSec: number;
-    durationSec: number;
-  } | null>(null);
+  // Pinch-to-zoom SharedValues
+  const zoomScale = useSharedValue(1);
+  const zoomStartScale = useSharedValue(1);
+  const zoomAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{scale: Platform.OS === 'android' ? 1 : zoomScale.value}],
+  }));
+  const videoZoomProps = useAnimatedProps(() => ({
+    videoZoom: zoomScale.value,
+  }));
 
   const controlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const unlockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const positionRef = useRef(position);
   positionRef.current = position;
   const durationRef = useRef(duration);
   durationRef.current = duration;
   const resumePosRef = useRef(initialPosition);
   const failedServersRef = useRef<Set<number>>(new Set());
+  const playbackRetryRef = useRef<PlaybackRetryState>(NO_PLAYBACK_RETRY);
+  const refreshedLinksRef = useRef(false);
 
-  const winWRef = useRef(winW);
-  winWRef.current = winW;
-  const edgeValRef = useRef<{side: 'left' | 'right'; val: number}>({side: 'left', val: 0.5});
-  const scrubStartRef = useRef(0);
-  const scrubActiveRef = useRef(false);
-
-  const winWSV = useSharedValue(winW);
-  const durationSV = useSharedValue(duration);
-  const swipeEnabledSV = useSharedValue(swipeEnabled);
-  const lockedSV = useSharedValue(locked);
-  const longPressOpacity = useSharedValue(0);
-
-  useEffect(() => {
-    winWSV.value = winW;
-  }, [winW, winWSV]);
-
-  useEffect(() => {
-    durationSV.value = duration;
-  }, [duration, durationSV]);
-
-  useEffect(() => {
-    swipeEnabledSV.value = swipeEnabled;
-  }, [swipeEnabled, swipeEnabledSV]);
-
-  useEffect(() => {
-    lockedSV.value = locked;
-  }, [locked, lockedSV]);
-
-  // Lock landscape & immersive bars on focus; restore portrait cleanly on leave
+  // Immersive landscape lifecycle
   useFocusEffect(
     useCallback(() => {
       try {
         navigation?.setOptions?.({
-          orientation: autoRotateEnabled
-            ? 'all'
-            : landscape
-              ? 'landscape'
-              : 'portrait_up',
+          orientation: autoRotateEnabled ? 'all' : landscape ? 'landscape' : 'portrait_up',
           statusBarHidden: true,
           navigationBarHidden: true,
         });
       } catch {}
       try {
-        if (autoRotateEnabled) {
-          Orientation?.unlockAllOrientations?.();
-        } else if (landscape) {
-          Orientation?.lockToLandscape?.();
-        } else {
-          Orientation?.lockToPortrait?.();
-        }
+        if (autoRotateEnabled) Orientation?.unlockAllOrientations?.();
+        else if (landscape) Orientation?.lockToLandscape?.();
+        else Orientation?.lockToPortrait?.();
       } catch {}
       try {
         StatusBar.setHidden(true, 'fade');
@@ -387,16 +340,15 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
     }, [landscape, autoRotateEnabled, navigation]),
   );
 
-  // Clean Android hardware back button handling
+  // Hardware back
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (guideStep !== null) {
-        settingsStorage.setSeenPlayerGuide(true);
-        setGuideStep(null);
+      if (showEpisodesDrawer) {
+        setShowEpisodesDrawer(false);
         return true;
       }
-      if (activeDrawer) {
-        setActiveDrawer(null);
+      if (activeSheet) {
+        setActiveSheet(null);
         return true;
       }
       if (locked) {
@@ -407,18 +359,24 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
       return true;
     });
     return () => sub.remove();
-  }, [guideStep, activeDrawer, locked, onBack]);
+  }, [showEpisodesDrawer, activeSheet, locked, onBack]);
 
-  // Fetch streams (supports local device files, Ask Local File First, Always Cast, & External Player)
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setVideoCrashFallback(false);
-    setSelectedSrv(0);
+  const loadStreamsFromSource = useCallback(
+    async (isManualRefresh = false): Promise<boolean> => {
+      if (isManualRefresh) setRefreshingLinks(true);
+      else {
+        setLoading(true);
+        setStreamFetchError(null);
+        setPlaybackError(null);
+        setVideoCrashFallback(false);
+        setSelectedSrv(0);
+        failedServersRef.current = new Set();
+        setFailedServers(new Set());
+        playbackRetryRef.current = NO_PLAYBACK_RETRY;
+        refreshedLinksRef.current = false;
+      }
 
-    const resolveStreams = async () => {
       try {
-        // Direct local video file (picked via Load Local File or offline path)
         if (
           provider === 'local' ||
           episodeLink.startsWith('file://') ||
@@ -429,33 +387,22 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             : /\.mpd(\?|$)/i.test(episodeLink)
               ? 'mpd'
               : 'mp4';
-          if (!cancelled) {
-            setStreams([
-              {
-                server: 'Local Device File',
-                link: episodeLink,
-                type: ext,
-                quality: 'Local',
-              },
-            ]);
-          }
-          return;
+          setStreams([{server: 'Local Device File', link: episodeLink, type: ext, quality: 'Local'}]);
+          return true;
         }
 
-        // Prefer finished offline copy if Ask Local File First is ON, and always keep it as fallback
         let localMatchStream: Stream | null = null;
         const offlineTask = useDownloadStore
           .getState()
           .items.find(
-            t =>
-              t.status === 'completed' &&
-              t.filePath &&
-              (t.link === episodeLink || t.title.toLowerCase() === title.toLowerCase()),
+            tItem =>
+              tItem.status === 'completed' &&
+              tItem.filePath &&
+              (tItem.link === episodeLink || tItem.title.toLowerCase() === title.toLowerCase()),
           );
         if (offlineTask?.filePath) {
           const localUri =
-            offlineTask.filePath.startsWith('file://') ||
-            offlineTask.filePath.startsWith('content://')
+            offlineTask.filePath.startsWith('file://') || offlineTask.filePath.startsWith('content://')
               ? offlineTask.filePath
               : `file://${offlineTask.filePath}`;
           localMatchStream = {
@@ -467,7 +414,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
         }
 
         let list: Stream[];
-        if (localMatchStream && settingsStorage.isAskLocalFileFirst()) {
+        if (localMatchStream && settingsStorage.isAskLocalFileFirst() && !isManualRefresh) {
           list = [localMatchStream];
         } else {
           try {
@@ -478,34 +425,49 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             });
             list = localMatchStream ? [...remote, localMatchStream] : remote;
           } catch (err) {
-            if (localMatchStream) {
+            if (localMatchStream && !isManualRefresh) {
               list = [localMatchStream];
             } else {
               throw err;
             }
           }
         }
-        if (cancelled) return;
 
         const excluded = settingsStorage.getExcludedQualities();
         const filtered = list.filter(
           s => !excluded.some(q => (s.quality || '').includes(q.replace('p', ''))),
         );
         const finalStreams = filtered.length > 0 ? filtered : list;
+
+        if (finalStreams.length === 0) {
+          setStreams([]);
+          setStreamFetchError('No streams returned by provider for this episode.');
+          return false;
+        }
+
+        failedServersRef.current = new Set();
+        setFailedServers(new Set());
+        setPlaybackError(null);
         setStreams(finalStreams);
+        if (isManualRefresh) {
+          setSelectedSrv(0);
+          setReloadStartMs(
+            resumePosRef.current > 2 ? Math.round(resumePosRef.current * 1000) : undefined,
+          );
+        }
+
         appAnalytics.track('play_start', {
           title,
           provider,
           media_type: type,
           quality: finalStreams[0]?.quality || 'Auto',
           is_offline:
-            provider === 'local' ||
-            Boolean(finalStreams[0]?.link?.startsWith('file://')),
+            provider === 'local' || Boolean(finalStreams[0]?.link?.startsWith('file://')),
         });
 
-        if (settingsStorage.isExternalPlayer() && finalStreams[0]?.link) {
+        if (!isManualRefresh && settingsStorage.isExternalPlayer() && finalStreams[0]?.link) {
           void Linking.openURL(finalStreams[0].link).catch(() => {});
-        } else if (settingsStorage.isAlwaysCastEnabled() && finalStreams[0]?.link) {
+        } else if (!isManualRefresh && settingsStorage.isAlwaysCastEnabled() && finalStreams[0]?.link) {
           void castService
             .playOnGoogleCast({
               url: finalStreams[0].link,
@@ -514,31 +476,33 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             })
             .catch(() => {});
         }
+        return true;
       } catch (e: any) {
-        if (!cancelled) {
-          showToast(e?.message || 'Failed to resolve stream');
+        const msg = e?.message || 'Failed to resolve stream links';
+        if (!isManualRefresh) {
+          setStreamFetchError(msg);
         }
+        showToast(msg);
+        return false;
       } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+        if (isManualRefresh) setRefreshingLinks(false);
+        else setLoading(false);
       }
-    };
+    },
+    [provider, episodeLink, type, title, episodeTitle, poster],
+  );
 
-    void resolveStreams();
-    return () => {
-      cancelled = true;
-    };
-  }, [provider, episodeLink, type, title, episodeTitle, poster]);
+  useEffect(() => {
+    void loadStreamsFromSource(false);
+  }, [loadStreamsFromSource]);
 
-  // Track playback duration, drop-off %, and silent local taste reinforcement on exit
+  // Analytics exit tracking
   useEffect(() => {
     return () => {
       const watchedSec = Math.max(0, Math.round(positionRef.current - resumePosRef.current));
       const durSec = Math.max(0, Math.round(durationRef.current));
       const completionPct =
         durSec > 0 ? Math.min(100, Math.round((positionRef.current / durSec) * 100)) : 0;
-
       appAnalytics.track('play_exit', {
         title,
         provider,
@@ -548,7 +512,6 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
         completion_pct: completionPct,
         exit_reason: completionPct >= 90 ? 'completed' : 'back',
       });
-
       if (completionPct >= 25 || watchedSec >= 120) {
         recordTasteSignal({
           signal: 'watch',
@@ -557,33 +520,34 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
           progressRatio: completionPct / 100,
         });
       } else if (watchedSec >= 8 && completionPct < 10) {
-        recordTasteSignal({
-          signal: 'bounce',
-          title,
-          mediaType: type,
-        });
+        recordTasteSignal({signal: 'bounce', title, mediaType: type});
       }
     };
   }, [title, provider, type]);
 
-  // Auto-hide controls after 4.5s
-  const resetControlsTimer = useCallback(() => {
-    if (controlsTimerRef.current) clearTimeout(controlsTimerRef.current);
-    if (controlsVisible && !paused && !activeDrawer && !scrubOverlay && guideStep === null) {
+  const clearControlTimeout = useCallback(() => {
+    if (controlsTimerRef.current) {
+      clearTimeout(controlsTimerRef.current);
+      controlsTimerRef.current = null;
+    }
+  }, []);
+
+  const setControlTimeout = useCallback(() => {
+    clearControlTimeout();
+    if (!paused && !activeSheet && !showEpisodesDrawer && hold2xRate === null) {
       controlsTimerRef.current = setTimeout(() => {
         setControlsVisible(false);
-      }, 4500);
+      }, 5000);
     }
-  }, [controlsVisible, paused, activeDrawer, scrubOverlay, guideStep]);
+  }, [clearControlTimeout, paused, activeSheet, showEpisodesDrawer, hold2xRate]);
 
   useEffect(() => {
-    resetControlsTimer();
-    return () => {
-      if (controlsTimerRef.current) clearTimeout(controlsTimerRef.current);
-    };
-  }, [resetControlsTimer]);
+    if (controlsVisible) setControlTimeout();
+    else clearControlTimeout();
+    return clearControlTimeout;
+  }, [controlsVisible, setControlTimeout, clearControlTimeout]);
 
-  // Optional sleep timer
+  // Sleep timer
   useEffect(() => {
     if (!sleepMinutes) return;
     const timer = setTimeout(() => {
@@ -640,16 +604,38 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
     return list;
   }, [activeStream, extraSubUri, appLang]);
 
+  const handleSeek = useCallback((target: number) => {
+    const maxD = durationRef.current > 0 ? durationRef.current : 999999;
+    const clamped = Math.max(0, Math.min(maxD, target));
+    try {
+      videoRef.current?.seek(clamped);
+    } catch {}
+    setPosition(clamped);
+  }, []);
+
+  const handleSkipFeedback = useCallback((side: 'left' | 'right', totalTime: number) => {
+    if (side === 'left') {
+      setSkipFeedbackLeft(totalTime);
+      setSkipFeedbackRight(0);
+    } else {
+      setSkipFeedbackRight(totalTime);
+      setSkipFeedbackLeft(0);
+    }
+    if (skipFeedbackTimerRef.current) clearTimeout(skipFeedbackTimerRef.current);
+    if (totalTime > 0) {
+      skipFeedbackTimerRef.current = setTimeout(() => {
+        setSkipFeedbackLeft(0);
+        setSkipFeedbackRight(0);
+      }, 650);
+    }
+  }, []);
+
   const requestStoryboardThumb = useCallback(
-    (sec: number, showBarStoryboard: boolean) => {
-      const d = durationRef.current || 1;
-      const ratio = Math.max(0, Math.min(1, sec / d));
+    (sec: number) => {
       const bucket = Math.floor(sec / 5) * 5;
-      const cachedThumb = thumbCacheRef.current[bucket];
-      if (showBarStoryboard) {
-        setSeekStoryboard({sec, ratio, thumbUri: cachedThumb});
-      }
-      if (cachedThumb || !activeStream?.link) return;
+      const cached = thumbCacheRef.current[bucket];
+      setStoryboardUri(cached);
+      if (cached || !activeStream?.link) return;
       if (thumbTimerRef.current) clearTimeout(thumbTimerRef.current);
       thumbTimerRef.current = setTimeout(async () => {
         try {
@@ -662,9 +648,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
           });
           if (res?.uri) {
             thumbCacheRef.current[bucket] = res.uri;
-            if (showBarStoryboard) {
-              setSeekStoryboard(prev => (prev ? {...prev, thumbUri: res.uri} : prev));
-            }
+            setStoryboardUri(res.uri);
           }
         } catch {}
       }, 150);
@@ -672,252 +656,47 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
     [activeStream?.link, cleanHeaders],
   );
 
-  const handleSeek = useCallback((target: number) => {
-    const maxD = durationRef.current > 0 ? durationRef.current : 999999;
-    const clamped = Math.max(0, Math.min(maxD, target));
-    try {
-      videoRef.current?.seek(clamped);
-    } catch {}
-    setPosition(clamped);
-  }, []);
-
-  const triggerRippleSeek = useCallback(
-    (delta: number) => {
-      handleSeek(positionRef.current + delta);
-      setSeekRipple(delta > 0 ? `+${delta}s` : `${delta}s`);
-      setTimeout(() => setSeekRipple(null), 650);
-      resetControlsTimer();
-    },
-    [handleSeek, resetControlsTimer],
-  );
-
-  // Edge swipe start/move handlers
-  const beginEdgeSwipe = useCallback(async (x: number) => {
-    const side = x < winWRef.current / 2 ? 'left' : 'right';
-    let cur = 0.5;
-    try {
-      if (side === 'left' && Brightness?.getBrightnessAsync) {
-        cur = await Brightness.getBrightnessAsync();
-      } else if (side === 'right' && VolumeManager?.getVolume) {
-        const res = await VolumeManager.getVolume();
-        cur = typeof res === 'number' ? res : res?.volume ?? 0.5;
-      }
-    } catch {}
-    edgeValRef.current = {side, val: Number.isFinite(cur) ? cur : 0.5};
-  }, []);
-
-  const moveEdgeSwipe = useCallback((dy: number) => {
-    const delta = -dy / 220;
-    const next = Math.max(0.03, Math.min(1, edgeValRef.current.val + delta));
-    if (edgeValRef.current.side === 'left') {
-      try {
-        Brightness?.setBrightnessAsync?.(next)?.catch?.(() => {});
-      } catch {}
-      setBrightnessHud(Math.round(next * 100));
-    } else {
-      try {
-        VolumeManager?.setVolume?.(next)?.catch?.(() => {});
-      } catch {}
-      setVolumeHud(Math.round(next * 100));
-    }
-  }, []);
-
-  const endEdgeSwipe = useCallback(() => {
-    setTimeout(() => {
-      setBrightnessHud(null);
-      setVolumeHud(null);
-    }, 650);
-  }, []);
-
-  // Long-press + drag scrub helpers
-  const startLongScrub = useCallback(() => {
-    scrubActiveRef.current = true;
-    scrubStartRef.current = positionRef.current;
-    if (settingsStorage.isHapticEnabled()) {
-      try {
-        ReactNativeHapticFeedback.trigger('impactMedium', {
-          enableVibrateFallback: true,
-          ignoreAndroidSystemSettings: false,
-        });
-      } catch {}
-    }
-    setScrubOverlay({
-      startSec: positionRef.current,
-      targetSec: positionRef.current,
-      durationSec: durationRef.current || 1,
-    });
-  }, []);
-
-  const updateLongScrub = useCallback((dx: number) => {
-    if (!scrubActiveRef.current) return;
-    const d = durationRef.current || 3600;
-    // Map full screen drag to proportional seek range (minimum 180s span)
-    const spanSec = Math.max(180, Math.min(d, 720));
-    const deltaSec = (dx / Math.max(300, winWRef.current)) * spanSec;
-    const targetSec = Math.max(0, Math.min(d, scrubStartRef.current + deltaSec));
-    setScrubOverlay({
-      startSec: scrubStartRef.current,
-      targetSec,
-      durationSec: d,
-    });
-  }, []);
-
-  const commitLongScrub = useCallback(
-    (dx: number) => {
-      if (!scrubActiveRef.current) return;
-      scrubActiveRef.current = false;
-      const d = durationRef.current || 3600;
-      const spanSec = Math.max(180, Math.min(d, 720));
-      const deltaSec = (dx / Math.max(300, winWRef.current)) * spanSec;
-      const targetSec = Math.max(0, Math.min(d, scrubStartRef.current + deltaSec));
-      handleSeek(targetSec);
-      if (settingsStorage.isHapticEnabled()) {
-        try {
-          ReactNativeHapticFeedback.trigger('selection', {
-            enableVibrateFallback: true,
-            ignoreAndroidSystemSettings: false,
-          });
-        } catch {}
-      }
-      setScrubOverlay(null);
-    },
-    [handleSeek],
-  );
-
-  // RNGH Unified Gesture System on Video Overlay (worklet-safe with SharedValues)
-  const toggleControlsFromWorklet = useCallback(() => {
+  const toggleControls = useCallback(() => {
     setControlsVisible(v => !v);
   }, []);
 
-  const singleTap = useMemo(
-    () =>
-      Gesture.Tap()
-        .maxDuration(240)
-        .onEnd(() => {
-          'worklet';
-          if (lockedSV.value) return;
-          runOnJS(toggleControlsFromWorklet)();
-        }),
-    [lockedSV, toggleControlsFromWorklet],
-  );
+  const handleLockedTap = useCallback(() => {
+    setShowUnlockBtn(true);
+    if (unlockTimerRef.current) clearTimeout(unlockTimerRef.current);
+    unlockTimerRef.current = setTimeout(() => setShowUnlockBtn(false), 3000);
+  }, []);
 
-  const doubleTap = useMemo(
-    () =>
-      Gesture.Tap()
-        .numberOfTaps(2)
-        .maxDuration(260)
-        .onEnd(e => {
-          'worklet';
-          if (lockedSV.value) return;
-          const delta = e.x < winWSV.value / 2 ? -seekStep : seekStep;
-          runOnJS(triggerRippleSeek)(delta);
-        }),
-    [lockedSV, winWSV, seekStep, triggerRippleSeek],
-  );
+  const handleToggleDecoder = useCallback(async () => {
+    const tag = findNodeHandle(videoHostRef.current);
+    const nextMode = decoderMode === 'hardware' ? 'software' : 'hardware';
+    if (tag && NativeModules.VideoDecoder?.setMode) {
+      try {
+        if (positionRef.current > 2) resumePosRef.current = positionRef.current;
+        const status = await NativeModules.VideoDecoder.setMode(tag, nextMode);
+        const applied = status?.mode === 'software' ? 'software' : 'hardware';
+        setDecoderMode(applied);
+        setPlaybackError(null);
+        showToast(applied === 'software' ? 'Switched to SW Decoder' : 'Switched to HW Decoder');
+        return;
+      } catch {}
+    }
+    const nextTex = !useTexture;
+    setUseTexture(nextTex);
+    setDecoderMode(nextTex ? 'software' : 'hardware');
+    setPlaybackError(null);
+    showToast(nextTex ? 'Compatibility Texture Decoder active' : 'Hardware Surface Decoder active');
+  }, [decoderMode, useTexture]);
 
-  const longPressScrub = useMemo(
-    () =>
-      Gesture.Pan()
-        .activateAfterLongPress(320)
-        .onStart(() => {
-          'worklet';
-          if (lockedSV.value) return;
-          longPressOpacity.value = withTiming(1, {duration: 150});
-          runOnJS(startLongScrub)();
-        })
-        .onUpdate(e => {
-          'worklet';
-          if (lockedSV.value) return;
-          runOnJS(updateLongScrub)(e.translationX);
-        })
-        .onEnd(e => {
-          'worklet';
-          longPressOpacity.value = withTiming(0, {duration: 160});
-          if (!lockedSV.value) runOnJS(commitLongScrub)(e.translationX);
-        })
-        .onFinalize(() => {
-          'worklet';
-          longPressOpacity.value = withTiming(0, {duration: 160});
-        }),
-    [lockedSV, longPressOpacity, startLongScrub, updateLongScrub, commitLongScrub],
-  );
-
-  const verticalSwipe = useMemo(
-    () =>
-      Gesture.Pan()
-        .activeOffsetY([-16, 16])
-        .failOffsetX([-20, 20])
-        .onStart(e => {
-          'worklet';
-          if (lockedSV.value || !swipeEnabledSV.value) return;
-          runOnJS(beginEdgeSwipe)(e.x);
-        })
-        .onUpdate(e => {
-          'worklet';
-          if (lockedSV.value || !swipeEnabledSV.value) return;
-          runOnJS(moveEdgeSwipe)(e.translationY);
-        })
-        .onFinalize(() => {
-          'worklet';
-          runOnJS(endEdgeSwipe)();
-        }),
-    [lockedSV, swipeEnabledSV, beginEdgeSwipe, moveEdgeSwipe, endEdgeSwipe],
-  );
-
-  const composedGesture = useMemo(
-    () =>
-      Gesture.Race(
-        longPressScrub,
-        verticalSwipe,
-        Gesture.Exclusive(doubleTap, singleTap),
-      ),
-    [longPressScrub, verticalSwipe, doubleTap, singleTap],
-  );
-
-  // Horizontal drag on timeline seekbar with live Storyboard Preview
-  const handleSeekBarScrubMove = useCallback(
-    (x: number) => {
-      const trackW = Math.max(100, winWRef.current - 150);
-      const ratio = Math.max(0, Math.min(1, x / trackW));
-      if (durationRef.current > 0) {
-        const target = ratio * durationRef.current;
-        setPosition(target);
-        requestStoryboardThumb(target, true);
-      }
-    },
-    [requestStoryboardThumb],
-  );
-
-  const handleSeekBarScrubEnd = useCallback(
-    (x: number) => {
-      const trackW = Math.max(100, winWRef.current - 150);
-      const ratio = Math.max(0, Math.min(1, x / trackW));
-      if (durationRef.current > 0) {
-        handleSeek(ratio * durationRef.current);
-      }
-      setTimeout(() => setSeekStoryboard(null), 220);
-      resetControlsTimer();
-    },
-    [handleSeek, resetControlsTimer],
-  );
-
-  const seekBarPan = useMemo(
-    () =>
-      Gesture.Pan()
-        .onUpdate(e => {
-          'worklet';
-          runOnJS(handleSeekBarScrubMove)(e.x);
-        })
-        .onEnd(e => {
-          'worklet';
-          runOnJS(handleSeekBarScrubEnd)(e.x);
-        })
-        .onFinalize(() => {
-          'worklet';
-          runOnJS(setSeekStoryboard)(null);
-        }),
-    [handleSeekBarScrubMove, handleSeekBarScrubEnd],
-  );
+  const handleCycleFit = useCallback(() => {
+    const order: VideoFitMode[] = ['contain', 'cover', 'stretch'];
+    const next = order[(order.indexOf(fitMode) + 1) % order.length];
+    setFitMode(next);
+    zoomScale.value = withTiming(1, {duration: 180});
+    zoomStartScale.value = 1;
+    saveTitlePlayerPrefs(infoLink, {fitMode: next});
+    showToast(`Fit: ${next[0].toUpperCase()}${next.slice(1)}`);
+    setControlTimeout();
+  }, [fitMode, infoLink, setControlTimeout, zoomScale, zoomStartScale]);
 
   const searchOpenSubtitles = async () => {
     if (!subQuery.trim()) return;
@@ -969,6 +748,78 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
     onMinimize,
   ]);
 
+  const handleVideoError = useCallback(
+    (event: any) => {
+      setBuffering(false);
+      if (positionRef.current > 2) {
+        resumePosRef.current = positionRef.current;
+      }
+
+      // 1. Vega retry policy: reload once at exact timestamp if stream loaded earlier & error is transient
+      const decision = decidePlaybackError(
+        playbackRetryRef.current,
+        activeStream?.link,
+        event,
+        Date.now(),
+      );
+      playbackRetryRef.current = decision.state;
+      if (decision.action === 'retry') {
+        setReloadStartMs(prev => getReloadStartMs(resumePosRef.current, prev));
+        showToast('Connection interrupted — retrying...');
+        return;
+      }
+
+      // 2. Mark current server failed and advance to next working server
+      const updatedFailed = new Set(failedServersRef.current);
+      updatedFailed.add(selectedSrv);
+      failedServersRef.current = updatedFailed;
+      setFailedServers(updatedFailed);
+
+      const nextIdx = streams.findIndex((_, idx) => !updatedFailed.has(idx));
+      if (nextIdx >= 0) {
+        const nextName = streams[nextIdx]?.server || `Server ${nextIdx + 1}`;
+        showToast(`Switching to ${nextName}`);
+        setPlaybackError(null);
+        setVideoCrashFallback(false);
+        setSelectedSrv(nextIdx);
+        return;
+      }
+
+      // 3. If network error & links haven't been refreshed yet, refresh once from provider
+      if (isNetworkPlaybackError(event) && !refreshedLinksRef.current && provider !== 'local') {
+        refreshedLinksRef.current = true;
+        showToast('Refreshing stream links...');
+        void loadStreamsFromSource(true);
+        return;
+      }
+
+      // 4. Exhausted all servers -> render clean Vega diagnostic overlay with recovery buttons
+      setPlaybackError(
+        formatPlaybackErrorDetails(event, {
+          decoderMode,
+          streamTitle: activeStream?.server,
+          exhaustedServers: true,
+        }),
+      );
+      setControlsVisible(true);
+    },
+    [activeStream?.link, activeStream?.server, decoderMode, loadStreamsFromSource, provider, selectedSrv, streams],
+  );
+
+  const forwardBufferMB = useMemo(() => {
+    const p = settingsStorage.getBufferPreset();
+    return p === 'fast' ? 24 : p === 'large' ? 128 : 64;
+  }, []);
+  const backBufferMB = useMemo(() => {
+    const p = settingsStorage.getBufferPreset();
+    return p === 'fast' ? 8 : p === 'large' ? 48 : 16;
+  }, []);
+
+  const profileVolumeMult =
+    audioProfile === 'dialogue' ? 1.45 : audioProfile === 'night' ? 0.68 : 1.0;
+  const effectiveVolume = Math.max(0.1, Math.min(2.2, gestureVolumeBoost * profileVolumeMult));
+  const effectiveRate = hold2xRate ?? speed;
+
   const resizeEnum =
     fitMode === 'cover'
       ? ResizeMode.COVER
@@ -976,155 +827,264 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
         ? ResizeMode.STRETCH
         : ResizeMode.CONTAIN;
 
-  const scrubAnimStyle = useAnimatedStyle(() => ({
-    opacity: longPressOpacity.value,
-  }));
+  const activeResolutionLabel = useMemo(() => {
+    if (selectedVideoIdx !== 'auto' && videoTracks[selectedVideoIdx]?.height) {
+      return `${videoTracks[selectedVideoIdx].height}p`;
+    }
+    return activeStream?.quality?.match(/\d{3,4}p|4K|2K|HD/i)?.[0] || t('server');
+  }, [activeStream?.quality, selectedVideoIdx, t, videoTracks]);
 
-  const currentGuide = guideStep !== null ? GUIDE_STEPS[guideStep] : null;
+  const bottomItems: BottomBarItem[] = [
+    {
+      id: 'audio',
+      label:
+        selectedAudioIdx !== undefined && audioTracks[selectedAudioIdx]?.language
+          ? String(audioTracks[selectedAudioIdx].language).toUpperCase()
+          : t('audio'),
+      Icon: Headphones,
+      active: activeSheet === 'audio',
+      visible: showCtrl('audio'),
+      onPress: () => setActiveSheet('audio'),
+    },
+    {
+      id: 'subtitle',
+      label: t('subtitles'),
+      Icon: Subtitles,
+      active: activeSheet === 'subtitles',
+      visible: showCtrl('subtitles'),
+      onPress: () => setActiveSheet('subtitles'),
+    },
+    {
+      id: 'speed',
+      label: `${speed}x`,
+      Icon: SlidersHorizontal,
+      active: activeSheet === 'speed' || speed !== 1,
+      visible: showCtrl('speed'),
+      onPress: () => setActiveSheet('speed'),
+    },
+    {
+      id: 'pip',
+      label: t('pipLabel'),
+      Icon: PictureInPicture2,
+      visible: showCtrl('pip'),
+      onPress: () => {
+        try {
+          (videoRef.current as any)?.enterPictureInPicture?.();
+        } catch {
+          handleMinimize();
+        }
+      },
+    },
+    {
+      id: 'server',
+      label: activeResolutionLabel,
+      Icon: Server,
+      active: activeSheet === 'server',
+      visible: showCtrl('server') || showCtrl('quality'),
+      onPress: () => setActiveSheet('server'),
+    },
+    {
+      id: 'resize',
+      label: fitMode === 'cover' ? 'Cover' : fitMode === 'stretch' ? 'Stretch' : 'Contain',
+      Icon: Maximize2,
+      active: fitMode !== 'contain',
+      visible: showCtrl('fit'),
+      onPress: handleCycleFit,
+    },
+    {
+      id: 'episodes',
+      label: t('episodes'),
+      Icon: ListVideo,
+      active: showEpisodesDrawer,
+      visible: allEpisodes.length > 1 && showCtrl('episodes'),
+      onPress: () => setShowEpisodesDrawer(true),
+    },
+    {
+      id: 'next',
+      label: t('next'),
+      Icon: SkipForward,
+      visible: Boolean(nextEpisode) && showCtrl('next'),
+      onPress: () => nextEpisode && onSwitchEpisode(nextEpisode),
+    },
+    {
+      id: 'rotate',
+      label: landscape ? t('portrait') : t('landscape'),
+      Icon: RotateCw,
+      visible: showCtrl('rotate'),
+      onPress: () => {
+        const next = !landscape;
+        setLandscape(next);
+        saveTitlePlayerPrefs(infoLink, {orientation: next ? 'landscape' : 'portrait'});
+      },
+    },
+    {
+      id: 'settings',
+      label: t('moreSettings'),
+      Icon: Sparkles,
+      active: activeSheet === 'more',
+      visible: true,
+      onPress: () => setActiveSheet('more'),
+    },
+  ];
+
+  const filteredEpisodes = useMemo(() => {
+    const q = episodeFilter.trim().toLowerCase();
+    if (!q) return allEpisodes;
+    return allEpisodes.filter(e => e.title.toLowerCase().includes(q));
+  }, [allEpisodes, episodeFilter]);
+
+  const horizPad = Math.max(18, insets.left, insets.right);
+  const topPad = Math.max(12, insets.top);
+  const botPad = Math.max(12, insets.bottom);
 
   return (
     <View style={{flex: 1, backgroundColor: '#000000'}}>
       <StatusBar hidden />
 
-      {/* Fullscreen Video Layer inside non-collapsable SurfaceView wrapper (prevents Fabric crash) */}
-      <View collapsable={false} style={{flex: 1, backgroundColor: '#000000'}}>
+      {/* 1. Video Viewport + Vega Pinch Zoom wrapper */}
+      <View ref={videoHostRef} collapsable={false} style={{flex: 1, backgroundColor: '#000000'}}>
         {ambientGlow && poster ? (
           <Image
             source={{uri: poster}}
             blurRadius={28}
             resizeMode="cover"
             resizeMethod="resize"
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              opacity: 0.28,
-            }}
+            style={{position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: 0.28}}
           />
         ) : null}
+
         {!loading && activeStream?.link && playableMediaUri && !videoCrashFallback ? (
-          <VideoErrorBoundary onFail={() => setVideoCrashFallback(true)}>
-            <Video
-              key={`${activeStream.link}_${selectedSrv}`}
-              ref={videoRef}
-              source={{
-                uri: String(activeStream.link),
-                ...(streamMediaType ? {type: streamMediaType} : {}),
-                ...(cleanHeaders ? {headers: cleanHeaders} : {}),
-                ...(validTextTracks.length > 0 ? {textTracks: validTextTracks} : {}),
-                bufferConfig:
-                  settingsStorage.getBufferPreset() === 'fast'
-                    ? {minBufferMs: 2500, maxBufferMs: 15000, bufferForPlaybackMs: 800, bufferForPlaybackAfterRebufferMs: 1500}
-                    : settingsStorage.getBufferPreset() === 'large'
-                      ? {minBufferMs: 15000, maxBufferMs: 90000, bufferForPlaybackMs: 3000, bufferForPlaybackAfterRebufferMs: 6000}
-                      : {minBufferMs: 5000, maxBufferMs: 45000, bufferForPlaybackMs: 1500, bufferForPlaybackAfterRebufferMs: 3000},
-              }}
-              paused={paused || guideStep !== null}
-              rate={speed}
-              volume={
-                audioProfile === 'dialogue'
-                  ? 1.5
-                  : audioProfile === 'night'
-                    ? 0.65
-                    : volumeBoost
-                      ? 1.35
-                      : 1.0
-              }
-              showNotificationControls={notifControls}
-              resizeMode={resizeEnum}
-              useTextureView={useTexture}
-              viewType={useTexture ? ViewType.TEXTURE : ViewType.SURFACE}
-              progressUpdateInterval={1000}
-              {...({
-                subtitleDelayMs: Math.round(subOffset * 1000),
-                audioDelayMs,
-              } as any)}
-              subtitleStyle={
-                {
-                  fontSize: subStyle.fontSize,
-                  opacity: Math.max(0.05, subStyle.bgOpacity / 100),
-                  paddingBottom: subStyle.bottomOffset,
-                  textColor: withAlpha(subStyle.textColor, subStyle.textOpacity / 100),
-                  fontFamily: subStyle.fontFamily && subStyle.fontFamily !== 'default' ? subStyle.fontFamily : undefined,
-                  edgeType: subStyle.edgeType.toLowerCase(),
-                  edgeColor: withAlpha(subStyle.edgeColor || '#000000', subStyle.textOpacity / 100),
-                  outlineWidth: subStyle.outlineWidth || 2,
-                  subtitlesFollowVideo: false,
-                } as any
-              }
-              selectedVideoTrack={
-                selectedVideoIdx === 'auto'
-                  ? {type: SelectedVideoTrackType.AUTO}
-                  : videoTracks[selectedVideoIdx]?.height
-                    ? {
-                        type: SelectedVideoTrackType.RESOLUTION,
-                        value: videoTracks[selectedVideoIdx].height,
-                      }
-                    : typeof videoTracks[selectedVideoIdx]?.index === 'number'
-                      ? {
-                          type: SelectedVideoTrackType.INDEX,
-                          value: videoTracks[selectedVideoIdx].index,
-                        }
-                      : undefined
-              }
-              selectedAudioTrack={
-                selectedAudioIdx !== undefined
-                  ? {type: SelectedTrackType.INDEX, value: String(selectedAudioIdx)}
-                  : undefined
-              }
-              selectedTextTrack={
-                subDisabled
-                  ? {type: SelectedTrackType.DISABLED}
-                  : selectedSubIdx !== undefined
-                    ? {type: SelectedTrackType.INDEX, value: String(selectedSubIdx)}
-                    : validTextTracks.length > 0 && prefSubLang !== 'off'
-                      ? {type: SelectedTrackType.LANGUAGE, value: String(prefSubLang)}
-                      : undefined
-              }
-              style={{position: 'absolute', top: 0, left: 0, right: 0, bottom: 0}}
-              onBuffer={b => setBuffering(Boolean(b?.isBuffering))}
-              onAudioTracks={e => {
-                if (Array.isArray(e?.audioTracks)) {
-                  setAudioTracks(e.audioTracks);
+          <Animated.View
+            pointerEvents="none"
+            style={[{position: 'absolute', top: 0, left: 0, right: 0, bottom: 0}, zoomAnimatedStyle]}>
+            <VideoErrorBoundary onFail={() => setVideoCrashFallback(true)}>
+              <AnimatedVideo
+                key={`${activeStream.link}_${selectedSrv}_${reloadStartMs ?? 0}`}
+                ref={videoRef}
+                animatedProps={Platform.OS === 'android' ? (videoZoomProps as any) : undefined}
+                source={{
+                  uri: String(activeStream.link),
+                  ...(reloadStartMs !== undefined ? {startPosition: reloadStartMs} : {}),
+                  ...(streamMediaType ? {type: streamMediaType} : {}),
+                  ...(cleanHeaders ? {headers: cleanHeaders} : {}),
+                  ...(validTextTracks.length > 0 ? {textTracks: validTextTracks} : {}),
+                  shouldCache: !(activeStream as any)?.drm,
+                  bufferConfig: {
+                    minBufferMs: 8000,
+                    maxBufferMs: 10 * 60 * 1000,
+                    bufferForPlaybackMs: 1500,
+                    bufferForPlaybackAfterRebufferMs: 3000,
+                    backBufferDurationMs: backBufferMB > 0 ? 10 * 60 * 1000 : 0,
+                    forwardBufferMB,
+                    backBufferMB,
+                    maxHeapAllocationPercent: 0.18,
+                    minBufferMemoryReservePercent: 0.2,
+                    minBackBufferMemoryReservePercent: 0.25,
+                    cacheSizeMB: 0,
+                  } as any,
+                }}
+                paused={paused}
+                rate={effectiveRate}
+                volume={effectiveVolume}
+                showNotificationControls={notifControls}
+                resizeMode={resizeEnum}
+                useTextureView={Platform.OS === 'android' ? useTexture : true}
+                viewType={Platform.OS === 'android' && !useTexture ? ViewType.SURFACE : ViewType.TEXTURE}
+                progressUpdateInterval={1000}
+                {...({
+                  subtitleDelayMs: Math.round(subOffset * 1000),
+                  audioDelayMs,
+                } as any)}
+                subtitleStyle={
+                  {
+                    fontSize: subStyle.fontSize,
+                    opacity: Math.max(0.05, subStyle.bgOpacity / 100),
+                    paddingBottom: controlsVisible && !locked ? Math.max(subStyle.bottomOffset, 72) : subStyle.bottomOffset,
+                    textColor: withAlpha(subStyle.textColor, subStyle.textOpacity / 100),
+                    fontFamily:
+                      subStyle.fontFamily && subStyle.fontFamily !== 'default' ? subStyle.fontFamily : undefined,
+                    edgeType: subStyle.edgeType.toLowerCase(),
+                    edgeColor: withAlpha(subStyle.edgeColor || '#000000', subStyle.textOpacity / 100),
+                    outlineWidth: subStyle.outlineWidth || 2,
+                    subtitlesFollowVideo: false,
+                  } as any
                 }
-              }}
-              onVideoTracks={e => {
-                if (Array.isArray(e?.videoTracks)) {
-                  setVideoTracks(e.videoTracks);
+                selectedVideoTrack={
+                  selectedVideoIdx === 'auto'
+                    ? {type: SelectedVideoTrackType.AUTO}
+                    : videoTracks[selectedVideoIdx]?.height
+                      ? {type: SelectedVideoTrackType.RESOLUTION, value: videoTracks[selectedVideoIdx].height}
+                      : typeof videoTracks[selectedVideoIdx]?.index === 'number'
+                        ? {type: SelectedVideoTrackType.INDEX, value: videoTracks[selectedVideoIdx].index}
+                        : undefined
                 }
-              }}
-              onLoad={d => {
-                setBuffering(false);
-                setDuration(d?.duration || 0);
-                if (Array.isArray(d?.audioTracks)) {
-                  setAudioTracks(d.audioTracks);
+                selectedAudioTrack={
+                  selectedAudioIdx !== undefined
+                    ? {type: SelectedTrackType.INDEX, value: String(selectedAudioIdx)}
+                    : undefined
                 }
-                if (Array.isArray(d?.videoTracks)) {
-                  setVideoTracks(d.videoTracks);
+                selectedTextTrack={
+                  subDisabled
+                    ? {type: SelectedTrackType.DISABLED}
+                    : selectedSubIdx !== undefined
+                      ? {type: SelectedTrackType.INDEX, value: String(selectedSubIdx)}
+                      : validTextTracks.length > 0 && prefSubLang !== 'off'
+                        ? {type: SelectedTrackType.LANGUAGE, value: String(prefSubLang)}
+                        : undefined
                 }
-                const resumeTarget = resumePosRef.current;
-                if (resumeTarget > 2) {
-                  try {
-                    videoRef.current?.seek(resumeTarget);
-                    setPosition(resumeTarget);
-                  } catch {}
-                }
-                if (d?.audioTracks?.length && prefAudioLang !== 'auto') {
-                  const idx = d.audioTracks.findIndex(t =>
-                    t.language?.toLowerCase().startsWith(prefAudioLang),
+                style={{position: 'absolute', top: 0, left: 0, right: 0, bottom: 0}}
+                onBuffer={b => setBuffering(Boolean(b?.isBuffering))}
+                onAudioTracks={e => {
+                  if (Array.isArray(e?.audioTracks)) setAudioTracks(e.audioTracks);
+                }}
+                onVideoTracks={e => {
+                  if (Array.isArray(e?.videoTracks)) setVideoTracks(e.videoTracks);
+                }}
+                onLoad={d => {
+                  setBuffering(false);
+                  setPlaybackError(null);
+                  setDuration(d?.duration || 0);
+                  playbackRetryRef.current = markPlaybackLoaded(
+                    playbackRetryRef.current,
+                    activeStream?.link,
+                    Date.now(),
                   );
-                  if (idx >= 0) setSelectedAudioIdx(idx);
-                }
-              }}
-              onProgress={p => {
-                const cur = Math.max(0, p?.currentTime || 0);
-                setPosition(cur);
-                if (typeof p?.playableDuration === 'number') {
-                  setBufferedPos(p.playableDuration);
-                }
-                if (Math.floor(cur) % 5 === 0) {
+                  if (Array.isArray(d?.audioTracks)) setAudioTracks(d.audioTracks);
+                  if (Array.isArray(d?.videoTracks)) setVideoTracks(d.videoTracks);
+                  const resumeTarget = resumePosRef.current;
+                  const loadedAt = Number(d?.currentTime) || 0;
+                  if (resumeTarget > 2 && Math.abs(loadedAt - resumeTarget) > 2) {
+                    try {
+                      videoRef.current?.seek(resumeTarget);
+                      setPosition(resumeTarget);
+                    } catch {}
+                  }
+                  if (d?.audioTracks?.length && prefAudioLang !== 'auto') {
+                    const idx = d.audioTracks.findIndex(tr =>
+                      tr.language?.toLowerCase().startsWith(prefAudioLang),
+                    );
+                    if (idx >= 0) setSelectedAudioIdx(idx);
+                  }
+                }}
+                onProgress={p => {
+                  const cur = Math.max(0, p?.currentTime || 0);
+                  setPosition(cur);
+                  if (typeof p?.playableDuration === 'number') setBufferedPos(p.playableDuration);
+                  if (Math.floor(cur) % 5 === 0) {
+                    recordProgress({
+                      link: infoLink,
+                      episodeLink,
+                      episodeTitle,
+                      title,
+                      poster: poster || '',
+                      provider,
+                      type,
+                      position: cur,
+                      duration: p?.seekableDuration || duration,
+                    });
+                  }
+                }}
+                onEnd={() => {
                   recordProgress({
                     link: infoLink,
                     episodeLink,
@@ -1133,61 +1093,32 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                     poster: poster || '',
                     provider,
                     type,
-                    position: cur,
-                    duration: p?.seekableDuration || duration,
+                    position: duration,
+                    duration,
                   });
-                }
-              }}
-              onEnd={() => {
-                recordProgress({
-                  link: infoLink,
-                  episodeLink,
-                  episodeTitle,
-                  title,
-                  poster: poster || '',
-                  provider,
-                  type,
-                  position: duration,
-                  duration,
-                });
-                if (sleepEndOfEpisode) {
-                  setSleepEndOfEpisode(false);
-                  setPaused(true);
-                  showToast('Sleep timer stopped playback at end of episode');
-                  return;
-                }
-                if (settingsStorage.isAutoNextEnabled() && nextEpisode) {
-                  onSwitchEpisode(nextEpisode);
-                }
-              }}
-              onError={() => {
-                setBuffering(false);
-                if (positionRef.current > 2) {
-                  resumePosRef.current = positionRef.current;
-                }
-                failedServersRef.current.add(selectedSrv);
-                const nextIdx = streams.findIndex((_, idx) => !failedServersRef.current.has(idx));
-                if (nextIdx >= 0) {
-                  const nextName = streams[nextIdx]?.server || `Server ${nextIdx + 1}`;
-                  showToast(`Server error — switching to ${nextName} (${fmtTime(resumePosRef.current)})`);
-                  setVideoCrashFallback(false);
-                  setSelectedSrv(nextIdx);
-                } else {
-                  showToast('All servers unavailable for this stream');
-                }
-              }}
-            />
-          </VideoErrorBoundary>
+                  if (sleepEndOfEpisode) {
+                    setSleepEndOfEpisode(false);
+                    setPaused(true);
+                    showToast('Sleep timer stopped playback');
+                    return;
+                  }
+                  if (settingsStorage.isAutoNextEnabled() && nextEpisode) {
+                    onSwitchEpisode(nextEpisode);
+                  }
+                }}
+                onError={handleVideoError}
+              />
+            </VideoErrorBoundary>
+          </Animated.View>
         ) : poster ? (
           <Image
             source={{uri: poster}}
-            blurRadius={10}
+            blurRadius={12}
             resizeMethod="resize"
-            style={{width: '100%', height: '100%', opacity: 0.36}}
+            style={{width: '100%', height: '100%', opacity: 0.34}}
           />
         ) : null}
 
-        {/* Video Picture Profile / Color Filter Overlay */}
         {pictureMode !== 'standard' ? (
           <View
             pointerEvents="none"
@@ -1210,672 +1141,851 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
         ) : null}
       </View>
 
-      {/* Gesture & Touch Overlay */}
-      <GestureDetector gesture={composedGesture}>
-        <View style={{position: 'absolute', top: 0, left: 0, right: 0, bottom: 0}}>
-          {/* Gradient scrims when controls visible */}
-          {controlsVisible && !locked ? (
-            <LinearGradient
-              pointerEvents="none"
-              colors={['rgba(0,0,0,0.72)', 'transparent', 'transparent', 'rgba(0,0,0,0.82)']}
-              locations={[0, 0.28, 0.68, 1]}
-              style={{position: 'absolute', top: 0, left: 0, right: 0, bottom: 0}}
-            />
-          ) : null}
+      {/* 2. Top/Bottom Scrim when controls visible */}
+      {controlsVisible && !locked && !loading ? (
+        <LinearGradient
+          pointerEvents="none"
+          colors={['rgba(0,0,0,0.72)', 'transparent', 'transparent', 'rgba(0,0,0,0.82)']}
+          locations={[0, 0.26, 0.68, 1]}
+          style={{position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 10}}
+        />
+      ) : null}
 
-          {/* Vega-Style Pre-Player Animated Hourglass Stage */}
-          {loading ? (
-            <Animated.View
-              entering={FadeIn.duration(180)}
-              exiting={FadeOut.duration(180)}
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: '#000000',
-                gap: 14,
-              }}>
-              <Pressable
-                onPress={onBack}
-                style={{
-                  position: 'absolute',
-                  top: Math.max(insets.top + 10, 18),
-                  left: Math.max(insets.left + 14, 22),
-                  width: 42,
-                  height: 42,
-                  borderRadius: 21,
-                  backgroundColor: 'rgba(255,255,255,0.12)',
-                  borderWidth: 1,
-                  borderColor: 'rgba(255,255,255,0.18)',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}>
-                <ArrowLeft size={20} color="#FFFFFF" />
-              </Pressable>
+      {/* 3. Vega Gestures Layer (Split L Brightness / R Volume, 2x Hold, Double-Tap Seek, Pinch Zoom) */}
+      {!loading && !streamFetchError && !playbackError ? (
+        <VegaGestures
+          maxVolume={volumeBoostSetting ? 2 : 1}
+          onVolumeBoostChange={setGestureVolumeBoost}
+          forward={sec => handleSeek(positionRef.current + (sec ?? seekStep))}
+          rewind={sec => handleSeek(positionRef.current - (sec ?? seekStep))}
+          toggleControls={toggleControls}
+          rewindTime={seekStep}
+          showControls={controlsVisible}
+          seekButtonsEnabled={!hideSeekButtons}
+          seekEnabled={duration > 0}
+          disableSwipe={!swipeEnabled}
+          disableAll={locked || Boolean(activeSheet) || showEpisodesDrawer}
+          enable2xHold={hold2xEnabled}
+          onPlaybackRateOverride={setHold2xRate}
+          clearControlTimeout={clearControlTimeout}
+          setControlTimeout={setControlTimeout}
+          zoomScale={zoomScale}
+          zoomStartScale={zoomStartScale}
+          onSkipFeedback={handleSkipFeedback}
+          accentColor={theme.amberEnd}
+        />
+      ) : null}
 
-              <LumeoStreamLoader size={98} accentColor={theme.amberEnd} />
+      {/* 4. Independent Animated Seek Arcs Layer (stay visible on double-tap even when HUD hidden) */}
+      {!loading && !locked && !hideSeekButtons && !streamFetchError && !playbackError ? (
+        <VegaSeekControls
+          seekSeconds={seekStep}
+          onPressRewind={() => handleSeek(positionRef.current - seekStep)}
+          onPressForward={() => handleSeek(positionRef.current + seekStep)}
+          resetControlTimeout={setControlTimeout}
+          showControls={controlsVisible}
+          skipFeedbackLeft={skipFeedbackLeft}
+          skipFeedbackRight={skipFeedbackRight}
+        />
+      ) : null}
 
-              <View style={{alignItems: 'center', gap: 4, paddingHorizontal: 28}}>
-                <Text style={{color: '#FFFFFF', fontSize: 17, fontWeight: '800', letterSpacing: -0.2}}>
-                  {provider === 'local' ? t('loadingLocalVideo') : t('loadingStream')}
-                </Text>
-                <Text numberOfLines={1} style={{color: 'rgba(255,255,255,0.62)', fontSize: 13, fontWeight: '600'}}>
-                  {episodeTitle ? `${title} · ${episodeTitle}` : title}
-                </Text>
-              </View>
-            </Animated.View>
-          ) : null}
+      {/* 5. Center Play / Pause Button (Vega clean translucent styling) */}
+      {!loading && controlsVisible && !locked && !streamFetchError && !playbackError ? (
+        <View
+          pointerEvents="box-none"
+          style={{
+            position: 'absolute',
+            top: 0,
+            bottom: 0,
+            left: 0,
+            right: 0,
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 29,
+          }}>
+          <Pressable
+            onPress={() => {
+              setPaused(p => !p);
+              setControlTimeout();
+            }}
+            hitSlop={18}
+            style={{
+              width: 78,
+              height: 78,
+              borderRadius: 39,
+              backgroundColor: 'rgba(0,0,0,0.42)',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            {buffering ? (
+              <ActivityIndicator size="large" color={theme.amberEnd} />
+            ) : paused ? (
+              <Play size={40} color="rgba(255,255,255,0.95)" fill="rgba(255,255,255,0.95)" />
+            ) : (
+              <Pause size={40} color="rgba(255,255,255,0.95)" fill="rgba(255,255,255,0.95)" />
+            )}
+          </Pressable>
+        </View>
+      ) : null}
 
-          {/* Error / External Player Fallback */}
-          {!loading && activeStream?.link && (!playableMediaUri || videoCrashFallback) ? (
-            <View
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: 'rgba(0,0,0,0.78)',
-                paddingHorizontal: 32,
-                gap: 12,
-              }}>
-              <Text style={{color: '#FFF', fontSize: 16, fontWeight: '800', textAlign: 'center'}}>
-                {activeStream.link.startsWith('magnet:')
-                  ? 'Torrent stream requires an external torrent player'
-                  : 'Could not initialize native decoder for this server'}
-              </Text>
-              <View style={{flexDirection: 'row', gap: 10}}>
-                {streams.length > 1 ? (
-                  <Pressable
-                    onPress={() => {
-                      setVideoCrashFallback(false);
-                      setSelectedSrv((selectedSrv + 1) % streams.length);
-                    }}
-                    style={{
-                      paddingHorizontal: 18,
-                      paddingVertical: 11,
-                      borderRadius: 20,
-                      backgroundColor: 'rgba(255,255,255,0.16)',
-                      borderWidth: 1,
-                      borderColor: 'rgba(255,255,255,0.24)',
-                    }}>
-                    <Text style={{color: '#FFF', fontWeight: '800', fontSize: 13}}>
-                      Try Next Server
-                    </Text>
-                  </Pressable>
-                ) : null}
-                <Pressable
-                  onPress={() => void Linking.openURL(activeStream.link).catch(() => {})}
-                  style={{
-                    paddingHorizontal: 18,
-                    paddingVertical: 11,
-                    borderRadius: 20,
-                    backgroundColor: '#FFFFFF',
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}>
-                  <ExternalLink size={15} color="#111" />
-                  <Text style={{color: '#111', fontWeight: '800', fontSize: 13}}>
-                    External App
-                  </Text>
-                </Pressable>
-              </View>
-            </View>
-          ) : null}
-
-          {/* Vega Layout Controls Layer in Lumeo Frosted Glass */}
-          {!loading && controlsVisible && !locked ? (
-            <View
-              style={{
-                flex: 1,
-                justifyContent: 'space-between',
-                paddingTop: Math.max(12, insets.top),
-                paddingBottom: Math.max(12, insets.bottom),
-                paddingHorizontal: Math.max(20, insets.left, insets.right),
-              }}>
-              {/* Top Row: Clean Borderless Title + Standalone Top Action Icons */}
-              <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12}}>
-                <View style={{flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: winW * 0.56}}>
-                  <AnimatedPressable
-                    scaleTo={0.9}
-                    onPress={onBack}
-                    style={{
-                      width: 40,
-                      height: 40,
-                      borderRadius: 20,
-                      backgroundColor: 'rgba(255,255,255,0.12)',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}>
-                    <ArrowLeft size={20} color="#FFF" />
-                  </AnimatedPressable>
-                  <View style={{flex: 1}}>
-                    <Text numberOfLines={1} style={{color: '#FFF', fontSize: 16, fontWeight: '800', letterSpacing: -0.2}}>
-                      {title}
-                    </Text>
-                    <Text numberOfLines={1} style={{color: 'rgba(255,255,255,0.7)', fontSize: 12, fontWeight: '600'}}>
-                      {[
-                        episodeTitle,
-                        selectedVideoIdx !== 'auto' && videoTracks[selectedVideoIdx]?.height
-                          ? `${videoTracks[selectedVideoIdx].height}p`
-                          : activeStream?.quality,
-                        activeStream?.server,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ') || 'Playing'}
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={{flexDirection: 'row', alignItems: 'center', gap: 6}}>
-                  {showCtrl('quality') ? (
-                    <Pressable
-                      onPress={() => {
-                        setActiveDrawer('quality');
-                        resetControlsTimer();
-                      }}
-                      style={{
-                        height: 36,
-                        paddingHorizontal: 11,
-                        borderRadius: 12,
-                        backgroundColor:
-                          activeDrawer === 'quality' || selectedVideoIdx !== 'auto'
-                            ? theme.amberEnd
-                            : 'rgba(255,255,255,0.14)',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}>
-                      <Text
-                        style={{
-                          color:
-                            activeDrawer === 'quality' || selectedVideoIdx !== 'auto'
-                              ? '#111'
-                              : '#FFF',
-                          fontSize: 12,
-                          fontWeight: '800',
-                        }}>
-                        {selectedVideoIdx !== 'auto' && videoTracks[selectedVideoIdx]?.height
-                          ? `${videoTracks[selectedVideoIdx].height}p`
-                          : activeStream?.quality?.match(/\d{3,4}p|4K|HD/i)?.[0] || 'HD'}
-                      </Text>
-                    </Pressable>
-                  ) : null}
-                  {showCtrl('sleep') ? (
-                    <TopControlIconBtn
-                      active={sleepMinutes > 0 || sleepEndOfEpisode}
-                      accent={theme.amberEnd}
-                      onPress={() => {
-                        setActiveDrawer('sleep');
-                        resetControlsTimer();
-                      }}>
-                      <Moon size={19} color={sleepMinutes > 0 || sleepEndOfEpisode ? '#111' : '#FFF'} />
-                    </TopControlIconBtn>
-                  ) : null}
-                  {showCtrl('lock') ? (
-                    <TopControlIconBtn
-                      onPress={() => {
-                        setLocked(true);
-                        setControlsVisible(false);
-                      }}>
-                      <Lock size={19} color="#FFF" />
-                    </TopControlIconBtn>
-                  ) : null}
-                  {showCtrl('cast') ? (
-                    <TopControlIconBtn
-                      onPress={() => {
-                        if (activeStream?.link) {
-                          void castService.playOnGoogleCast({
-                            url: activeStream.link,
-                            title: episodeTitle ? `${title} · ${episodeTitle}` : title,
-                            poster,
-                          });
-                        }
-                        resetControlsTimer();
-                      }}>
-                      <Cast size={19} color="#FFF" />
-                    </TopControlIconBtn>
-                  ) : null}
-                  {showCtrl('decoder') ? (
-                    <TopControlIconBtn
-                      active={useTexture}
-                      accent={theme.amberEnd}
-                      onPress={() => {
-                        setActiveDrawer('decoder');
-                        resetControlsTimer();
-                      }}>
-                      <Cpu size={19} color={useTexture ? '#111' : '#FFF'} />
-                    </TopControlIconBtn>
-                  ) : null}
-                  <TopControlIconBtn onPress={() => setGuideStep(0)}>
-                    <HelpCircle size={19} color="#FFF" />
-                  </TopControlIconBtn>
-                </View>
-              </View>
-
-              {/* Center Stage: Vega Rewind - Play/Pause (with live buffer ring) - FastForward */}
-              <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 44}}>
-                {!hideSeekButtons ? (
-                  <AnimatedPressable
-                    scaleTo={0.9}
-                    onPress={() => triggerRippleSeek(-seekStep)}
-                    style={{
-                      width: 56,
-                      height: 56,
-                      borderRadius: 28,
-                      backgroundColor: 'rgba(12,13,18,0.58)',
-                      borderWidth: 1,
-                      borderColor: 'rgba(255,255,255,0.2)',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}>
-                    <Rewind size={21} color="#FFF" />
-                    <Text style={{color: '#FFF', fontSize: 9.5, fontWeight: '800', marginTop: 1}}>
-                      -{seekStep}
-                    </Text>
-                  </AnimatedPressable>
-                ) : null}
-
-                <AnimatedPressable
-                  scaleTo={0.92}
-                  onPress={() => {
-                    setPaused(p => !p);
-                    resetControlsTimer();
-                  }}
-                  style={{
-                    width: 72,
-                    height: 72,
-                    borderRadius: 36,
-                    backgroundColor: '#FFFFFF',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    shadowColor: '#000',
-                    shadowOpacity: 0.45,
-                    shadowRadius: 16,
-                    elevation: 10,
-                  }}>
-                  {buffering ? (
-                    <ActivityIndicator size="small" color="#111217" />
-                  ) : paused ? (
-                    <Play size={28} color="#111217" fill="#111217" />
-                  ) : (
-                    <Pause size={28} color="#111217" fill="#111217" />
-                  )}
-                </AnimatedPressable>
-
-                {!hideSeekButtons ? (
-                  <AnimatedPressable
-                    scaleTo={0.9}
-                    onPress={() => triggerRippleSeek(seekStep)}
-                    style={{
-                      width: 56,
-                      height: 56,
-                      borderRadius: 28,
-                      backgroundColor: 'rgba(12,13,18,0.58)',
-                      borderWidth: 1,
-                      borderColor: 'rgba(255,255,255,0.2)',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}>
-                    <FastForward size={21} color="#FFF" />
-                    <Text style={{color: '#FFF', fontSize: 9.5, fontWeight: '800', marginTop: 1}}>
-                      +{seekStep}
-                    </Text>
-                  </AnimatedPressable>
-                ) : null}
-              </View>
-
-              {/* Bottom Section: Storyboard Preview + Seekbar Row + Standalone Player Bar */}
-              <View style={{gap: 10, position: 'relative'}}>
-                {/* Floating Seekbar Storyboard Frame Card */}
-                {seekStoryboard ? (
-                  <View
-                    pointerEvents="none"
-                    style={{
-                      position: 'absolute',
-                      bottom: 84,
-                      left: Math.max(
-                        12,
-                        Math.min(
-                          winW - 196,
-                          48 + seekStoryboard.ratio * Math.max(100, winW - 160) - 66,
-                        ),
-                      ),
-                      width: 136,
-                      borderRadius: 14,
-                      backgroundColor: 'rgba(14,15,22,0.92)',
-                      borderWidth: 1,
-                      borderColor: 'rgba(255,255,255,0.22)',
-                      overflow: 'hidden',
-                      alignItems: 'center',
-                      padding: seekStoryboard.thumbUri ? 4 : 8,
-                      gap: 4,
-                    }}>
-                    {seekStoryboard.thumbUri ? (
-                      <Image
-                        source={{uri: seekStoryboard.thumbUri}}
-                        style={{width: 128, height: 72, borderRadius: 10, backgroundColor: '#111'}}
-                        resizeMode="cover"
-                      />
-                    ) : null}
-                    <Text style={{color: '#FFF', fontSize: 12.5, fontWeight: '800'}}>
-                      {fmtTime(seekStoryboard.sec)}
-                    </Text>
-                  </View>
-                ) : null}
-
-                {/* Seekbar Row with Elapsed + Track + Buffered + Thumb + Tappable Remaining Toggle */}
-                <View style={{flexDirection: 'row', alignItems: 'center', gap: 12}}>
-                  <Text style={{color: '#FFF', fontSize: 12, fontWeight: '700', minWidth: 48}}>
-                    {fmtTime(position)}
-                  </Text>
-
-                  <View style={{flex: 1}}>
-                    <GestureDetector gesture={seekBarPan}>
-                      <Pressable
-                        onPress={e => {
-                          const trackW = Math.max(100, winW - 150);
-                          const ratio = Math.max(0, Math.min(1, e.nativeEvent.locationX / trackW));
-                          if (duration > 0) handleSeek(ratio * duration);
-                          resetControlsTimer();
-                        }}
-                        style={{height: 26, justifyContent: 'center'}}>
-                        <View style={{height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.24)', overflow: 'hidden'}}>
-                          {/* Buffered bar */}
-                          <View
-                            style={{
-                              position: 'absolute',
-                              left: 0,
-                              top: 0,
-                              bottom: 0,
-                              width: `${duration > 0 ? Math.min(100, (bufferedPos / duration) * 100) : 0}%`,
-                              backgroundColor: 'rgba(255,255,255,0.25)',
-                            }}
-                          />
-                          {/* Played accent fill */}
-                          <View
-                            style={{
-                              width: `${duration > 0 ? Math.min(100, (position / duration) * 100) : 0}%`,
-                              height: '100%',
-                              backgroundColor: theme.amberEnd,
-                            }}
-                          />
-                        </View>
-                        {/* Glowing Scrub Thumb */}
-                        <View
-                          style={{
-                            position: 'absolute',
-                            left: `${duration > 0 ? Math.min(98.5, Math.max(0, (position / duration) * 100)) : 0}%`,
-                            marginLeft: -7,
-                            width: 14,
-                            height: 14,
-                            borderRadius: 7,
-                            backgroundColor: '#FFFFFF',
-                            borderWidth: 2,
-                            borderColor: theme.amberEnd,
-                          }}
-                        />
-                      </Pressable>
-                    </GestureDetector>
-                  </View>
-
-                  <Pressable
-                    onPress={() => {
-                      const next = !showRemaining;
-                      setShowRemaining(next);
-                      settingsStorage.setShowRemainingTime(next);
-                      resetControlsTimer();
-                    }}
-                    hitSlop={8}>
-                    <Text style={{color: '#FFF', fontSize: 12, fontWeight: '700', minWidth: 52, textAlign: 'right'}}>
-                      {showRemaining ? `-${fmtTime(Math.max(0, duration - position))}` : fmtTime(duration)}
-                    </Text>
-                  </Pressable>
-                </View>
-
-                {/* Clean Flat Edge-to-Edge Player Controls (Standalone Icons, Zero Bulky Pill Container) */}
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{
-                    paddingHorizontal: 4,
-                    paddingVertical: 2,
-                    gap: 10,
-                    alignItems: 'center',
-                    minWidth: winW - Math.max(40, insets.left + insets.right),
-                    justifyContent: 'space-between',
-                  }}>
-                  {showCtrl('quality') ? (
-                    <VegaBottomBtn
-                      label={
-                        selectedVideoIdx !== 'auto' && videoTracks[selectedVideoIdx]?.height
-                          ? `${videoTracks[selectedVideoIdx].height}p`
-                          : activeStream?.quality?.match(/\d{3,4}p|4K|HD/i)?.[0] || t('quality')
-                      }
-                      Icon={SlidersHorizontal}
-                      active={activeDrawer === 'quality' || selectedVideoIdx !== 'auto'}
-                      onPress={() => setActiveDrawer('quality')}
-                    />
-                  ) : null}
-                  {showCtrl('audio') ? (
-                    <VegaBottomBtn
-                      label={
-                        selectedAudioIdx !== undefined && audioTracks[selectedAudioIdx]?.language
-                          ? String(audioTracks[selectedAudioIdx].language).toUpperCase()
-                          : t('audio')
-                      }
-                      Icon={Headphones}
-                      active={activeDrawer === 'audio'}
-                      onPress={() => setActiveDrawer('audio')}
-                    />
-                  ) : null}
-                  {showCtrl('subtitles') ? (
-                    <VegaBottomBtn
-                      label={t('subtitles')}
-                      Icon={Subtitles}
-                      active={activeDrawer === 'subtitles'}
-                      onPress={() => setActiveDrawer('subtitles')}
-                    />
-                  ) : null}
-                  {showCtrl('server') ? (
-                    <VegaBottomBtn
-                      label={activeStream?.server ? activeStream.server.slice(0, 12) : t('server')}
-                      Icon={Server}
-                      active={activeDrawer === 'servers'}
-                      onPress={() => setActiveDrawer('servers')}
-                    />
-                  ) : null}
-                  {showCtrl('speed') ? (
-                    <VegaBottomBtn
-                      label={`${speed}x`}
-                      Icon={Gauge}
-                      active={activeDrawer === 'speed' || speed !== 1}
-                      onPress={() => setActiveDrawer('speed')}
-                    />
-                  ) : null}
-                  {allEpisodes.length > 1 && showCtrl('episodes') ? (
-                    <VegaBottomBtn
-                      label={t('episodes')}
-                      Icon={ListVideo}
-                      active={activeDrawer === 'episodes'}
-                      onPress={() => setActiveDrawer('episodes')}
-                    />
-                  ) : null}
-                  {nextEpisode && showCtrl('next') ? (
-                    <VegaBottomBtn
-                      label={t('next')}
-                      Icon={SkipForward}
-                      onPress={() => onSwitchEpisode(nextEpisode)}
-                    />
-                  ) : null}
-                  {showCtrl('pip') ? (
-                    <VegaBottomBtn
-                      label={t('pipLabel')}
-                      Icon={Minimize2}
-                      onPress={handleMinimize}
-                    />
-                  ) : null}
-                  {showCtrl('fit') ? (
-                    <VegaBottomBtn
-                      label={t('fit')}
-                      Icon={Maximize2}
-                      active={activeDrawer === 'fit'}
-                      onPress={() => setActiveDrawer('fit')}
-                    />
-                  ) : null}
-                  {showCtrl('rotate') ? (
-                    <VegaBottomBtn
-                      label={landscape ? t('portrait') : t('landscape')}
-                      Icon={RotateCw}
-                      onPress={() => {
-                        const next = !landscape;
-                        setLandscape(next);
-                        saveTitlePlayerPrefs(infoLink, {orientation: next ? 'landscape' : 'portrait'});
-                      }}
-                    />
-                  ) : null}
-                  <VegaBottomBtn
-                    label={t('moreSettings')}
-                    Icon={Cpu}
-                    active={activeDrawer === 'more'}
-                    onPress={() => setActiveDrawer('more')}
-                  />
-                </ScrollView>
-              </View>
-            </View>
-          ) : null}
-
-          {/* Lock Pill */}
-          {locked ? (
+      {/* 6. Top Controls Row (Title Left + Vega Pill Toolbar Right) */}
+      {!loading && controlsVisible && !locked && !streamFetchError ? (
+        <View
+          pointerEvents="box-none"
+          style={{
+            position: 'absolute',
+            top: topPad,
+            left: horizPad,
+            right: horizPad,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            zIndex: 32,
+          }}>
+          <View style={{flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10}}>
             <Pressable
-              onPress={() => setLocked(false)}
+              onPress={onBack}
+              hitSlop={10}
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 20,
+                backgroundColor: 'rgba(0,0,0,0.45)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <ArrowLeft size={20} color="#FFF" />
+            </Pressable>
+            <View style={{flex: 1}}>
+              <Text numberOfLines={1} style={{color: '#FFF', fontSize: 17, fontWeight: '800'}}>
+                {title}
+              </Text>
+              <Text numberOfLines={1} style={{color: 'hsl(0, 0%, 72%)', fontSize: 12, fontWeight: '500'}}>
+                {[episodeTitle, activeResolutionLabel, activeStream?.server].filter(Boolean).join(' · ') || 'Playing'}
+              </Text>
+            </View>
+          </View>
+
+          <View
+            style={{
+              height: 40,
+              borderRadius: 20,
+              backgroundColor: 'rgba(0,0,0,0.45)',
+              flexDirection: 'row',
+              alignItems: 'center',
+              paddingHorizontal: 10,
+              gap: 14,
+            }}>
+            {showCtrl('decoder') ? (
+              <Pressable onPress={() => void handleToggleDecoder()} hitSlop={8}>
+                <View
+                  style={{
+                    paddingHorizontal: 7,
+                    paddingVertical: 3,
+                    borderRadius: 6,
+                    backgroundColor:
+                      decoderMode === 'software' ? theme.amberEnd : 'rgba(255,255,255,0.72)',
+                  }}>
+                  <Text style={{color: '#000', fontSize: 10.5, fontWeight: '900'}}>
+                    {decoderMode === 'software' ? 'SW' : 'HW'}
+                  </Text>
+                </View>
+              </Pressable>
+            ) : null}
+            {showCtrl('sleep') ? (
+              <Pressable onPress={() => setActiveSheet('sleep')} hitSlop={8}>
+                <Moon
+                  size={20}
+                  color={sleepMinutes > 0 || sleepEndOfEpisode ? theme.amberEnd : 'rgba(255,255,255,0.75)'}
+                />
+              </Pressable>
+            ) : null}
+            {showCtrl('lock') ? (
+              <Pressable
+                onPress={() => {
+                  setLocked(true);
+                  setControlsVisible(false);
+                  setShowUnlockBtn(true);
+                }}
+                hitSlop={8}>
+                <Lock size={20} color="rgba(255,255,255,0.75)" />
+              </Pressable>
+            ) : null}
+            {showCtrl('cast') ? (
+              <Pressable
+                onPress={() => {
+                  if (activeStream?.link) {
+                    void castService.playOnGoogleCast({
+                      url: activeStream.link,
+                      title: episodeTitle ? `${title} · ${episodeTitle}` : title,
+                      poster,
+                    });
+                  }
+                  setControlTimeout();
+                }}
+                hitSlop={8}>
+                <Cast size={20} color="rgba(255,255,255,0.75)" />
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
+
+      {/* 7. Bottom Controls (Vega Seekbar + Split/Spread Bottom Control Bar) */}
+      {!loading && controlsVisible && !locked && !streamFetchError && !playbackError ? (
+        <View
+          pointerEvents="box-none"
+          style={{
+            position: 'absolute',
+            left: horizPad,
+            right: horizPad,
+            bottom: botPad,
+            gap: 8,
+            zIndex: 32,
+          }}>
+          <VegaSeekbar
+            position={position}
+            buffered={bufferedPos}
+            duration={duration}
+            showRemaining={showRemaining}
+            onToggleRemaining={() => {
+              const next = !showRemaining;
+              setShowRemaining(next);
+              settingsStorage.setShowRemainingTime(next);
+              setControlTimeout();
+            }}
+            onScrubMove={sec => {
+              clearControlTimeout();
+              requestStoryboardThumb(sec);
+            }}
+            onScrubEnd={sec => {
+              handleSeek(sec);
+              setControlTimeout();
+            }}
+            accentColor={theme.amberEnd}
+            thumbUri={storyboardUri}
+            skips={activeStream?.skip}
+          />
+          <VegaBottomControlBar items={bottomItems} accentColor={theme.amberEnd} />
+        </View>
+      ) : null}
+
+      {/* Floating Skip Intro / Recap */}
+      {activeSkip && !loading && !locked && !streamFetchError ? (
+        <Pressable
+          onPress={() => handleSeek(activeSkip.to)}
+          style={{
+            position: 'absolute',
+            right: horizPad + 8,
+            bottom: botPad + 92,
+            paddingHorizontal: 16,
+            paddingVertical: 10,
+            borderRadius: 20,
+            backgroundColor: '#FFFFFF',
+            zIndex: 35,
+          }}>
+          <Text style={{color: '#111', fontWeight: '800', fontSize: 13}}>
+            {activeSkip.title || 'Skip Intro'}
+          </Text>
+        </Pressable>
+      ) : null}
+
+      {/* 8. Screen Locked Overlay (tap screen to briefly reveal unlock pill like Vega) */}
+      {locked ? (
+        <Pressable
+          onPress={handleLockedTap}
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            zIndex: 50,
+            backgroundColor: 'transparent',
+          }}>
+          {showUnlockBtn ? (
+            <Pressable
+              onPress={() => {
+                setLocked(false);
+                setShowUnlockBtn(false);
+                setControlsVisible(true);
+              }}
               style={{
                 position: 'absolute',
-                top: 24,
-                alignSelf: 'center',
-                paddingHorizontal: 18,
+                top: topPad + 4,
+                right: horizPad,
+                paddingHorizontal: 16,
                 paddingVertical: 9,
                 borderRadius: 22,
                 backgroundColor: 'rgba(0,0,0,0.75)',
                 borderWidth: 1,
-                borderColor: 'rgba(255,255,255,0.2)',
+                borderColor: 'rgba(255,255,255,0.22)',
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 7,
               }}>
-              <Unlock size={15} color="#FFF" />
+              <Unlock size={16} color="#FFF" />
               <Text style={{color: '#FFF', fontWeight: '800', fontSize: 13}}>{t('unlockScreen')}</Text>
             </Pressable>
           ) : null}
+        </Pressable>
+      ) : null}
 
-          {/* Skip Intro / Recap Floating Button */}
-          {activeSkip ? (
-            <AnimatedPressable
-              scaleTo={0.94}
-              onPress={() => handleSeek(activeSkip.to)}
-              style={{
-                position: 'absolute',
-                right: Math.max(24, insets.right),
-                bottom: 84,
-                paddingHorizontal: 16,
-                paddingVertical: 10,
-                borderRadius: 20,
-                backgroundColor: '#FFFFFF',
-              }}>
-              <Text style={{color: '#111217', fontWeight: '800', fontSize: 13}}>
-                {activeSkip.title || 'Skip Intro'}
-              </Text>
-            </AnimatedPressable>
-          ) : null}
+      {/* 9. Vega-Style Loading Hourglass Stage */}
+      {loading ? (
+        <Animated.View
+          entering={FadeIn.duration(160)}
+          exiting={FadeOut.duration(160)}
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: '#000000',
+            gap: 14,
+            zIndex: 60,
+          }}>
+          <Pressable
+            onPress={onBack}
+            style={{
+              position: 'absolute',
+              top: topPad,
+              left: horizPad,
+              width: 42,
+              height: 42,
+              borderRadius: 21,
+              backgroundColor: 'rgba(255,255,255,0.12)',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <ArrowLeft size={20} color="#FFFFFF" />
+          </Pressable>
+          <LumeoStreamLoader size={94} accentColor={theme.amberEnd} />
+          <View style={{alignItems: 'center', gap: 4, paddingHorizontal: 28}}>
+            <Text style={{color: '#FFFFFF', fontSize: 17, fontWeight: '800'}}>
+              {provider === 'local' ? t('loadingLocalVideo') : t('loadingStream')}
+            </Text>
+            <Text numberOfLines={1} style={{color: 'rgba(255,255,255,0.6)', fontSize: 13, fontWeight: '600'}}>
+              {episodeTitle ? `${title} · ${episodeTitle}` : title}
+            </Text>
+          </View>
+        </Animated.View>
+      ) : null}
 
-          {/* Long-Press + Drag Timeline Scrub HUD */}
-          {scrubOverlay ? (
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                {
-                  position: 'absolute',
-                  top: 24,
-                  alignSelf: 'center',
-                  width: Math.min(440, winW * 0.72),
-                  padding: 14,
-                  borderRadius: 22,
-                  backgroundColor: 'rgba(18,19,26,0.92)',
-                  borderWidth: 1,
-                  borderColor: 'rgba(255,255,255,0.2)',
-                  gap: 8,
-                },
-                scrubAnimStyle,
-              ]}>
-              <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                <View style={{flexDirection: 'row', alignItems: 'center', gap: 6}}>
-                  <MoveHorizontal size={15} color="#FFF" />
-                  <Text style={{color: '#FFF', fontSize: 15, fontWeight: '800'}}>
-                    {fmtTime(scrubOverlay.targetSec)}
+      {/* 10. Diagnostic Vega Error Recovery Overlay */}
+      {!loading &&
+      (streamFetchError ||
+        playbackError ||
+        videoCrashFallback ||
+        (activeStream?.link && !playableMediaUri)) ? (
+        <VegaErrorOverlay
+          details={
+            playbackError || {
+              title: activeStream?.link?.startsWith('magnet:')
+                ? 'Torrent stream requires an external player'
+                : 'Could not play episode stream',
+              summary:
+                streamFetchError ||
+                'Verify Anti-DPI / DoH settings, switch servers, or refresh provider links.',
+              codeLabel: null,
+              isNetwork: true,
+              rawMessage: streamFetchError || activeStream?.link || '',
+            }
+          }
+          accentColor={theme.amberEnd}
+          hasNextServer={streams.length > 1}
+          canRefreshLinks={provider !== 'local'}
+          refreshingLinks={refreshingLinks}
+          decoderMode={decoderMode}
+          onRetrySame={() => {
+            setPlaybackError(null);
+            setVideoCrashFallback(false);
+            setStreamFetchError(null);
+            if (streams.length === 0) {
+              void loadStreamsFromSource(false);
+            } else {
+              setReloadStartMs(prev => getReloadStartMs(resumePosRef.current, prev));
+            }
+          }}
+          onNextServer={() => {
+            if (streams.length <= 1) return;
+            setPlaybackError(null);
+            setVideoCrashFallback(false);
+            setSelectedSrv(s => (s + 1) % streams.length);
+          }}
+          onRefreshLinks={() => void loadStreamsFromSource(true)}
+          onSwitchDecoder={() => void handleToggleDecoder()}
+          onOpenExternal={() => {
+            if (activeStream?.link) void Linking.openURL(activeStream.link).catch(() => {});
+          }}
+        />
+      ) : null}
+
+      {/* 11. Vega SlideInDown Bottom Sheet (Server+Quality / Audio / Subtitles / Speed / Sleep / More) */}
+      {activeSheet ? (
+        <Pressable
+          onPress={() => setActiveSheet(null)}
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(0,0,0,0.55)',
+            justifyContent: 'flex-end',
+            alignItems: 'center',
+            zIndex: 70,
+          }}>
+          <Animated.View
+            entering={SlideInDown.duration(240)}
+            style={{
+              width: Math.min(activeSheet === 'speed' || activeSheet === 'sleep' ? 500 : 660, winW * 0.94),
+              height: activeSheet === 'speed' || activeSheet === 'sleep' ? Math.min(250, winH * 0.78) : Math.min(340, winH * 0.86),
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              backgroundColor: 'rgba(13,14,20,0.97)',
+              borderWidth: 1,
+              borderBottomWidth: 0,
+              borderColor: 'rgba(255,255,255,0.14)',
+              padding: 16,
+            }}>
+            <Pressable onPress={e => e.stopPropagation()} style={{flex: 1}}>
+              {activeSheet !== 'server' ? (
+                <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10}}>
+                  <Text style={{color: '#FFF', fontSize: 17, fontWeight: '800', textTransform: 'capitalize'}}>
+                    {activeSheet === 'audio'
+                      ? t('audio')
+                      : activeSheet === 'subtitles'
+                        ? t('subtitles')
+                        : activeSheet === 'speed'
+                          ? t('speed')
+                          : activeSheet === 'more'
+                            ? t('moreSettings')
+                            : 'Sleep timer'}
                   </Text>
-                  <Text style={{color: 'rgba(255,255,255,0.6)', fontSize: 12.5, fontWeight: '700'}}>
-                    / {fmtTime(scrubOverlay.durationSec)}
-                  </Text>
+                  <Pressable onPress={() => setActiveSheet(null)} hitSlop={10}>
+                    <X size={20} color="#FFF" />
+                  </Pressable>
                 </View>
-                <Text style={{color: theme.amberEnd, fontSize: 13, fontWeight: '800'}}>
-                  {scrubOverlay.targetSec >= scrubOverlay.startSec ? '+' : '-'}
-                  {fmtTime(Math.abs(scrubOverlay.targetSec - scrubOverlay.startSec))}
-                </Text>
-              </View>
-              <View style={{height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.2)', overflow: 'hidden'}}>
-                <View
-                  style={{
-                    height: '100%',
-                    width: `${Math.min(100, (scrubOverlay.targetSec / Math.max(1, scrubOverlay.durationSec)) * 100)}%`,
-                    backgroundColor: '#FFFFFF',
+              ) : null}
+
+              {activeSheet === 'server' ? (
+                <VegaSourceColumns
+                  streams={streams}
+                  selectedSrv={selectedSrv}
+                  failedServers={failedServers}
+                  videoTracks={videoTracks}
+                  selectedVideoIdx={selectedVideoIdx}
+                  accentColor={theme.amberEnd}
+                  onSelectServer={idx => {
+                    if (positionRef.current > 2) resumePosRef.current = positionRef.current;
+                    setPlaybackError(null);
+                    setVideoCrashFallback(false);
+                    setSelectedVideoIdx('auto');
+                    setSelectedSrv(idx);
+                    setActiveSheet(null);
+                  }}
+                  onSelectVideoTrack={idx => {
+                    setSelectedVideoIdx(idx);
+                    setActiveSheet(null);
+                    showToast(
+                      idx === 'auto'
+                        ? 'Quality: Auto'
+                        : `Quality: ${videoTracks[idx]?.height ? `${videoTracks[idx].height}p` : `Track ${idx + 1}`}`,
+                    );
+                  }}
+                  onPickLocalFile={async () => {
+                    try {
+                      const res = await DocumentPicker.getDocumentAsync({
+                        type: ['video/*', 'video/mp4', 'video/x-matroska'],
+                        multiple: false,
+                        copyToCacheDirectory: false,
+                      });
+                      const asset = !res.canceled ? res.assets?.[0] : undefined;
+                      if (asset?.uri) {
+                        setStreams(prev => [
+                          {server: 'Local File', link: asset.uri, type: 'mp4', quality: 'Local'},
+                          ...prev,
+                        ]);
+                        setSelectedSrv(0);
+                        setPlaybackError(null);
+                        setActiveSheet(null);
+                      }
+                    } catch {}
                   }}
                 />
-              </View>
-            </Animated.View>
-          ) : null}
+              ) : (
+                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{gap: 10, paddingBottom: 16}}>
+                  {activeSheet === 'audio' ? (
+                    <>
+                      <View style={{flexDirection: 'row', gap: 8}}>
+                        {(
+                          [
+                            {id: 'standard', label: 'Standard'},
+                            {id: 'dialogue', label: 'Dialogue Boost'},
+                            {id: 'night', label: 'Night Soft'},
+                          ] as const
+                        ).map(p => {
+                          const on = audioProfile === p.id;
+                          return (
+                            <Pressable
+                              key={p.id}
+                              onPress={() => setAudioProfile(p.id)}
+                              style={{
+                                flex: 1,
+                                paddingVertical: 10,
+                                borderRadius: 12,
+                                backgroundColor: on ? theme.amberEnd : 'rgba(255,255,255,0.08)',
+                                alignItems: 'center',
+                              }}>
+                              <Text style={{color: on ? '#111' : '#FFF', fontWeight: '800', fontSize: 12}}>
+                                {p.label}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                      <GlassSurface radius={14} style={{padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
+                        <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13}}>Audio delay</Text>
+                        <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
+                          <Pressable onPress={() => setAudioDelayMs(d => d - 100)} style={{width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center'}}>
+                            <Text style={{color: '#FFF', fontWeight: '800'}}>-</Text>
+                          </Pressable>
+                          <Text style={{color: '#FFF', fontWeight: '800', minWidth: 50, textAlign: 'center'}}>
+                            {audioDelayMs > 0 ? `+${audioDelayMs}ms` : `${audioDelayMs}ms`}
+                          </Text>
+                          <Pressable onPress={() => setAudioDelayMs(d => d + 100)} style={{width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center'}}>
+                            <Text style={{color: '#FFF', fontWeight: '800'}}>+</Text>
+                          </Pressable>
+                        </View>
+                      </GlassSurface>
+                      {audioTracks.map((tr, idx) => {
+                        const active = selectedAudioIdx === tr.index || (selectedAudioIdx === undefined && idx === 0);
+                        return (
+                          <Pressable
+                            key={`${tr.index}_${idx}`}
+                            onPress={() => {
+                              setSelectedAudioIdx(tr.index);
+                              setActiveSheet(null);
+                            }}
+                            style={{
+                              padding: 12,
+                              borderRadius: 14,
+                              backgroundColor: active ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)',
+                              borderWidth: 1,
+                              borderColor: active ? theme.amberEnd : 'rgba(255,255,255,0.1)',
+                              flexDirection: 'row',
+                              justifyContent: 'space-between',
+                            }}>
+                            <Text style={{color: '#FFF', fontWeight: '700'}}>
+                              {tr.title || `Audio ${idx + 1}`}{tr.language ? ` · ${tr.language.toUpperCase()}` : ''}
+                            </Text>
+                            {active ? <Check size={16} color={theme.amberEnd} /> : null}
+                          </Pressable>
+                        );
+                      })}
+                    </>
+                  ) : activeSheet === 'speed' ? (
+                    <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8}}>
+                      {[0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map(v => {
+                        const active = speed === v;
+                        return (
+                          <Pressable
+                            key={v}
+                            onPress={() => {
+                              setSpeed(v);
+                              settingsStorage.setPlaybackSpeed(v);
+                              setActiveSheet(null);
+                            }}
+                            style={{
+                              width: '23%',
+                              paddingVertical: 14,
+                              borderRadius: 14,
+                              backgroundColor: active ? theme.amberEnd : 'rgba(255,255,255,0.08)',
+                              alignItems: 'center',
+                            }}>
+                            <Text style={{color: active ? '#111' : '#FFF', fontWeight: '800'}}>{v}x</Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  ) : activeSheet === 'sleep' ? (
+                    <>
+                      {nextEpisode ? (
+                        <Pressable
+                          onPress={() => {
+                            setSleepEndOfEpisode(v => !v);
+                            setSleepMinutes(0);
+                            setActiveSheet(null);
+                          }}
+                          style={{
+                            padding: 12,
+                            borderRadius: 14,
+                            backgroundColor: sleepEndOfEpisode ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)',
+                            flexDirection: 'row',
+                            justifyContent: 'space-between',
+                          }}>
+                          <Text style={{color: '#FFF', fontWeight: '700'}}>End of current episode</Text>
+                          {sleepEndOfEpisode ? <Check size={16} color={theme.amberEnd} /> : null}
+                        </Pressable>
+                      ) : null}
+                      <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8}}>
+                        {[0, 15, 30, 45, 60].map(m => {
+                          const active = sleepMinutes === m && !sleepEndOfEpisode;
+                          return (
+                            <Pressable
+                              key={m}
+                              onPress={() => {
+                                setSleepMinutes(m);
+                                setSleepEndOfEpisode(false);
+                                setActiveSheet(null);
+                              }}
+                              style={{
+                                paddingHorizontal: 18,
+                                paddingVertical: 12,
+                                borderRadius: 14,
+                                backgroundColor: active ? theme.amberEnd : 'rgba(255,255,255,0.08)',
+                              }}>
+                              <Text style={{color: active ? '#111' : '#FFF', fontWeight: '800'}}>
+                                {m === 0 ? 'Off' : `${m}m`}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </>
+                  ) : activeSheet === 'more' ? (
+                    <>
+                      <GlassSurface radius={14} style={{padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
+                        <View>
+                          <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13.5}}>Hold screen for 2× Speed</Text>
+                          <Text style={{color: 'rgba(255,255,255,0.58)', fontSize: 11}}>Long-press while controls hidden</Text>
+                        </View>
+                        <GlassToggle
+                          value={hold2xEnabled}
+                          onValueChange={v => {
+                            setHold2xEnabled(v);
+                            settingsStorage.setHold2xEnabled(v);
+                          }}
+                        />
+                      </GlassSurface>
+                      <GlassSurface radius={14} style={{padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
+                        <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13.5}}>{t('swipeGestures')}</Text>
+                        <GlassToggle
+                          value={swipeEnabled}
+                          onValueChange={v => {
+                            setSwipeEnabled(v);
+                            settingsStorage.setSwipeGesturesEnabled(v);
+                          }}
+                        />
+                      </GlassSurface>
+                      <GlassSurface radius={14} style={{padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
+                        <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13.5}}>Ambient Glow</Text>
+                        <GlassToggle
+                          value={ambientGlow}
+                          onValueChange={v => {
+                            setAmbientGlow(v);
+                            settingsStorage.setAmbientGlowEnabled(v);
+                          }}
+                        />
+                      </GlassSurface>
+                      <GlassSurface radius={14} style={{padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
+                        <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13.5}}>Hide Seek Buttons</Text>
+                        <GlassToggle
+                          value={hideSeekButtons}
+                          onValueChange={v => {
+                            setHideSeekButtons(v);
+                            settingsStorage.setHideSeekButtons(v);
+                          }}
+                        />
+                      </GlassSurface>
+                      <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8}}>
+                        {(
+                          [
+                            {id: 'standard', label: 'Standard'},
+                            {id: 'cinema', label: 'Cinema'},
+                            {id: 'vivid', label: 'Vivid'},
+                            {id: 'night_eye', label: 'Night Eye'},
+                            {id: 'oled', label: 'OLED Dim'},
+                          ] as const
+                        ).map(pm => (
+                          <Pressable
+                            key={pm.id}
+                            onPress={() => setPictureMode(pm.id)}
+                            style={{
+                              paddingHorizontal: 12,
+                              paddingVertical: 9,
+                              borderRadius: 12,
+                              backgroundColor: pictureMode === pm.id ? theme.amberEnd : 'rgba(255,255,255,0.08)',
+                            }}>
+                            <Text style={{color: pictureMode === pm.id ? '#111' : '#FFF', fontWeight: '800', fontSize: 12}}>
+                              {pm.label}
+                            </Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                    </>
+                  ) : (
+                    /* Subtitles sheet */
+                    <>
+                      <Pressable
+                        onPress={() => {
+                          setSubDisabled(true);
+                          setSelectedSubIdx(undefined);
+                          setActiveSheet(null);
+                        }}
+                        style={{
+                          padding: 12,
+                          borderRadius: 12,
+                          backgroundColor: subDisabled ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)',
+                          flexDirection: 'row',
+                          justifyContent: 'space-between',
+                        }}>
+                        <Text style={{color: '#FFF', fontWeight: '700'}}>Disabled</Text>
+                        {subDisabled ? <Check size={16} color={theme.amberEnd} /> : null}
+                      </Pressable>
+                      <GlassSurface radius={14} style={{padding: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
+                        <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13}}>Subtitle delay</Text>
+                        <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
+                          <Pressable
+                            onPress={() => {
+                              const next = Number((subOffset - 0.5).toFixed(1));
+                              setSubOffset(next);
+                              saveTitlePlayerPrefs(infoLink, {subtitleOffsetSec: next});
+                            }}
+                            style={{width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center'}}>
+                            <Text style={{color: '#FFF', fontWeight: '800'}}>-</Text>
+                          </Pressable>
+                          <Text style={{color: '#FFF', fontWeight: '800', minWidth: 42, textAlign: 'center'}}>
+                            {subOffset > 0 ? `+${subOffset}s` : `${subOffset}s`}
+                          </Text>
+                          <Pressable
+                            onPress={() => {
+                              const next = Number((subOffset + 0.5).toFixed(1));
+                              setSubOffset(next);
+                              saveTitlePlayerPrefs(infoLink, {subtitleOffsetSec: next});
+                            }}
+                            style={{width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center'}}>
+                            <Text style={{color: '#FFF', fontWeight: '800'}}>+</Text>
+                          </Pressable>
+                        </View>
+                      </GlassSurface>
+                      <View style={{flexDirection: 'row', gap: 8}}>
+                        <Pressable
+                          onPress={async () => {
+                            try {
+                              const res = await DocumentPicker.getDocumentAsync({type: '*/*', copyToCacheDirectory: true});
+                              const f = !res.canceled ? res.assets?.[0] : undefined;
+                              if (f?.uri && /\.(srt|vtt|ass|ssa|sub)$/i.test(f.name || f.uri)) {
+                                setSubDisabled(false);
+                                setExtraSubUri(f.uri);
+                                setSelectedSubIdx(Math.max(0, activeStream?.subtitles?.length || 0));
+                                showToast(`Loaded ${f.name || 'subtitle'}`);
+                              }
+                            } catch {}
+                          }}
+                          style={{flex: 1, paddingVertical: 10, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center'}}>
+                          <Text style={{color: '#FFF', fontWeight: '700', fontSize: 12}}>{t('localSubtitle')}</Text>
+                        </Pressable>
+                        <Pressable
+                          disabled={translatingSub}
+                          onPress={async () => {
+                            const targetTrack =
+                              validTextTracks[selectedSubIdx ?? 0] ||
+                              (extraSubUri ? {uri: extraSubUri} : validTextTracks[0]);
+                            if (!targetTrack?.uri) {
+                              showToast('Load a subtitle first');
+                              return;
+                            }
+                            const code = appLang === 'en' ? 'hi' : appLang;
+                            const meta = getLanguageMeta(code);
+                            setTranslatingSub(true);
+                            try {
+                              const vttUri = await translateSubtitleFileToVtt(targetTrack.uri, code);
+                              setSubDisabled(false);
+                              setExtraSubUri(vttUri);
+                              setSelectedSubIdx(Math.max(0, activeStream?.subtitles?.length || 0));
+                              showToast(`Translated (${meta.nativeName})`);
+                            } catch {
+                              showToast('Subtitle translation failed');
+                            } finally {
+                              setTranslatingSub(false);
+                            }
+                          }}
+                          style={{flex: 1, paddingVertical: 10, borderRadius: 12, backgroundColor: theme.amberEnd, alignItems: 'center', opacity: translatingSub ? 0.6 : 1}}>
+                          <Text style={{color: '#111', fontWeight: '800', fontSize: 12}}>
+                            {translatingSub ? t('translating') : `${t('translateSubtitles')} (${appLang === 'en' ? 'Hindi' : appLangMeta.nativeName})`}
+                          </Text>
+                        </Pressable>
+                      </View>
+                      <View style={{flexDirection: 'row', gap: 8}}>
+                        <TextInput
+                          value={subQuery}
+                          onChangeText={setSubQuery}
+                          onSubmitEditing={() => void searchOpenSubtitles()}
+                          placeholder="Search OpenSubtitles..."
+                          placeholderTextColor="rgba(255,255,255,0.45)"
+                          style={{flex: 1, height: 40, borderRadius: 12, paddingHorizontal: 12, backgroundColor: 'rgba(255,255,255,0.08)', color: '#FFF', fontSize: 13}}
+                        />
+                        <Pressable onPress={() => void searchOpenSubtitles()} style={{width: 40, height: 40, borderRadius: 12, backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center'}}>
+                          <Search size={16} color="#111" />
+                        </Pressable>
+                      </View>
+                      {validTextTracks.map((tr, i) => (
+                        <Pressable
+                          key={`${tr.uri}_${i}`}
+                          onPress={() => {
+                            setSubDisabled(false);
+                            setSelectedSubIdx(i);
+                            setActiveSheet(null);
+                          }}
+                          style={{
+                            padding: 12,
+                            borderRadius: 12,
+                            backgroundColor: !subDisabled && selectedSubIdx === i ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)',
+                            flexDirection: 'row',
+                            justifyContent: 'space-between',
+                          }}>
+                          <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13}}>{tr.title}</Text>
+                          {!subDisabled && selectedSubIdx === i ? <Check size={16} color={theme.amberEnd} /> : null}
+                        </Pressable>
+                      ))}
+                      {subResults.map((sub, i) => (
+                        <Pressable
+                          key={sub.IDSubtitleFile || i}
+                          onPress={() => {
+                            const uri = String(sub.SubDownloadLink || '').replace(/\.gz$/, '');
+                            if (uri) {
+                              setSubDisabled(false);
+                              setExtraSubUri(uri);
+                              setActiveSheet(null);
+                              showToast(`Loaded ${sub.LanguageName || 'Subtitle'}`);
+                            }
+                          }}
+                          style={{padding: 11, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.06)'}}>
+                          <Text numberOfLines={1} style={{color: '#FFF', fontWeight: '700', fontSize: 12.5}}>
+                            {sub.MovieName || subQuery}
+                          </Text>
+                          <Text style={{color: 'rgba(255,255,255,0.58)', fontSize: 11}}>
+                            {sub.LanguageName} · {sub.InfoReleaseGroup || 'SRT'}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </>
+                  )}
+                </ScrollView>
+              )}
+            </Pressable>
+          </Animated.View>
+        </Pressable>
+      ) : null}
 
-          {/* Brightness / Volume / Double-Tap Seek HUD */}
-          {(brightnessHud !== null || volumeHud !== null || seekRipple) ? (
-            <Animated.View
-              entering={FadeIn.duration(120)}
-              exiting={FadeOut.duration(140)}
-              pointerEvents="none"
-              style={{
-                position: 'absolute',
-                alignSelf: 'center',
-                top: 26,
-                paddingHorizontal: 16,
-                paddingVertical: 9,
-                borderRadius: 18,
-                backgroundColor: 'rgba(16,17,24,0.88)',
-                borderWidth: 1,
-                borderColor: 'rgba(255,255,255,0.18)',
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 7,
-              }}>
-              {brightnessHud !== null ? <Sun size={15} color="#FFF" /> : null}
-              {volumeHud !== null ? <Volume2 size={15} color="#FFF" /> : null}
-              <Text style={{color: '#FFFFFF', fontWeight: '800', fontSize: 13.5}}>
-                {seekRipple
-                  ? seekRipple
-                  : brightnessHud !== null
-                    ? `Brightness ${brightnessHud}%`
-                    : `Volume ${volumeHud}%`}
-              </Text>
-            </Animated.View>
-          ) : null}
-        </View>
-      </GestureDetector>
-
-      {/* In-Player Slide-Over Side Drawer (Servers, Episodes, Subtitles, Speed, Fit, Sleep) */}
-      {activeDrawer ? (
+      {/* 12. Vega Right Slide-Over Episodes Sidebar Drawer */}
+      {showEpisodesDrawer ? (
         <View
           style={{
             position: 'absolute',
@@ -1883,904 +1993,75 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: 'rgba(0,0,0,0.48)',
+            backgroundColor: 'rgba(0,0,0,0.55)',
             flexDirection: 'row',
             justifyContent: 'flex-end',
-            zIndex: 55,
+            zIndex: 75,
           }}>
-          <Pressable style={{flex: 1}} onPress={() => setActiveDrawer(null)} />
+          <Pressable style={{flex: 1}} onPress={() => setShowEpisodesDrawer(false)} />
           <Animated.View
             entering={SlideInRight.duration(220)}
             style={{
-              width: Math.min(370, winW * 0.68),
+              width: Math.min(360, winW * 0.8),
               height: winH,
-              backgroundColor: 'rgba(18,19,26,0.96)',
+              backgroundColor: 'rgba(14,15,20,0.97)',
               borderLeftWidth: 1,
               borderColor: 'rgba(255,255,255,0.14)',
-              padding: 18,
-              paddingTop: Math.max(18, insets.top),
+              padding: 16,
+              paddingTop: topPad,
             }}>
-            <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14}}>
-              <Text style={{color: '#FFF', fontSize: 18, fontWeight: '800', textTransform: 'capitalize'}}>
-                {activeDrawer === 'servers'
-                  ? `${t('server')} (${streams.length})`
-                  : activeDrawer === 'quality'
-                    ? t('quality')
-                    : activeDrawer === 'decoder'
-                      ? t('quality')
-                      : activeDrawer === 'audio'
-                        ? t('audio')
-                        : activeDrawer === 'subtitles'
-                          ? t('subtitles')
-                          : activeDrawer === 'speed'
-                            ? t('speed')
-                            : activeDrawer === 'fit'
-                              ? t('fit')
-                              : activeDrawer === 'episodes'
-                                ? t('episodes')
-                                : activeDrawer === 'more'
-                                  ? t('moreSettings')
-                                  : activeDrawer}
+            <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10}}>
+              <Text style={{color: '#FFF', fontSize: 17, fontWeight: '800'}}>
+                {t('episodes')} ({allEpisodes.length})
               </Text>
-              <Pressable onPress={() => setActiveDrawer(null)} hitSlop={10}>
+              <Pressable onPress={() => setShowEpisodesDrawer(false)} hitSlop={10}>
                 <X size={20} color="#FFF" />
               </Pressable>
             </View>
-
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{gap: 10, paddingBottom: 24}}>
-              {activeDrawer === 'audio' ? (
-                <>
-                  <Text style={{color: 'rgba(255,255,255,0.62)', fontSize: 12, fontWeight: '700'}}>
-                    {t('audioProfile')}
-                  </Text>
-                  <View style={{flexDirection: 'row', gap: 8}}>
-                    {(
-                      [
-                        {id: 'standard', label: 'Standard'},
-                        {id: 'dialogue', label: 'Dialogue Boost'},
-                        {id: 'night', label: 'Night Soft'},
-                      ] as const
-                    ).map(p => {
-                      const on = audioProfile === p.id;
-                      return (
-                        <Pressable
-                          key={p.id}
-                          onPress={() => {
-                            setAudioProfile(p.id);
-                            showToast(`Audio profile: ${p.label}`);
-                          }}
-                          style={{
-                            flex: 1,
-                            paddingVertical: 10,
-                            paddingHorizontal: 8,
-                            borderRadius: 14,
-                            backgroundColor: on ? theme.amberEnd : 'rgba(255,255,255,0.08)',
-                            alignItems: 'center',
-                          }}>
-                          <Text style={{color: on ? '#111' : '#FFF', fontWeight: '800', fontSize: 12}}>
-                            {p.label}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                  <GlassSurface radius={16} style={{padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                    <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13}}>Audio sync delay</Text>
-                    <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
-                      <Pressable
-                        onPress={() => setAudioDelayMs(d => d - 100)}
-                        style={{width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center'}}>
-                        <Text style={{color: '#FFF', fontWeight: '800'}}>-</Text>
-                      </Pressable>
-                      <Text style={{color: '#FFF', fontWeight: '800', fontSize: 13, minWidth: 48, textAlign: 'center'}}>
-                        {audioDelayMs > 0 ? `+${audioDelayMs}ms` : `${audioDelayMs}ms`}
-                      </Text>
-                      <Pressable
-                        onPress={() => setAudioDelayMs(d => d + 100)}
-                        style={{width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center'}}>
-                        <Text style={{color: '#FFF', fontWeight: '800'}}>+</Text>
-                      </Pressable>
-                    </View>
-                  </GlassSurface>
-                  {audioTracks.length === 0 ? (
-                    <Text style={{color: 'rgba(255,255,255,0.65)', fontSize: 13.5}}>
-                      Single default audio track active for this stream.
-                    </Text>
-                  ) : (
-                    audioTracks.map((t, idx) => {
-                      const active = selectedAudioIdx === t.index || (selectedAudioIdx === undefined && idx === 0);
-                      return (
-                        <Pressable
-                          key={`${t.index}_${idx}`}
-                          onPress={() => {
-                            setSelectedAudioIdx(t.index);
-                            setActiveDrawer(null);
-                            showToast(`Audio: ${t.title || t.language || `Track ${idx + 1}`}`);
-                          }}
-                          style={{
-                            padding: 13,
-                            borderRadius: 15,
-                            backgroundColor: active ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)',
-                            borderWidth: 1,
-                            borderColor: active ? '#FFFFFF' : 'rgba(255,255,255,0.1)',
-                            flexDirection: 'row',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                          }}>
-                          <View>
-                            <Text style={{color: '#FFF', fontWeight: '700', fontSize: 14}}>
-                              {t.title || `Audio Track ${idx + 1}`}
-                            </Text>
-                            {t.language ? (
-                              <Text style={{color: 'rgba(255,255,255,0.6)', fontSize: 12}}>
-                                {t.language.toUpperCase()}
-                              </Text>
-                            ) : null}
-                          </View>
-                          {active ? <Check size={17} color="#FFF" /> : null}
-                        </Pressable>
-                      );
-                    })
-                  )}
-                </>
-              ) : activeDrawer === 'quality' ? (
-                <>
-                  <Text style={{color: 'rgba(255,255,255,0.62)', fontSize: 12, fontWeight: '700'}}>
-                    Adaptive Video Resolution
-                  </Text>
+            {allEpisodes.length > 8 ? (
+              <TextInput
+                value={episodeFilter}
+                onChangeText={setEpisodeFilter}
+                placeholder="Filter episodes..."
+                placeholderTextColor="rgba(255,255,255,0.45)"
+                style={{
+                  height: 38,
+                  borderRadius: 12,
+                  paddingHorizontal: 12,
+                  backgroundColor: 'rgba(255,255,255,0.08)',
+                  color: '#FFF',
+                  fontSize: 13,
+                  marginBottom: 10,
+                }}
+              />
+            ) : null}
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{gap: 8, paddingBottom: 24}}>
+              {filteredEpisodes.map((ep, idx) => {
+                const cur = ep.link === episodeLink;
+                return (
                   <Pressable
+                    key={`${ep.link}_${idx}`}
                     onPress={() => {
-                      setSelectedVideoIdx('auto');
-                      setActiveDrawer(null);
-                      showToast('Quality: Auto (Adaptive)');
-                    }}
-                    style={{
-                      padding: 13,
-                      borderRadius: 15,
-                      backgroundColor: selectedVideoIdx === 'auto' ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.06)',
-                      borderWidth: 1,
-                      borderColor: selectedVideoIdx === 'auto' ? '#FFFFFF' : 'rgba(255,255,255,0.1)',
-                      flexDirection: 'row',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                    }}>
-                    <View>
-                      <Text style={{color: '#FFF', fontWeight: '800', fontSize: 14}}>
-                        Auto (Adaptive)
-                      </Text>
-                      <Text style={{color: 'rgba(255,255,255,0.6)', fontSize: 11.5}}>
-                        Active source: {activeStream?.quality || activeStream?.server || 'Standard HD'}
-                      </Text>
-                    </View>
-                    {selectedVideoIdx === 'auto' ? <Check size={17} color="#FFF" /> : null}
-                  </Pressable>
-                  {videoTracks
-                    .map((v, idx) => ({v, idx}))
-                    .sort((a, b) => (b.v.height || 0) - (a.v.height || 0))
-                    .map(({v, idx}) => (
-                      <Pressable
-                        key={`${v.width}_${v.height}_${idx}`}
-                        onPress={() => {
-                          setSelectedVideoIdx(idx);
-                          setActiveDrawer(null);
-                          showToast(`Quality: ${v.height ? `${v.height}p` : `Track ${idx + 1}`}`);
-                        }}
-                        style={{
-                          padding: 13,
-                          borderRadius: 15,
-                          backgroundColor: selectedVideoIdx === idx ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.06)',
-                          borderWidth: 1,
-                          borderColor: selectedVideoIdx === idx ? '#FFFFFF' : 'rgba(255,255,255,0.1)',
-                          flexDirection: 'row',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                        }}>
-                        <Text style={{color: '#FFF', fontWeight: '800', fontSize: 14}}>
-                          {v.height ? `${v.height}p` : `Track ${idx + 1}`}
-                          {v.bitrate ? ` · ${(v.bitrate / 1000000).toFixed(1)} Mbps` : ''}
-                        </Text>
-                        {selectedVideoIdx === idx ? <Check size={17} color="#FFF" /> : null}
-                      </Pressable>
-                    ))}
-                  {streams.length > 1 ? (
-                    <>
-                      <Text style={{color: 'rgba(255,255,255,0.62)', fontSize: 12, fontWeight: '700', marginTop: 8}}>
-                        Switch Stream Quality / Server
-                      </Text>
-                      {streams.map((s, idx) => {
-                        const selected = idx === selectedSrv;
-                        return (
-                          <Pressable
-                            key={`q_${s.server}_${idx}`}
-                            onPress={() => {
-                              if (positionRef.current > 2) {
-                                resumePosRef.current = positionRef.current;
-                              }
-                              setVideoCrashFallback(false);
-                              setSelectedVideoIdx('auto');
-                              setSelectedSrv(idx);
-                              setActiveDrawer(null);
-                              showToast(`Switched to ${s.quality || s.server || `Stream ${idx + 1}`}`);
-                            }}
-                            style={{
-                              padding: 13,
-                              borderRadius: 15,
-                              backgroundColor: selected ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)',
-                              borderWidth: 1,
-                              borderColor: selected ? '#FFFFFF' : 'rgba(255,255,255,0.1)',
-                              flexDirection: 'row',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                            }}>
-                            <View style={{flex: 1, paddingRight: 8}}>
-                              <Text numberOfLines={1} style={{color: '#FFF', fontWeight: '800', fontSize: 14}}>
-                                {s.quality || 'Auto HD'} · {s.server || `Server ${idx + 1}`}
-                              </Text>
-                              <Text style={{color: 'rgba(255,255,255,0.6)', fontSize: 11.5}}>
-                                {s.type?.toUpperCase() || 'STREAM'}
-                              </Text>
-                            </View>
-                            {selected ? <Check size={17} color="#FFF" /> : null}
-                          </Pressable>
-                        );
-                      })}
-                    </>
-                  ) : null}
-                </>
-              ) : activeDrawer === 'decoder' ? (
-                <>
-                  <Pressable
-                    onPress={() => {
-                      const next = !useTexture;
-                      setUseTexture(next);
-                      showToast(next ? 'Compatibility Texture Decoder active' : 'Hardware Surface Decoder active');
-                    }}
-                    style={{
-                      padding: 13,
-                      borderRadius: 15,
-                      backgroundColor: 'rgba(255,255,255,0.08)',
-                      borderWidth: 1,
-                      borderColor: 'rgba(255,255,255,0.14)',
-                      flexDirection: 'row',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                    }}>
-                    <View style={{flex: 1, paddingRight: 10}}>
-                      <Text style={{color: '#FFF', fontWeight: '700', fontSize: 14}}>Compatibility Texture Decoder</Text>
-                      <Text style={{color: 'rgba(255,255,255,0.62)', fontSize: 11.5}}>Enable if green bars or black frames appear</Text>
-                    </View>
-                    <GlassToggle value={useTexture} onValueChange={setUseTexture} />
-                  </Pressable>
-                  <Pressable
-                    onPress={() => {
-                      setSelectedVideoIdx('auto');
-                      setActiveDrawer(null);
-                    }}
-                    style={{
-                      padding: 13,
-                      borderRadius: 15,
-                      backgroundColor: selectedVideoIdx === 'auto' ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)',
-                      flexDirection: 'row',
-                      justifyContent: 'space-between',
-                    }}>
-                    <Text style={{color: '#FFF', fontWeight: '700'}}>Auto Quality (Adaptive)</Text>
-                    {selectedVideoIdx === 'auto' ? <Check size={17} color="#FFF" /> : null}
-                  </Pressable>
-                  {videoTracks.map((v, idx) => (
-                    <Pressable
-                      key={`${v.width}_${v.height}_${idx}`}
-                      onPress={() => {
-                        setSelectedVideoIdx(idx);
-                        setActiveDrawer(null);
-                      }}
-                      style={{
-                        padding: 13,
-                        borderRadius: 15,
-                        backgroundColor: selectedVideoIdx === idx ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)',
-                        flexDirection: 'row',
-                        justifyContent: 'space-between',
-                      }}>
-                      <Text style={{color: '#FFF', fontWeight: '700'}}>
-                        {v.height ? `${v.height}p` : `Track ${idx + 1}`}{v.bitrate ? ` · ${Math.round(v.bitrate / 1000)} kbps` : ''}
-                      </Text>
-                      {selectedVideoIdx === idx ? <Check size={17} color="#FFF" /> : null}
-                    </Pressable>
-                  ))}
-                </>
-              ) : activeDrawer === 'more' ? (
-                <>
-                  <GlassSurface radius={16} style={{padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                    <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13}}>{t('swipeGestures')}</Text>
-                    <GlassToggle value={swipeEnabled} onValueChange={v => { setSwipeEnabled(v); settingsStorage.setSwipeGesturesEnabled(v); }} />
-                  </GlassSurface>
-                  <Text style={{color: 'rgba(255,255,255,0.62)', fontSize: 12, fontWeight: '700', marginTop: 4}}>
-                    {t('pictureMode')}
-                  </Text>
-                  <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8}}>
-                    {(
-                      [
-                        {id: 'standard', label: 'Standard'},
-                        {id: 'cinema', label: 'Cinema Warm'},
-                        {id: 'vivid', label: 'Vivid'},
-                        {id: 'night_eye', label: 'Night Eye'},
-                        {id: 'oled', label: 'OLED Dim'},
-                      ] as const
-                    ).map(pm => {
-                      const on = pictureMode === pm.id;
-                      return (
-                        <Pressable
-                          key={pm.id}
-                          onPress={() => {
-                            setPictureMode(pm.id);
-                            showToast(`Picture filter: ${pm.label}`);
-                          }}
-                          style={{
-                            paddingVertical: 9,
-                            paddingHorizontal: 12,
-                            borderRadius: 13,
-                            backgroundColor: on ? theme.amberEnd : 'rgba(255,255,255,0.08)',
-                          }}>
-                          <Text style={{color: on ? '#111' : '#FFF', fontWeight: '800', fontSize: 12}}>
-                            {pm.label}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                  <View style={{padding: 13, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.08)', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                    <View style={{flex: 1}}>
-                      <Text style={{color: '#FFF', fontWeight: '700', fontSize: 14}}>Ambient Glow</Text>
-                      <Text style={{color: 'rgba(255,255,255,0.6)', fontSize: 11.5}}>Soft atmospheric edge illumination</Text>
-                    </View>
-                    <GlassToggle value={ambientGlow} onValueChange={v => { setAmbientGlow(v); settingsStorage.setAmbientGlowEnabled(v); }} />
-                  </View>
-                  <View style={{padding: 13, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.08)', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                    <View style={{flex: 1}}>
-                      <Text style={{color: '#FFF', fontWeight: '700', fontSize: 14}}>Hide Seek Buttons</Text>
-                      <Text style={{color: 'rgba(255,255,255,0.6)', fontSize: 11.5}}>Minimal center transport controls</Text>
-                    </View>
-                    <GlassToggle value={hideSeekButtons} onValueChange={v => { setHideSeekButtons(v); settingsStorage.setHideSeekButtons(v); }} />
-                  </View>
-                  <GlassSurface radius={16} style={{padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                    <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13}}>Subtitle Font Size</Text>
-                    <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
-                      <Pressable
-                        onPress={() => {
-                          const next = {...subStyle, fontSize: Math.max(12, subStyle.fontSize - 2)};
-                          setSubStyle(next);
-                          settingsStorage.setSubtitleStyle(next);
-                        }}
-                        style={{width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center'}}>
-                        <Text style={{color: '#FFF', fontWeight: '800'}}>-</Text>
-                      </Pressable>
-                      <Text style={{color: '#FFF', fontWeight: '800', fontSize: 13}}>{subStyle.fontSize}px</Text>
-                      <Pressable
-                        onPress={() => {
-                          const next = {...subStyle, fontSize: Math.min(36, subStyle.fontSize + 2)};
-                          setSubStyle(next);
-                          settingsStorage.setSubtitleStyle(next);
-                        }}
-                        style={{width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center'}}>
-                        <Text style={{color: '#FFF', fontWeight: '800'}}>+</Text>
-                      </Pressable>
-                    </View>
-                  </GlassSurface>
-                  <Pressable
-                    onPress={() => {
-                      setActiveDrawer(null);
-                      setGuideStep(0);
-                    }}
-                    style={{padding: 13, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.12)', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                    <Text style={{color: '#FFF', fontWeight: '700'}}>Show Gesture Walkthrough</Text>
-                    <HelpCircle size={17} color="#FFF" />
-                  </Pressable>
-                </>
-              ) : activeDrawer === 'servers' ? (
-                streams.length === 0 ? (
-                  <Text style={{color: 'rgba(255,255,255,0.65)', fontSize: 13.5}}>
-                    No playable servers returned for this episode.
-                  </Text>
-                ) : (
-                  streams.map((s, idx) => {
-                    const selected = idx === selectedSrv;
-                    return (
-                      <Pressable
-                        key={`${s.server}_${idx}`}
-                        onPress={() => {
-                          if (positionRef.current > 2) {
-                            resumePosRef.current = positionRef.current;
-                          }
-                          setVideoCrashFallback(false);
-                          setSelectedSrv(idx);
-                          setActiveDrawer(null);
-                        }}
-                        style={{
-                          padding: 13,
-                          borderRadius: 16,
-                          backgroundColor: selected ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)',
-                          borderWidth: 1,
-                          borderColor: selected ? '#FFFFFF' : 'rgba(255,255,255,0.12)',
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                        }}>
-                        <View style={{flex: 1, paddingRight: 8}}>
-                          <Text numberOfLines={1} style={{color: '#FFF', fontWeight: '800', fontSize: 14}}>
-                            {s.server || `Server ${idx + 1}`}
-                          </Text>
-                          <Text style={{color: 'rgba(255,255,255,0.65)', fontSize: 12}}>
-                            {s.quality || s.type || 'Auto HD'}
-                          </Text>
-                        </View>
-                        {selected ? <Check size={17} color="#FFF" /> : null}
-                      </Pressable>
-                    );
-                  })
-                )
-              ) : activeDrawer === 'episodes' ? (
-                allEpisodes.map((ep, idx) => {
-                  const cur = ep.link === episodeLink;
-                  return (
-                    <Pressable
-                      key={`${ep.link}_${idx}`}
-                      onPress={() => {
-                        setActiveDrawer(null);
-                        onSwitchEpisode(ep);
-                      }}
-                      style={{
-                        padding: 12,
-                        borderRadius: 15,
-                        backgroundColor: cur ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)',
-                        borderWidth: 1,
-                        borderColor: cur ? '#FFFFFF' : 'rgba(255,255,255,0.1)',
-                      }}>
-                      <Text numberOfLines={2} style={{color: '#FFF', fontWeight: '700', fontSize: 13.5}}>
-                        {ep.title}
-                      </Text>
-                    </Pressable>
-                  );
-                })
-              ) : activeDrawer === 'speed' ? (
-                [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map(v => (
-                  <Pressable
-                    key={v}
-                    onPress={() => {
-                      setSpeed(v);
-                      settingsStorage.setPlaybackSpeed(v);
-                      setActiveDrawer(null);
-                    }}
-                    style={{
-                      padding: 14,
-                      borderRadius: 15,
-                      backgroundColor: speed === v ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)',
-                      flexDirection: 'row',
-                      justifyContent: 'space-between',
-                    }}>
-                    <Text style={{color: '#FFF', fontWeight: '700'}}>{v}x Speed</Text>
-                    {speed === v ? <Check size={17} color="#FFF" /> : null}
-                  </Pressable>
-                ))
-              ) : activeDrawer === 'fit' ? (
-                (['contain', 'cover', 'stretch'] as VideoFitMode[]).map(mode => (
-                  <Pressable
-                    key={mode}
-                    onPress={() => {
-                      setFitMode(mode);
-                      saveTitlePlayerPrefs(infoLink, {fitMode: mode});
-                      setActiveDrawer(null);
-                    }}
-                    style={{
-                      padding: 14,
-                      borderRadius: 15,
-                      backgroundColor: fitMode === mode ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)',
-                      flexDirection: 'row',
-                      justifyContent: 'space-between',
-                    }}>
-                    <Text style={{color: '#FFF', fontWeight: '700', textTransform: 'capitalize'}}>{mode}</Text>
-                    {fitMode === mode ? <Check size={17} color="#FFF" /> : null}
-                  </Pressable>
-                ))
-              ) : activeDrawer === 'sleep' ? (
-                <>
-                  {nextEpisode ? (
-                    <Pressable
-                      onPress={() => {
-                        setSleepEndOfEpisode(v => !v);
-                        setSleepMinutes(0);
-                        setActiveDrawer(null);
-                        showToast(!sleepEndOfEpisode ? 'Sleep at end of episode enabled' : 'Sleep timer cleared');
-                      }}
-                      style={{
-                        padding: 14,
-                        borderRadius: 15,
-                        backgroundColor: sleepEndOfEpisode ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)',
-                        flexDirection: 'row',
-                        justifyContent: 'space-between',
-                      }}>
-                      <Text style={{color: '#FFF', fontWeight: '700'}}>End of current episode</Text>
-                      {sleepEndOfEpisode ? <Check size={17} color="#FFF" /> : null}
-                    </Pressable>
-                  ) : null}
-                  {[0, 15, 30, 45, 60].map(m => (
-                    <Pressable
-                      key={m}
-                      onPress={() => {
-                        setSleepMinutes(m);
-                        setSleepEndOfEpisode(false);
-                        setActiveDrawer(null);
-                      }}
-                      style={{
-                        padding: 14,
-                        borderRadius: 15,
-                        backgroundColor: sleepMinutes === m && !sleepEndOfEpisode ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)',
-                        flexDirection: 'row',
-                        justifyContent: 'space-between',
-                      }}>
-                      <Text style={{color: '#FFF', fontWeight: '700'}}>{m === 0 ? 'Off' : `${m} minutes`}</Text>
-                      {sleepMinutes === m && !sleepEndOfEpisode ? <Check size={17} color="#FFF" /> : null}
-                    </Pressable>
-                  ))}
-                </>
-              ) : (
-                /* Subtitles drawer */
-                <>
-                  <Pressable
-                    onPress={() => {
-                      setSubDisabled(true);
-                      setSelectedSubIdx(undefined);
-                      setActiveDrawer(null);
-                      showToast('Subtitles turned off');
+                      setShowEpisodesDrawer(false);
+                      onSwitchEpisode(ep);
                     }}
                     style={{
                       padding: 12,
                       borderRadius: 14,
-                      backgroundColor: subDisabled ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)',
-                      flexDirection: 'row',
-                      justifyContent: 'space-between',
+                      backgroundColor: cur ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)',
+                      borderWidth: 1,
+                      borderColor: cur ? theme.amberEnd : 'rgba(255,255,255,0.1)',
                     }}>
-                    <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13}}>Off (Disable Subtitles)</Text>
-                    {subDisabled ? <Check size={16} color="#FFF" /> : null}
+                    <Text numberOfLines={2} style={{color: cur ? theme.amberEnd : '#FFF', fontWeight: '700', fontSize: 13}}>
+                      {ep.title}
+                    </Text>
                   </Pressable>
-                  <GlassSurface radius={16} style={{padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                    <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13}}>Sync offset</Text>
-                    <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
-                      <Pressable
-                        onPress={() => {
-                          const next = Number((subOffset - 0.5).toFixed(1));
-                          setSubOffset(next);
-                          saveTitlePlayerPrefs(infoLink, {subtitleOffsetSec: next});
-                        }}
-                        style={{width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center'}}>
-                        <Text style={{color: '#FFF', fontWeight: '800'}}>-</Text>
-                      </Pressable>
-                      <Text style={{color: '#FFF', fontWeight: '800', fontSize: 13, minWidth: 38, textAlign: 'center'}}>
-                        {subOffset > 0 ? `+${subOffset}s` : `${subOffset}s`}
-                      </Text>
-                      <Pressable
-                        onPress={() => {
-                          const next = Number((subOffset + 0.5).toFixed(1));
-                          setSubOffset(next);
-                          saveTitlePlayerPrefs(infoLink, {subtitleOffsetSec: next});
-                        }}
-                        style={{width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center'}}>
-                        <Text style={{color: '#FFF', fontWeight: '800'}}>+</Text>
-                      </Pressable>
-                    </View>
-                  </GlassSurface>
-
-                  <View style={{flexDirection: 'row', gap: 8}}>
-                    <Pressable
-                      onPress={async () => {
-                        try {
-                          const res = await DocumentPicker.getDocumentAsync({
-                            type: '*/*',
-                            copyToCacheDirectory: true,
-                          });
-                          const file = !res.canceled ? res.assets?.[0] : undefined;
-                          if (!file?.uri) return;
-                          if (!/\.(srt|vtt|ass|ssa|sub)$/i.test(file.name || file.uri)) {
-                            showToast('Select a .srt, .vtt, or .ass subtitle file');
-                            return;
-                          }
-                          setSubDisabled(false);
-                          setExtraSubUri(file.uri);
-                          setSelectedSubIdx(Math.max(0, (activeStream?.subtitles?.length || 0)));
-                          showToast(`Loaded ${file.name || 'local subtitle'}`);
-                        } catch {
-                          showToast('Could not pick subtitle file');
-                        }
-                      }}
-                      style={{
-                        flex: 1,
-                        paddingVertical: 11,
-                        paddingHorizontal: 10,
-                        borderRadius: 14,
-                        backgroundColor: 'rgba(255,255,255,0.12)',
-                        alignItems: 'center',
-                      }}>
-                      <Text style={{color: '#FFF', fontWeight: '800', fontSize: 12}}>
-                        {t('localSubtitle')}
-                      </Text>
-                    </Pressable>
-                    <Pressable
-                      disabled={translatingSub}
-                      onPress={async () => {
-                        const targetTrack =
-                          validTextTracks[selectedSubIdx ?? 0] ||
-                          (extraSubUri ? {uri: extraSubUri} : validTextTracks[0]);
-                        if (!targetTrack?.uri) {
-                          showToast('Load or pick a subtitle track first');
-                          return;
-                        }
-                        const targetLangCode = appLang === 'en' ? 'hi' : appLang;
-                        const targetMeta = getLanguageMeta(targetLangCode);
-                        setTranslatingSub(true);
-                        showToast(`${t('translating')} ${targetMeta.name}`);
-                        try {
-                          const vttUri = await translateSubtitleFileToVtt(
-                            targetTrack.uri,
-                            targetLangCode,
-                          );
-                          setSubDisabled(false);
-                          setExtraSubUri(vttUri);
-                          setSelectedSubIdx(Math.max(0, activeStream?.subtitles?.length || 0));
-                          showToast(`${t('subtitles')} (${targetMeta.nativeName})`);
-                        } catch {
-                          showToast('Could not translate this subtitle file');
-                        } finally {
-                          setTranslatingSub(false);
-                        }
-                      }}
-                      style={{
-                        flex: 1,
-                        paddingVertical: 11,
-                        paddingHorizontal: 10,
-                        borderRadius: 14,
-                        backgroundColor: theme.amberEnd,
-                        alignItems: 'center',
-                        opacity: translatingSub ? 0.6 : 1,
-                      }}>
-                      <Text style={{color: '#111', fontWeight: '800', fontSize: 12}}>
-                        {translatingSub
-                          ? t('translating')
-                          : `${t('translateSubtitles')} (${appLang === 'en' ? 'Hindi' : appLangMeta.nativeName})`}
-                      </Text>
-                    </Pressable>
-                  </View>
-
-                  <View style={{flexDirection: 'row', gap: 8}}>
-                    <TextInput
-                      value={subQuery}
-                      onChangeText={setSubQuery}
-                      onSubmitEditing={() => void searchOpenSubtitles()}
-                      placeholder="Search OpenSubtitles..."
-                      placeholderTextColor="rgba(255,255,255,0.45)"
-                      style={{
-                        flex: 1,
-                        height: 42,
-                        borderRadius: 12,
-                        paddingHorizontal: 12,
-                        backgroundColor: 'rgba(255,255,255,0.08)',
-                        color: '#FFF',
-                        fontSize: 14,
-                      }}
-                    />
-                    <Pressable
-                      onPress={() => void searchOpenSubtitles()}
-                      style={{width: 42, height: 42, borderRadius: 12, backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center'}}>
-                      <Search size={17} color="#111" />
-                    </Pressable>
-                  </View>
-
-                  {validTextTracks.map((t, i) => (
-                    <Pressable
-                      key={`${t.uri}_${i}`}
-                      onPress={() => {
-                        setSubDisabled(false);
-                        setSelectedSubIdx(i);
-                        setActiveDrawer(null);
-                      }}
-                      style={{
-                        padding: 12,
-                        borderRadius: 14,
-                        backgroundColor: !subDisabled && selectedSubIdx === i ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)',
-                        flexDirection: 'row',
-                        justifyContent: 'space-between',
-                      }}>
-                      <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13}}>{t.title}</Text>
-                      {!subDisabled && selectedSubIdx === i ? <Check size={16} color="#FFF" /> : null}
-                    </Pressable>
-                  ))}
-
-                  {subResults.map((sub, i) => (
-                    <Pressable
-                      key={sub.IDSubtitleFile || i}
-                      onPress={() => {
-                        const uri = String(sub.SubDownloadLink || '').replace(/\.gz$/, '');
-                        if (uri) {
-                          setSubDisabled(false);
-                          setExtraSubUri(uri);
-                          setActiveDrawer(null);
-                          showToast(`Loaded ${sub.LanguageName || 'Subtitle'}`);
-                        }
-                      }}
-                      style={{padding: 12, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.06)'}}>
-                      <Text numberOfLines={1} style={{color: '#FFF', fontWeight: '700', fontSize: 13}}>
-                        {sub.MovieName || subQuery}
-                      </Text>
-                      <Text style={{color: 'rgba(255,255,255,0.6)', fontSize: 11.5}}>
-                        {sub.LanguageName} · {sub.InfoReleaseGroup || 'SRT'}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </>
-              )}
+                );
+              })}
             </ScrollView>
           </Animated.View>
         </View>
       ) : null}
-
-      {/* First-Time Interactive Controls Guide Modal */}
-      <Modal
-        visible={currentGuide !== null}
-        transparent
-        animationType="fade"
-        statusBarTranslucent
-        onRequestClose={() => {
-          settingsStorage.setSeenPlayerGuide(true);
-          setGuideStep(null);
-        }}>
-        <View
-          style={{
-            flex: 1,
-            backgroundColor: 'rgba(6,7,11,0.78)',
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: 28,
-          }}>
-          {currentGuide ? (
-            <Animated.View
-              entering={FadeIn.duration(180)}
-              style={{
-                width: Math.min(440, winW - 48),
-                borderRadius: 28,
-                padding: 22,
-                backgroundColor: 'rgba(24,25,33,0.96)',
-                borderWidth: 1,
-                borderColor: 'rgba(255,255,255,0.2)',
-                gap: 14,
-              }}>
-              <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                <View style={{flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.12)'}}>
-                  <Hand size={13} color="#FFF" />
-                  <Text style={{color: '#FFF', fontSize: 11, fontWeight: '800'}}>
-                    {currentGuide.badge} · {(guideStep || 0) + 1}/{GUIDE_STEPS.length}
-                  </Text>
-                </View>
-                <Pressable
-                  onPress={() => {
-                    settingsStorage.setSeenPlayerGuide(true);
-                    setGuideStep(null);
-                  }}>
-                  <Text style={{color: 'rgba(255,255,255,0.6)', fontWeight: '700', fontSize: 13}}>
-                    Skip
-                  </Text>
-                </Pressable>
-              </View>
-
-              <Text style={{color: '#FFF', fontSize: 21, fontWeight: '800', letterSpacing: -0.4}}>
-                {currentGuide.title}
-              </Text>
-              <Text style={{color: 'rgba(255,255,255,0.75)', fontSize: 14, lineHeight: 20}}>
-                {currentGuide.desc}
-              </Text>
-
-              {/* Progress Dots */}
-              <View style={{flexDirection: 'row', gap: 6, marginTop: 2}}>
-                {GUIDE_STEPS.map((_, idx) => (
-                  <Pressable
-                    key={idx}
-                    onPress={() => setGuideStep(idx)}
-                    style={{
-                      height: 6,
-                      width: idx === guideStep ? 24 : 8,
-                      borderRadius: 3,
-                      backgroundColor: idx === guideStep ? '#FFFFFF' : 'rgba(255,255,255,0.25)',
-                    }}
-                  />
-                ))}
-              </View>
-
-              <View style={{flexDirection: 'row', justifyContent: 'space-between', gap: 10, marginTop: 4}}>
-                {(guideStep || 0) > 0 ? (
-                  <Pressable
-                    onPress={() => setGuideStep(s => Math.max(0, (s || 0) - 1))}
-                    style={{
-                      paddingHorizontal: 16,
-                      height: 44,
-                      borderRadius: 22,
-                      backgroundColor: 'rgba(255,255,255,0.1)',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}>
-                    <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13.5}}>Back</Text>
-                  </Pressable>
-                ) : (
-                  <View />
-                )}
-
-                <Pressable
-                  onPress={() => {
-                    if ((guideStep || 0) + 1 < GUIDE_STEPS.length) {
-                      setGuideStep((guideStep || 0) + 1);
-                    } else {
-                      settingsStorage.setSeenPlayerGuide(true);
-                      setGuideStep(null);
-                    }
-                  }}
-                  style={{
-                    paddingHorizontal: 24,
-                    height: 44,
-                    borderRadius: 22,
-                    backgroundColor: '#FFFFFF',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}>
-                  <Text style={{color: '#111217', fontWeight: '800', fontSize: 14}}>
-                    {(guideStep || 0) + 1 < GUIDE_STEPS.length ? 'Next Tip' : 'Start Watching'}
-                  </Text>
-                </Pressable>
-              </View>
-            </Animated.View>
-          ) : null}
-        </View>
-      </Modal>
     </View>
   );
 };
-
-const TopControlIconBtn: React.FC<{
-  active?: boolean;
-  accent?: string;
-  onPress: () => void;
-  children: React.ReactNode;
-}> = ({active = false, accent = '#FF9A1F', onPress, children}) => (
-  <Pressable
-    onPress={onPress}
-    style={{
-      width: 38,
-      height: 38,
-      borderRadius: 19,
-      backgroundColor: active ? accent : 'rgba(255,255,255,0.1)',
-      alignItems: 'center',
-      justifyContent: 'center',
-    }}>
-    {children}
-  </Pressable>
-);
-
-const VegaBottomBtn: React.FC<{
-  label: string;
-  Icon: React.ComponentType<{size: number; color: string}>;
-  active?: boolean;
-  onPress: () => void;
-}> = ({label, Icon, active = false, onPress}) => (
-  <Pressable
-    onPress={onPress}
-    style={{
-      minHeight: 42,
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-      borderRadius: 16,
-      backgroundColor: active ? 'rgba(255,255,255,0.18)' : 'transparent',
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 5,
-    }}>
-    <Icon size={18} color={active ? '#FFFFFF' : 'rgba(255,255,255,0.78)'} />
-    <Text numberOfLines={1} style={{color: active ? '#FFFFFF' : 'rgba(255,255,255,0.78)', fontSize: 12, fontWeight: '600'}}>
-      {label}
-    </Text>
-  </Pressable>
-);

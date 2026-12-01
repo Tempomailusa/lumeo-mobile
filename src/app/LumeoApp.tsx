@@ -425,9 +425,14 @@ const LumeoShell: React.FC = () => {
 export default function LumeoApp() {
   useEffect(() => {
     appAnalytics.init();
-    void syncDohSettings();
-    void syncWarpSettings();
-    void syncByeDpiSettings();
+    void (async () => {
+      await syncDohSettings();
+      if (settingsStorage.isWarpEnabled()) {
+        await syncWarpSettings();
+      } else {
+        await syncByeDpiSettings();
+      }
+    })();
     extensionManager.startAutoUpdateLoop();
     void checkFollowedShowsForUpdates(false);
     const unsubNet = useDownloadStore.getState().initNetworkWatcher();

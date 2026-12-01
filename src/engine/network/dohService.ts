@@ -36,9 +36,10 @@ export const syncDohSettings = async (): Promise<void> => {
   const cfg = DOH_PRESETS[preset];
   try {
     if (preset === 'off' || !cfg?.url) {
-      await DohModule.disableDoh?.();
+      await DohModule.setEnabled?.(false);
     } else {
-      await DohModule.enableDoh?.(cfg.url, cfg.ips);
+      await DohModule.setEnabled?.(true);
+      await DohModule.setProvider?.(preset);
     }
   } catch (e) {
     console.warn('[Lumeo DoH] Sync warning:', e);

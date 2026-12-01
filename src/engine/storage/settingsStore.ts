@@ -43,7 +43,7 @@ export const settingsStorage = {
   // Network
   isWarpEnabled: () => appStorage.getBool('lumeo.warp', false),
   setWarpEnabled: (v: boolean) => appStorage.setBool('lumeo.warp', v),
-  isByeDpiEnabled: () => appStorage.getBool('lumeo.byedpi', false),
+  isByeDpiEnabled: () => appStorage.getBool('lumeo.byedpi', true),
   setByeDpiEnabled: (v: boolean) => appStorage.setBool('lumeo.byedpi', v),
   getByeDpiArgs: () =>
     appStorage.getString('lumeo.byedpiArgs') || '--split 1 --disorder 1 --auto=torst',
@@ -131,6 +131,8 @@ export const settingsStorage = {
   setVolumeBoostEnabled: (v: boolean) => appStorage.setBool('lumeo.volumeBoost', v),
   isSwipeGesturesEnabled: () => appStorage.getBool('lumeo.swipeGestures', true),
   setSwipeGesturesEnabled: (v: boolean) => appStorage.setBool('lumeo.swipeGestures', v),
+  isHold2xEnabled: () => appStorage.getBool('lumeo.hold2xGesture', true),
+  setHold2xEnabled: (v: boolean) => appStorage.setBool('lumeo.hold2xGesture', v),
   isAmbientGlowEnabled: () => appStorage.getBool('lumeo.ambientGlow', false),
   setAmbientGlowEnabled: (v: boolean) => appStorage.setBool('lumeo.ambientGlow', v),
   getAmbientIntensity: () => appStorage.getNumber('lumeo.ambientIntensity', 70),

@@ -76,6 +76,7 @@ function withCustomNativeModules(config) {
       'RemoteDeliveryPackage()',
       'DlnaPackage()',
       'AppUpdatePackage()',
+      'VideoDecoderPackage()',
     ];
 
     for (const pkg of packagesToAdd) {

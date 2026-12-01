@@ -267,6 +267,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [hideSeek, setHideSeek] = useState(() => settingsStorage.isHideSeekButtons());
   const [volumeBoost, setVolumeBoost] = useState(() => settingsStorage.isVolumeBoostEnabled());
   const [swipeGestures, setSwipeGestures] = useState(() => settingsStorage.isSwipeGesturesEnabled());
+  const [hold2x, setHold2x] = useState(() => settingsStorage.isHold2xEnabled());
   const [ambientGlow, setAmbientGlow] = useState(() => settingsStorage.isAmbientGlowEnabled());
   const [ambientIntensity, setAmbientIntensity] = useState(() => settingsStorage.getAmbientIntensity());
   const [ambientSpread, setAmbientSpread] = useState(() => settingsStorage.getAmbientSpread());
@@ -854,6 +855,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 {label: t('autoPlayNext'), sub: t('autoPlayNextSub'), val: autoNext, set: (v: boolean) => { setAutoNext(v); settingsStorage.setAutoNextEnabled(v); }},
                 {label: t('showRemainingTime'), sub: t('showRemainingTimeSub'), val: showRemain, set: (v: boolean) => { setShowRemain(v); settingsStorage.setShowRemainingTime(v); }},
                 {label: t('swipeGestures'), sub: t('swipeGesturesSub'), val: swipeGestures, set: (v: boolean) => { setSwipeGestures(v); settingsStorage.setSwipeGesturesEnabled(v); }},
+                {label: 'Hold screen for 2× Speed', sub: 'Press & hold video while controls are hidden', val: hold2x, set: (v: boolean) => { setHold2x(v); settingsStorage.setHold2xEnabled(v); }},
                 {label: t('hideSeekButtons'), sub: t('hideSeekButtonsSub'), val: hideSeek, set: (v: boolean) => { setHideSeek(v); settingsStorage.setHideSeekButtons(v); }},
                 {label: t('volumeBoost'), sub: t('volumeBoostSub'), val: volumeBoost, set: (v: boolean) => { setVolumeBoost(v); settingsStorage.setVolumeBoostEnabled(v); }},
                 {label: t('notifMediaControls'), sub: t('notifMediaControlsSub'), val: notifControls, set: (v: boolean) => { setNotifControls(v); settingsStorage.setNotificationControlsEnabled(v); }},
