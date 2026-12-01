@@ -1,8 +1,14 @@
 import axios from 'axios';
+import {AppState, type NativeEventSubscription} from 'react-native';
+import {showToast} from '../../design-system/components/ToastHost';
+import {notificationCenter} from '../notifications/notificationCenter';
 import {settingsStorage} from '../storage/settingsStore';
+import {useProviderStore} from './activeProviderStore';
 import {extensionStorage} from './extensionStorage';
 import {createProviderSource, getProviderFilesUrl, isValidProviderPath} from './sourceUrl';
 import type {ProviderExtension, ProviderModule, ProviderSource} from './types';
+
+const PROVIDER_CHECK_COOLDOWN_MS = 30 * 60 * 1000;
 
 const compareVersions = (a: string, b: string): number => {
   const pa = a.split('.').map(n => parseInt(n, 10) || 0);
@@ -20,6 +26,9 @@ const getAuthHeaders = (author: string): Record<string, string> => {
 
 class ExtensionManager {
   private updateTimer: ReturnType<typeof setInterval> | null = null;
+  private appStateSub: NativeEventSubscription | null = null;
+  private isUpdating = false;
+  private lastAutoCheckAt = 0;
 
   async addAndSyncSource(rawInput: string, token?: string): Promise<{
     source: ProviderSource;
@@ -194,29 +203,65 @@ class ExtensionManager {
     extensionStorage.uninstallProvider(value, author);
   }
 
-  async checkForUpdatesAndAutoUpdate(): Promise<number> {
-    const sources = extensionStorage.getSources();
+  async checkForUpdatesAndAutoUpdate(options?: {force?: boolean; silent?: boolean}): Promise<number> {
+    if (this.isUpdating) return 0;
+    this.isUpdating = true;
+    this.lastAutoCheckAt = Date.now();
     let updatedCount = 0;
-    for (const source of sources) {
-      try {
-        const remoteList = await this.fetchManifest(source, true);
-        const installed = extensionStorage
-          .getInstalledProviders()
-          .filter(p => p.source?.author === source.author);
+    const updatedNames: string[] = [];
 
-        for (const inst of installed) {
-          const remote = remoteList.find(r => r.value === inst.value);
-          if (remote && !remote.disabled && compareVersions(remote.version, inst.version) > 0) {
-            if (settingsStorage.isAutoUpdateProviders()) {
-              await this.installProvider(remote);
-              updatedCount++;
+    try {
+      const installedAll = extensionStorage.getInstalledProviders();
+      if (installedAll.length === 0) return 0;
+
+      // Collect unique sources from both saved sources and installed provider metadata
+      const sourceMap = new Map<string, ProviderSource>();
+      for (const s of extensionStorage.getSources()) {
+        if (s?.author && s?.url) sourceMap.set(s.author, s);
+      }
+      for (const inst of installedAll) {
+        if (inst.source?.author && inst.source?.url && !sourceMap.has(inst.source.author)) {
+          sourceMap.set(inst.source.author, inst.source);
+        }
+      }
+
+      for (const source of sourceMap.values()) {
+        try {
+          const remoteList = await this.fetchManifest(source, true);
+          const matchingInstalled = installedAll.filter(
+            p => (p.source?.author || source.author) === source.author,
+          );
+
+          for (const inst of matchingInstalled) {
+            const remote = remoteList.find(r => r.value === inst.value);
+            if (remote && !remote.disabled && compareVersions(remote.version, inst.version) > 0) {
+              if (settingsStorage.isAutoUpdateProviders()) {
+                await this.installProvider(remote);
+                updatedCount++;
+                updatedNames.push(remote.display_name || remote.value);
+              }
             }
           }
+        } catch (e) {
+          console.warn('[Lumeo Providers] Auto-update check failed for', source.author, e);
         }
-      } catch (e) {
-        console.warn('[Lumeo Providers] Auto-update check failed for', source.author, e);
       }
+
+      if (updatedCount > 0) {
+        useProviderStore.getState().refresh();
+        if (!options?.silent) {
+          const msg =
+            updatedCount === 1
+              ? `Updated provider: ${updatedNames[0]}`
+              : `Updated ${updatedCount} providers`;
+          showToast(msg);
+          void notificationCenter.notifySystem('Providers Updated', msg);
+        }
+      }
+    } finally {
+      this.isUpdating = false;
     }
+
     return updatedCount;
   }
 
@@ -235,10 +280,15 @@ class ExtensionManager {
 
   startAutoUpdateLoop(): void {
     if (this.updateTimer) return;
-    void this.checkForUpdatesAndAutoUpdate();
+    void this.checkForUpdatesAndAutoUpdate({force: true});
     this.updateTimer = setInterval(() => {
-      void this.checkForUpdatesAndAutoUpdate();
+      void this.checkForUpdatesAndAutoUpdate({force: true});
     }, 6 * 60 * 60 * 1000);
+    this.appStateSub = AppState.addEventListener('change', state => {
+      if (state === 'active' && Date.now() - this.lastAutoCheckAt >= PROVIDER_CHECK_COOLDOWN_MS) {
+        void this.checkForUpdatesAndAutoUpdate();
+      }
+    });
   }
 
   stopAutoUpdateLoop(): void {
@@ -246,6 +296,8 @@ class ExtensionManager {
       clearInterval(this.updateTimer);
       this.updateTimer = null;
     }
+    this.appStateSub?.remove();
+    this.appStateSub = null;
   }
 }
 

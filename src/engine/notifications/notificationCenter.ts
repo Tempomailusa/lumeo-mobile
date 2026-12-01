@@ -149,6 +149,23 @@ class NotificationCenter {
     });
   }
 
+  async notifySystem(title: string, body: string) {
+    try {
+      await this.ensureChannel();
+      await notifee.displayNotification({
+        title,
+        body,
+        android: {
+          channelId: UPDATES_CHANNEL_ID,
+          smallIcon: 'ic_lumeo_notif',
+          autoCancel: true,
+          color: '#F59E0B',
+          pressAction: {id: 'default'},
+        },
+      });
+    } catch {}
+  }
+
   async handleAction({type, detail}: {type: EventType; detail: any}) {
     if (type === EventType.ACTION_PRESS && detail?.pressAction?.id === 'dismiss') {
       if (detail?.notification?.id) {
