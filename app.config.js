@@ -149,7 +149,7 @@ module.exports = () => {
       },
       android: {
         package: PACKAGE_NAME,
-        versionCode: 104,
+        versionCode: 105,
         permissions: [
           'FOREGROUND_SERVICE',
           'FOREGROUND_SERVICE_DATA_SYNC',
