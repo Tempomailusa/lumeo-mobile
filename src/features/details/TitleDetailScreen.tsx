@@ -582,11 +582,11 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
           {displayPoster ? (
             <Image
               source={{uri: displayPoster}}
-              blurRadius={dynamicAccent ? 14 : 10}
+              blurRadius={dynamicAccent ? 8 : 6}
               resizeMode="cover"
               resizeMethod="resize"
               fadeDuration={0}
-              style={{position: 'absolute', width: '100%', height: '100%', opacity: dynamicAccent ? 0.68 : 0.48}}
+              style={{position: 'absolute', width: '100%', height: '100%', opacity: dynamicAccent ? 0.65 : 0.46}}
             />
           ) : null}
           <LinearGradient
@@ -735,15 +735,13 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                 Icon: Film,
                 active: Boolean(trailerYoutubeId || info?.trailerUrl),
                 onPress: () => {
-                  if (trailerYoutubeId) {
-                    void Linking.openURL(`https://www.youtube.com/watch?v=${trailerYoutubeId}`);
-                  } else if (info?.trailerUrl) {
-                    void Linking.openURL(info.trailerUrl);
-                  } else {
-                    void Linking.openURL(
-                      `https://www.youtube.com/results?search_query=${encodeURIComponent(rawDisplayTitle + ' trailer')}`,
-                    );
-                  }
+                  void import('../../design-system/components/TrailerPlayerModal').then(m =>
+                    m.openInAppTrailer({
+                      title: rawDisplayTitle,
+                      youtubeId: trailerYoutubeId || undefined,
+                      url: info?.trailerUrl || undefined,
+                    }),
+                  );
                 },
               },
               {
@@ -1184,18 +1182,34 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
             </View>
             {loadingSwitch ? (
               <ActivityIndicator size="large" color={theme.text} style={{marginVertical: 28}} />
-            ) : altMatches.length === 0 ? (
-              <View style={{paddingVertical: 14, gap: 6}}>
-                <Text style={{color: theme.text, fontSize: 15, fontWeight: '700'}}>
-                  No matching source found
-                </Text>
-                <Text style={{color: theme.muted, fontSize: 13.5, lineHeight: 19, marginBottom: 12}}>
-                  {switchSearchTarget
-                    ? `No other installed provider has a matching entry for "${switchSearchTarget}". Install additional Hindi/Bollywood or multi-server extensions in Provider Manager to compare more sources.`
-                    : 'No matches found on other installed providers.'}
-                </Text>
-              </View>
-            ) : (
+            ) : altMatches.length === 0 ? (() => {
+              const otherCount = useProviderStore
+                .getState()
+                .getVisibleProviders()
+                .filter(p => p.value !== provider).length;
+              return (
+                <View style={{paddingVertical: 14, gap: 10}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '800'}}>
+                    {otherCount === 0 ? 'Install more providers to switch' : 'No matching source found'}
+                  </Text>
+                  <Text style={{color: theme.muted, fontSize: 13.5, lineHeight: 20}}>
+                    {otherCount === 0
+                      ? 'Only 1 source is currently installed or enabled. Install additional providers in Provider Manager to search and switch servers.'
+                      : switchSearchTarget
+                        ? `Searched ${otherCount} other installed provider${otherCount === 1 ? '' : 's'}, but none returned a verified match for "${switchSearchTarget}". Install more providers in Provider Manager to compare more sources.`
+                        : 'No verified matches found on other installed providers.'}
+                  </Text>
+                  <AmberButton
+                    label="Open Provider Manager"
+                    height={46}
+                    onPress={() => {
+                      setShowSwitchModal(false);
+                      void import('../../app/navigationBridge').then(m => m.navigateToProviders());
+                    }}
+                  />
+                </View>
+              );
+            })() : (
               <ScrollView contentContainerStyle={{gap: 10, paddingBottom: 20}}>
                 {altMatches.map((m, idx) => (
                   <Pressable

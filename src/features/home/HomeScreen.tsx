@@ -9,6 +9,8 @@ import {
   Text,
   View,
 } from 'react-native';
+import {FlashList} from '@shopify/flash-list';
+import {create} from 'zustand';
 import LinearGradient from 'react-native-linear-gradient';
 import {useFocusEffect} from '@react-navigation/native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -55,8 +57,55 @@ import type {Catalog, Post} from '../../engine/providers/types';
 import {buildSmartPicks, type SmartPickCandidate} from '../../engine/recommendations/smartPicker';
 import {useProfilesStore} from '../../engine/storage/profilesStore';
 import {settingsStorage} from '../../engine/storage/settingsStore';
+import {
+  getCachedDiscoveryHome,
+  getCachedProviderHome,
+  prefetchDiscoveryHome,
+  prefetchProviderHome,
+} from '../../engine/home/homePreloadService';
+import {beginUIInteraction, endUIInteraction} from '../../engine/performance/idleWork';
 import {useAppUpdateStore} from '../../engine/updater/appUpdater';
 import {NonIntrusiveBanner} from '../ads/adManager';
+
+const useHomeBackdropStore = create<{heroUri?: string; setHeroUri: (uri?: string) => void}>(
+  set => ({
+    heroUri: undefined,
+    setHeroUri: uri => set({heroUri: uri}),
+  }),
+);
+
+const HomeHeroBackdrop: React.FC<{active: boolean; topInset: number; bg: string}> = React.memo(
+  ({active, topInset, bg}) => {
+    const heroUri = useHomeBackdropStore(s => s.heroUri);
+    if (!active || !heroUri) return null;
+    return (
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          left: -18,
+          right: -18,
+          top: -(topInset + 12),
+          height: 440,
+          opacity: 0.34,
+        }}>
+        <Image
+          source={{uri: heroUri}}
+          blurRadius={2}
+          resizeMode="cover"
+          resizeMethod="resize"
+          fadeDuration={0}
+          style={{width: '100%', height: '100%'}}
+        />
+        <LinearGradient
+          colors={['rgba(11,12,16,0.18)', bg]}
+          locations={[0.22, 1]}
+          style={{position: 'absolute', left: 0, right: 0, top: 0, bottom: 0}}
+        />
+      </View>
+    );
+  },
+);
 
 const HOME_CHIPS = [
   'All',
@@ -110,16 +159,35 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const {history, saved, collections, watchedLinks, isWatched, isSaved, toggleSaved} = useLibraryStore();
 
   const [chip, setChip] = useState<string>('All');
-  const [heroImage, setHeroImage] = useState<string | undefined>();
   const [refreshing, setRefreshing] = useState(false);
-  const [loadingRows, setLoadingRows] = useState(false);
-  const [loadingDiscovery, setLoadingDiscovery] = useState(true);
 
-  const [catalogs, setCatalogs] = useState<Catalog[]>([]);
-  const [rows, setRows] = useState<Record<string, Post[]>>({});
-  const [top10Movies, setTop10Movies] = useState<PublicMetaItem[]>([]);
-  const [animeTrending, setAnimeTrending] = useState<PublicMetaItem[]>([]);
-  const [calendarItems, setCalendarItems] = useState<PublicMetaItem[]>([]);
+  const initialCachedHome = useMemo(
+    () => getCachedProviderHome(activeProviderValue),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  const initialDiscovery = useMemo(() => getCachedDiscoveryHome(), []);
+
+  const [loadingRows, setLoadingRows] = useState(false);
+  const [loadingDiscovery, setLoadingDiscovery] = useState(
+    () => !(initialDiscovery && initialDiscovery.top10Movies.length > 0),
+  );
+
+  const [catalogs, setCatalogs] = useState<Catalog[]>(
+    () => initialCachedHome?.catalogs || [],
+  );
+  const [rows, setRows] = useState<Record<string, Post[]>>(
+    () => initialCachedHome?.rows || {},
+  );
+  const [top10Movies, setTop10Movies] = useState<PublicMetaItem[]>(
+    () => initialDiscovery?.top10Movies || [],
+  );
+  const [animeTrending, setAnimeTrending] = useState<PublicMetaItem[]>(
+    () => initialDiscovery?.animeTrending || [],
+  );
+  const [calendarItems, setCalendarItems] = useState<PublicMetaItem[]>(
+    () => initialDiscovery?.calendarItems || [],
+  );
   const [showCalendarModal, setShowCalendarModal] = useState(false);
   const [previewItem, setPreviewItem] = useState<{
     title: string;
@@ -132,24 +200,29 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   } | null>(null);
   const [, setPrefsTick] = useState(0);
 
-  const loadedProviderRef = useRef<string>('');
+  const loadedProviderRef = useRef<string>(
+    initialCachedHome && Object.keys(initialCachedHome.rows).length > 0 ? activeProviderValue : '',
+  );
   const checkForAppUpdates = useAppUpdateStore(s => s.checkForUpdates);
 
   useEffect(() => {
     void checkForAppUpdates();
+    return () => {
+      endUIInteraction('home-scroll');
+      endUIInteraction('home-momentum');
+    };
   }, [checkForAppUpdates]);
 
-  const loadDiscovery = useCallback(async () => {
-    setLoadingDiscovery(true);
+  const loadDiscovery = useCallback(async (force = false) => {
+    const cached = getCachedDiscoveryHome();
+    if (!force && !cached?.top10Movies?.length) {
+      setLoadingDiscovery(true);
+    }
     try {
-      const [top10, cal, anime] = await Promise.all([
-        fetchTrendingTop10('movie'),
-        fetchReleaseCalendar('US'),
-        fetchAnimeTrending(),
-      ]);
-      setTop10Movies(top10);
-      setCalendarItems(cal);
-      setAnimeTrending(anime);
+      const data = await prefetchDiscoveryHome(force);
+      setTop10Movies(data.top10Movies);
+      setCalendarItems(data.calendarItems);
+      setAnimeTrending(data.animeTrending);
     } finally {
       setLoadingDiscovery(false);
     }
@@ -164,36 +237,62 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         setLoadingRows(false);
         return;
       }
+      const cached = getCachedProviderHome(activeProviderValue);
+      if (cached && cached.catalogs.length > 0 && Object.keys(cached.rows).length > 0) {
+        setCatalogs(prev => (prev.length > 0 ? prev : cached.catalogs));
+        setRows(prev => (Object.keys(prev).length > 0 ? prev : cached.rows));
+        if (!forceReload && Date.now() - cached.updatedAt < 45 * 1000) {
+          loadedProviderRef.current = activeProviderValue;
+          setLoadingRows(false);
+          return;
+        }
+      }
       if (!forceReload && loadedProviderRef.current === activeProviderValue && catalogs.length > 0) {
         return;
       }
       loadedProviderRef.current = activeProviderValue;
-      setLoadingRows(true);
+      const hasAnyRows = Boolean(cached && Object.keys(cached.rows).length > 0);
+      if (!hasAnyRows) {
+        setLoadingRows(true);
+      }
       try {
-        const {catalog} = await providerManager.getCatalog(activeProviderValue);
-        setCatalogs(catalog);
-        const slice = catalog.slice(0, 6);
-        // Stream each catalog row onto Home progressively instead of blocking on slowest row
-        await Promise.all(
-          slice.map(async c => {
-            try {
-              const posts = await providerManager.getPosts({
-                providerValue: activeProviderValue,
-                filter: c.filter,
-                page: 1,
-              });
-              posts.slice(0, 8).forEach(p => {
-                if (p.image) void Image.prefetch(p.image).catch(() => {});
-              });
-              setRows(prev => ({...prev, [c.filter]: posts}));
-            } catch {
-              setRows(prev => ({...prev, [c.filter]: []}));
+        const pendingBatch: Record<string, Post[]> = {};
+        let flushTimer: ReturnType<typeof setTimeout> | null = null;
+        const flushBatch = () => {
+          flushTimer = null;
+          const entries = Object.entries(pendingBatch);
+          if (entries.length === 0) return;
+          for (const [k] of entries) delete pendingBatch[k];
+          setRows(prev => {
+            const next = {...prev};
+            for (const [k, v] of entries) next[k] = v;
+            return next;
+          });
+        };
+
+        const res = await prefetchProviderHome(activeProviderValue, {
+          force: forceReload,
+          onCatalogLoaded: nextCat => {
+            setCatalogs(nextCat);
+          },
+          onRowLoaded: (filterKey, posts) => {
+            pendingBatch[filterKey] = posts;
+            if (!flushTimer) {
+              flushTimer = setTimeout(flushBatch, 75);
             }
-          }),
-        );
+          },
+        });
+        if (flushTimer) clearTimeout(flushTimer);
+        flushBatch();
+        if (res && res.catalogs.length > 0) {
+          setCatalogs(res.catalogs);
+          setRows(prev => ({...prev, ...res.rows}));
+        }
       } catch {
-        loadedProviderRef.current = '';
-        setCatalogs([]);
+        if (!hasAnyRows) {
+          loadedProviderRef.current = '';
+          setCatalogs([]);
+        }
       } finally {
         setLoadingRows(false);
       }
@@ -208,10 +307,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   // Reload whenever activeProvider changes OR installed count changes
   useEffect(() => {
     if (activeProviderValue && loadedProviderRef.current !== activeProviderValue) {
-      setCatalogs([]);
-      setRows({});
+      const cached = getCachedProviderHome(activeProviderValue);
+      setCatalogs(cached?.catalogs || []);
+      setRows(cached?.rows || {});
     }
-    void loadProviderHome(true);
+    void loadProviderHome(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeProviderValue, activeValue, installed.length]);
 
@@ -259,7 +359,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await Promise.all([loadDiscovery(), loadProviderHome(true)]);
+    await Promise.all([loadDiscovery(true), loadProviderHome(true)]);
     setRefreshing(false);
   };
 
@@ -329,12 +429,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   const handleActiveHeroChange = useCallback(
     (_: number, item: HeroDeckItem) => {
-      if (item.image && item.image !== heroImage) {
-        setHeroImage(item.image);
+      if (item.image) {
+        useHomeBackdropStore.getState().setHeroUri(item.image);
       }
     },
-    [heroImage],
+    [],
   );
+
+  useEffect(() => {
+    if (heroItems[0]?.image && !useHomeBackdropStore.getState().heroUri) {
+      useHomeBackdropStore.getState().setHeroUri(heroItems[0].image);
+    }
+  }, [heroItems]);
 
   const pinnedCollections = collections.filter(c => c.pinnedToHome && c.itemLinks.length > 0);
   const showSkeletonRails = Boolean(
@@ -529,33 +635,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   const renderHomeHeader = (
     <View style={{position: 'relative'}}>
-      {/* Lightweight single static hero glow backdrop (zero per-scroll blur recomputation) */}
-      {activeProvider && heroItems.length > 0 && heroImage ? (
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            left: -18,
-            right: -18,
-            top: -(insets.top + 12),
-            height: 440,
-            opacity: 0.34,
-          }}>
-          <Image
-            source={{uri: heroImage}}
-            blurRadius={2}
-            resizeMode="cover"
-            resizeMethod="resize"
-            fadeDuration={0}
-            style={{width: '100%', height: '100%'}}
-          />
-          <LinearGradient
-            colors={['rgba(11,12,16,0.18)', theme.bg]}
-            locations={[0.22, 1]}
-            style={{position: 'absolute', left: 0, right: 0, top: 0, bottom: 0}}
-          />
-        </View>
-      ) : null}
+      {/* Isolated hero glow backdrop (zero HomeScreen re-renders on HeroDeck swipe) */}
+      <HomeHeroBackdrop
+        active={Boolean(activeProvider && heroItems.length > 0)}
+        topInset={insets.top}
+        bg={theme.bg}
+      />
 
       {/* Header */}
       <View style={{flexDirection: 'row', alignItems: 'center', gap: 12}}>
@@ -765,6 +850,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               keyExtractor={(h, idx) => `${h.episodeLink || h.link}_${idx}`}
               getItemLayout={posterItemLayout}
               showsHorizontalScrollIndicator={false}
+              removeClippedSubviews
+              decelerationRate="fast"
               initialNumToRender={4}
               maxToRenderPerBatch={4}
               windowSize={5}
@@ -828,14 +915,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   return (
     <AmbientCanvas>
-      <FlatList
+      <FlashList
         data={homeSections}
         keyExtractor={item => item.key}
+        getItemType={item => item.kind}
+        drawDistance={350}
+        maxItemsInRecyclePool={4}
         showsVerticalScrollIndicator={false}
-        initialNumToRender={4}
-        maxToRenderPerBatch={4}
-        windowSize={7}
-        updateCellsBatchingPeriod={40}
+        onScrollBeginDrag={() => beginUIInteraction('home-scroll')}
+        onScrollEndDrag={() => endUIInteraction('home-scroll')}
+        onMomentumScrollBegin={() => beginUIInteraction('home-momentum')}
+        onMomentumScrollEnd={() => endUIInteraction('home-momentum')}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -931,6 +1021,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   keyExtractor={(p, idx) => `${p.link}_${idx}`}
                   getItemLayout={posterItemLayout}
                   showsHorizontalScrollIndicator={false}
+                  removeClippedSubviews
+                  decelerationRate="fast"
                   initialNumToRender={4}
                   maxToRenderPerBatch={4}
                   windowSize={5}
@@ -1121,6 +1213,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       keyExtractor={p => `smart_${p.id}`}
                       getItemLayout={posterItemLayout}
                       showsHorizontalScrollIndicator={false}
+                      removeClippedSubviews
+                      decelerationRate="fast"
                       initialNumToRender={4}
                       maxToRenderPerBatch={4}
                       windowSize={5}
@@ -1195,6 +1289,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   keyExtractor={item => item.id}
                   getItemLayout={(_, index) => ({length: 156, offset: 156 * index, index})}
                   showsHorizontalScrollIndicator={false}
+                  removeClippedSubviews
+                  decelerationRate="fast"
                   initialNumToRender={4}
                   maxToRenderPerBatch={4}
                   windowSize={5}
@@ -1312,6 +1408,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   keyExtractor={a => a.id}
                   getItemLayout={posterItemLayout}
                   showsHorizontalScrollIndicator={false}
+                  removeClippedSubviews
+                  decelerationRate="fast"
                   initialNumToRender={4}
                   maxToRenderPerBatch={4}
                   windowSize={5}
@@ -1402,6 +1500,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 keyExtractor={item => item.link}
                 getItemLayout={posterItemLayout}
                 showsHorizontalScrollIndicator={false}
+                removeClippedSubviews
+                decelerationRate="fast"
                 initialNumToRender={4}
                 maxToRenderPerBatch={4}
                 windowSize={5}

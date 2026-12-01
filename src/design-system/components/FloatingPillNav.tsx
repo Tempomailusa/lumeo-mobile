@@ -29,8 +29,8 @@ const TAB_META: Record<
   SettingsTab: {key: 'navSettings', fallback: 'Settings', Icon: Settings},
 };
 
-const EASE_BOTTOM_BAR = Easing.bezier(0.32, 0.72, 0, 1);
-const ANIM_MS = 420;
+const EASE_BOTTOM_BAR = Easing.bezier(0.22, 1, 0.36, 1);
+const ANIM_MS = 230;
 const SLOT_IDLE = 46;
 const BAR_GAP = 6;
 const BAR_PAD = 6;

@@ -234,7 +234,16 @@ export function scoreSourceMatch(
   const joinedCand = (candCore.length ? candCore : candWords).join('');
   const dice = diceSimilarity(joinedTarget, joinedCand);
 
-  if (exactOverlap === 0 && dice < 0.72) {
+  // Guard: if zero core word overlap, reject immediately unless both are near-identical spellings
+  // of a single/compound title (e.g. "spiderman" vs "spider-man"). Unrelated titles like
+  // "Urda", "Pun", "Uttar", or "Cult" vs "Trinity" always score 0.
+  const minJoined = Math.min(joinedTarget.length, joinedCand.length);
+  const maxJoined = Math.max(joinedTarget.length, joinedCand.length) || 1;
+  const lengthRatio = minJoined / maxJoined;
+  if (
+    exactOverlap === 0 &&
+    !(tSet.size <= 2 && cSet.size <= 2 && minJoined >= 5 && lengthRatio >= 0.72 && dice >= 0.8)
+  ) {
     return 0;
   }
 
@@ -254,12 +263,24 @@ export function scoreSourceMatch(
     (targetCoverage + candCoverage) * 0.44 + dice * 0.2,
   );
 
+  // Hyphen/space compound equivalence (e.g. "Spider-Man" vs "Spiderman")
+  if (exactOverlap === 0 && minJoined >= 5 && lengthRatio >= 0.72 && dice >= 0.8) {
+    baseScore = Math.max(baseScore, dice * 0.9);
+  }
+
+  // Single-word target guard (e.g. "Trinity" vs "Trinity Seven Days" or "The Boy" vs "Boy Kills World"):
+  // require candidate not to introduce multiple unrelated extra words unless it is a close compound/year match.
+  if (tSet.size === 1 && cSet.size > 1 && candCoverage < 0.55 && dice < 0.75) {
+    baseScore = Math.min(baseScore, 0.48);
+  }
+
   // Substring containment when title >= 5 chars and exact overlap covers most core words
   if (
     joinedTarget.length >= 5 &&
     joinedCand.length >= 5 &&
     (joinedCand.includes(joinedTarget) || joinedTarget.includes(joinedCand)) &&
-    exactOverlap >= Math.min(tSet.size, cSet.size)
+    exactOverlap >= Math.min(tSet.size, cSet.size) &&
+    lengthRatio >= 0.55
   ) {
     baseScore = Math.max(baseScore, 0.78);
   }
@@ -289,4 +310,4 @@ function applyYearAdjustment(
   return Math.max(0, score - 0.38);
 }
 
-export const MIN_SWITCH_SOURCE_SCORE = 0.56;
+export const MIN_SWITCH_SOURCE_SCORE = 0.6;

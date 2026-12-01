@@ -47,12 +47,12 @@ const WORDMARK_GLYPHS = [
 export const LumeoSplashOverlay: React.FC<LumeoSplashOverlayProps> = ({onFinish}) => {
   const overlayOpacity = useSharedValue(1);
 
-  const glowOpacity = useSharedValue(0);
+  const glowOpacity = useSharedValue(0.45);
   const glowScale = useSharedValue(0.95);
 
-  const starOpacity = useSharedValue(0);
-  const starScale = useSharedValue(0.2);
-  const starRot = useSharedValue(-90);
+  const starOpacity = useSharedValue(1);
+  const starScale = useSharedValue(0.84);
+  const starRot = useSharedValue(-18);
 
   const ringOpacity = useSharedValue(0);
   const ringScale = useSharedValue(1);
@@ -69,10 +69,14 @@ export const LumeoSplashOverlay: React.FC<LumeoSplashOverlayProps> = ({onFinish}
   const letterE = useSharedValue(0);
   const letterO = useSharedValue(0);
 
+  const dismissedRef = React.useRef(false);
+
   const dismiss = React.useCallback(() => {
+    if (dismissedRef.current) return;
+    dismissedRef.current = true;
     overlayOpacity.value = withTiming(
       0,
-      {duration: 320, easing: Easing.out(Easing.cubic)},
+      {duration: 240, easing: Easing.out(Easing.cubic)},
       finished => {
         if (finished) runOnJS(onFinish)();
       },
@@ -80,51 +84,67 @@ export const LumeoSplashOverlay: React.FC<LumeoSplashOverlayProps> = ({onFinish}
   }, [onFinish, overlayOpacity]);
 
   useEffect(() => {
-    glowOpacity.value = withDelay(60, withTiming(1, {duration: 950}));
+    let cancelled = false;
+    glowOpacity.value = withTiming(1, {duration: 620});
     glowScale.value = withDelay(
-      1050,
+      620,
       withRepeat(
         withSequence(
-          withTiming(1.08, {duration: 1400, easing: Easing.inOut(Easing.ease)}),
-          withTiming(1.0, {duration: 1400, easing: Easing.inOut(Easing.ease)}),
+          withTiming(1.07, {duration: 1200, easing: Easing.inOut(Easing.ease)}),
+          withTiming(1.0, {duration: 1200, easing: Easing.inOut(Easing.ease)}),
         ),
         -1,
       ),
     );
 
-    starOpacity.value = withDelay(100, withTiming(1, {duration: 360}));
-    starScale.value = withDelay(100, withTiming(1, {duration: 960, easing: EASE_OUT_EXPO}));
-    starRot.value = withDelay(100, withTiming(0, {duration: 960, easing: EASE_OUT_EXPO}));
+    starOpacity.value = withTiming(1, {duration: 220});
+    starScale.value = withTiming(1, {duration: 620, easing: EASE_OUT_EXPO});
+    starRot.value = withTiming(0, {duration: 620, easing: EASE_OUT_EXPO});
 
     ringOpacity.value = withDelay(
-      420,
+      180,
       withSequence(
-        withTiming(0.7, {duration: 180}),
-        withTiming(0, {duration: 1100, easing: Easing.out(Easing.cubic)}),
+        withTiming(0.68, {duration: 140}),
+        withTiming(0, {duration: 780, easing: Easing.out(Easing.cubic)}),
       ),
     );
-    ringScale.value = withDelay(420, withTiming(4.8, {duration: 1280, easing: Easing.out(Easing.cubic)}));
+    ringScale.value = withDelay(180, withTiming(4.6, {duration: 920, easing: Easing.out(Easing.cubic)}));
 
     shineOpacity.value = withDelay(
-      1050,
+      620,
       withSequence(
-        withTiming(0.32, {duration: 240, easing: Easing.out(Easing.cubic)}),
-        withTiming(0, {duration: 520, easing: Easing.inOut(Easing.ease)}),
+        withTiming(0.32, {duration: 180, easing: Easing.out(Easing.cubic)}),
+        withTiming(0, {duration: 380, easing: Easing.inOut(Easing.ease)}),
       ),
     );
 
-    sp1Scale.value = withDelay(860, withTiming(1, {duration: 500, easing: EASE_OUT_EXPO}));
-    sp2Scale.value = withDelay(980, withTiming(1, {duration: 500, easing: EASE_OUT_EXPO}));
-    sp3Scale.value = withDelay(1100, withTiming(1, {duration: 500, easing: EASE_OUT_EXPO}));
+    sp1Scale.value = withDelay(440, withTiming(1, {duration: 360, easing: EASE_OUT_EXPO}));
+    sp2Scale.value = withDelay(520, withTiming(1, {duration: 360, easing: EASE_OUT_EXPO}));
+    sp3Scale.value = withDelay(600, withTiming(1, {duration: 360, easing: EASE_OUT_EXPO}));
 
-    letterL.value = withDelay(760, withTiming(1, {duration: 460, easing: EASE_OUT_EXPO}));
-    letterU.value = withDelay(850, withTiming(1, {duration: 460, easing: EASE_OUT_EXPO}));
-    letterM.value = withDelay(940, withTiming(1, {duration: 460, easing: EASE_OUT_EXPO}));
-    letterE.value = withDelay(1030, withTiming(1, {duration: 460, easing: EASE_OUT_EXPO}));
-    letterO.value = withDelay(1120, withTiming(1, {duration: 460, easing: EASE_OUT_EXPO}));
+    letterL.value = withDelay(360, withTiming(1, {duration: 340, easing: EASE_OUT_EXPO}));
+    letterU.value = withDelay(420, withTiming(1, {duration: 340, easing: EASE_OUT_EXPO}));
+    letterM.value = withDelay(480, withTiming(1, {duration: 340, easing: EASE_OUT_EXPO}));
+    letterE.value = withDelay(540, withTiming(1, {duration: 340, easing: EASE_OUT_EXPO}));
+    letterO.value = withDelay(600, withTiming(1, {duration: 340, easing: EASE_OUT_EXPO}));
 
-    const timer = setTimeout(dismiss, 2750);
-    return () => clearTimeout(timer);
+    const minAnim = new Promise<void>(resolve => setTimeout(resolve, 1380));
+    const preloadWait = import('../../engine/home/homePreloadService')
+      .then(m => m.waitForInitialHomePreload(2100))
+      .catch(() => undefined);
+
+    void Promise.all([minAnim, preloadWait]).then(() => {
+      if (!cancelled) dismiss();
+    });
+
+    const hardFallback = setTimeout(() => {
+      if (!cancelled) dismiss();
+    }, 2600);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(hardFallback);
+    };
   }, [
     dismiss,
     glowOpacity,

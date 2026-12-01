@@ -254,6 +254,24 @@ const LumeoShell: React.FC = () => {
   const [showSources, setShowSources] = useState(false);
   const [showProfiles, setShowProfiles] = useState(false);
   const [searchSeed, setSearchSeed] = useState('');
+  const [TrailerModalComp, setTrailerModalComp] = useState<React.ComponentType | null>(null);
+  const idleModRef = React.useRef<typeof import('../engine/performance/idleWork') | null>(null);
+
+  React.useEffect(() => {
+    BootSplash.hide({fade: false}).catch(() => {});
+    void import('./navigationBridge').then(m => {
+      m.registerProviderNavigator(() => navRef.navigate('ProviderManager'));
+    });
+    void import('../engine/performance/idleWork').then(m => {
+      idleModRef.current = m;
+    });
+    void import('../design-system/components/TrailerPlayerModal').then(m => {
+      setTrailerModalComp(() => m.TrailerPlayerModal);
+    });
+    return () => {
+      void import('./navigationBridge').then(m => m.registerProviderNavigator(null));
+    };
+  }, []);
 
   const openTitle = useCallback(
     (params: {link: string; provider: string; poster?: string; title?: string}) => {
@@ -301,7 +319,7 @@ const LumeoShell: React.FC = () => {
         ref={navRef}
         theme={navTheme}
         onReady={() => {
-          BootSplash.hide({fade: true}).catch(() => {});
+          BootSplash.hide({fade: false}).catch(() => {});
         }}
         onStateChange={() => {
           try {
@@ -313,9 +331,15 @@ const LumeoShell: React.FC = () => {
         }}>
         <RootStack.Navigator
           initialRouteName={initialRoute}
+          screenListeners={{
+            transitionStart: e => idleModRef.current?.navigationWorkListeners.transitionStart(e),
+            transitionEnd: e => idleModRef.current?.navigationWorkListeners.transitionEnd(e),
+          }}
           screenOptions={{
             headerShown: false,
-            animation: 'fade',
+            animation: 'slide_from_right',
+            animationDuration: 220,
+            freezeOnBlur: true,
             contentStyle: {backgroundColor: theme.bg},
           }}>
           <RootStack.Screen name="Welcome">
@@ -414,6 +438,7 @@ const LumeoShell: React.FC = () => {
       <ProfileLockModal visible={showProfiles} onClose={() => setShowProfiles(false)} />
       <WafModal />
       <SandboxHost />
+      {TrailerModalComp ? <TrailerModalComp /> : null}
       <ToastHost />
       {showSplash ? (
         <LumeoSplashOverlay onFinish={() => setShowSplash(false)} />
@@ -425,6 +450,7 @@ const LumeoShell: React.FC = () => {
 export default function LumeoApp() {
   useEffect(() => {
     appAnalytics.init();
+    void import('../engine/home/homePreloadService').then(m => m.startInitialHomePreload());
     void (async () => {
       await syncDohSettings();
       if (settingsStorage.isWarpEnabled()) {

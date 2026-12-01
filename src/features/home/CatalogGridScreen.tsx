@@ -1,5 +1,6 @@
-import React, {useEffect, useMemo, useState} from 'react';
-import {ActivityIndicator, FlatList, Pressable, ScrollView, Text, View} from 'react-native';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import {ActivityIndicator, Pressable, ScrollView, Text, View} from 'react-native';
+import {FlashList} from '@shopify/flash-list';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {ArrowLeft} from 'lucide-react-native';
 import {AmbientCanvas} from '../../design-system/components/AmbientCanvas';
@@ -68,6 +69,38 @@ export const CatalogGridScreen: React.FC<CatalogGridScreenProps> = ({
     return list;
   }, [posts, activeFilter]);
 
+  const handleEndReached = useCallback(() => {
+    if (!isVirtualList && !loading && posts.length >= 10) setPage(p => p + 1);
+  }, [isVirtualList, loading, posts.length]);
+
+  const renderGridItem = useCallback(
+    ({item}: {item: Post}) => (
+      <View style={{flex: 1, marginBottom: 14, alignItems: 'center'}}>
+        <PosterCard
+          width={108}
+          title={item.title}
+          image={item.image}
+          rating={item.rating}
+          subtitle={item.year}
+          watched={isWatched(item.link)}
+          onPress={() => {
+            if ((item.provider || provider) === '__discovery__') {
+              onSearchTitle?.(item.title);
+            } else {
+              onOpenTitle({
+                link: item.link,
+                provider: item.provider || provider,
+                poster: item.image,
+                title: item.title,
+              });
+            }
+          }}
+        />
+      </View>
+    ),
+    [isWatched, onOpenTitle, onSearchTitle, provider],
+  );
+
   return (
     <AmbientCanvas>
       <View
@@ -114,43 +147,18 @@ export const CatalogGridScreen: React.FC<CatalogGridScreenProps> = ({
         </ScrollView>
       </View>
 
-      <FlatList
+      <FlashList
         data={filteredPosts}
         numColumns={3}
         keyExtractor={(item, i) => `${item.link}_${i}`}
-        contentContainerStyle={{paddingHorizontal: 18, paddingBottom: 110, gap: 16}}
-        columnWrapperStyle={{gap: 12}}
-        onEndReached={() => {
-          if (!isVirtualList && !loading && posts.length >= 10) setPage(p => p + 1);
-        }}
+        contentContainerStyle={{paddingHorizontal: 14, paddingBottom: 110}}
+        drawDistance={400}
+        onEndReached={handleEndReached}
         onEndReachedThreshold={0.5}
         ListFooterComponent={
           loading ? <ActivityIndicator size="small" color={theme.amberEnd} style={{marginTop: 14}} /> : null
         }
-        renderItem={({item}) => (
-          <View style={{flex: 1 / 3}}>
-            <PosterCard
-              width={108}
-              title={item.title}
-              image={item.image}
-              rating={item.rating}
-              subtitle={item.year}
-              watched={isWatched(item.link)}
-              onPress={() => {
-                if ((item.provider || provider) === '__discovery__') {
-                  onSearchTitle?.(item.title);
-                } else {
-                  onOpenTitle({
-                    link: item.link,
-                    provider: item.provider || provider,
-                    poster: item.image,
-                    title: item.title,
-                  });
-                }
-              }}
-            />
-          </View>
-        )}
+        renderItem={renderGridItem}
       />
     </AmbientCanvas>
   );
