@@ -13,6 +13,7 @@ type Injector = (script: string) => void;
 interface PendingInvoke {
   providerValue: string;
   author: string;
+  priority: 'high' | 'normal';
   controller: AbortController;
   started: boolean;
   resolve: (value: unknown) => void;
@@ -32,7 +33,9 @@ class SandboxBridge {
   private injector: Injector | null = null;
   private ready = false;
   private activeInvokes = 0;
-  private readonly maxActiveInvokes = 2;
+  private activeNormalInvokes = 0;
+  private readonly maxActiveInvokes = 4;
+  private readonly maxActiveNormal = 2;
   private readonly queue: HostMessage[] = [];
   private readonly invokeQueue: Array<Extract<HostMessage, {type: 'invoke'}>> = [];
   private readonly pending = new Map<string, PendingInvoke>();
@@ -47,6 +50,7 @@ class SandboxBridge {
     this.injector = null;
     this.ready = false;
     this.activeInvokes = 0;
+    this.activeNormalInvokes = 0;
     this.queue.length = 0;
     this.invokeQueue.length = 0;
     for (const [token, entry] of this.pending) {
@@ -61,6 +65,7 @@ class SandboxBridge {
   handleReload(): void {
     this.ready = false;
     this.activeInvokes = 0;
+    this.activeNormalInvokes = 0;
     // Re-reject stale in-flight calls on WebView crash/reload so callers don't hang
     for (const [token, entry] of this.pending) {
       if (entry.started) {
@@ -82,15 +87,32 @@ class SandboxBridge {
     this.injector(`window.__sandboxReceive("${encoded}");true;`);
   }
 
+  private releaseSlot(entry: PendingInvoke): void {
+    if (!entry.started) return;
+    if (this.activeInvokes > 0) this.activeInvokes--;
+    if (entry.priority === 'normal' && this.activeNormalInvokes > 0) {
+      this.activeNormalInvokes--;
+    }
+  }
+
   private drainInvokeQueue(): void {
     if (!this.ready || !this.injector) return;
-    while (this.activeInvokes < this.maxActiveInvokes && this.invokeQueue.length > 0) {
-      const msg = this.invokeQueue.shift();
-      if (!msg) break;
+    let i = 0;
+    while (this.activeInvokes < this.maxActiveInvokes && i < this.invokeQueue.length) {
+      const msg = this.invokeQueue[i];
       const entry = this.pending.get(msg.token);
-      if (!entry) continue;
+      if (!entry) {
+        this.invokeQueue.splice(i, 1);
+        continue;
+      }
+      if (entry.priority === 'normal' && this.activeNormalInvokes >= this.maxActiveNormal) {
+        i++;
+        continue;
+      }
+      this.invokeQueue.splice(i, 1);
       entry.started = true;
       this.activeInvokes++;
+      if (entry.priority === 'normal') this.activeNormalInvokes++;
       this.startTimeout(msg.token, entry);
       this.post(msg);
     }
@@ -102,7 +124,7 @@ class SandboxBridge {
       const current = this.pending.get(token);
       if (!current) return;
       this.pending.delete(token);
-      if (current.started && this.activeInvokes > 0) this.activeInvokes--;
+      this.releaseSlot(current);
       current.signal?.removeEventListener?.('abort', current.onAbort as never);
       current.controller.abort();
       this.post({type: 'cancel', token});
@@ -167,7 +189,7 @@ class SandboxBridge {
       const entry = this.pending.get(msg.token);
       if (!entry) return;
       this.pending.delete(msg.token);
-      if (entry.started && this.activeInvokes > 0) this.activeInvokes--;
+      this.releaseSlot(entry);
       clearTimeout(entry.timer);
       entry.signal?.removeEventListener?.('abort', entry.onAbort as never);
       if (msg.state && onStateSaved) {
@@ -215,7 +237,7 @@ class SandboxBridge {
         const current = this.pending.get(token);
         if (!current) return;
         this.pending.delete(token);
-        if (current.started && this.activeInvokes > 0) this.activeInvokes--;
+        this.releaseSlot(current);
         const qIdx = this.invokeQueue.findIndex(m => m.token === token);
         if (qIdx >= 0) this.invokeQueue.splice(qIdx, 1);
         current.signal?.removeEventListener?.('abort', current.onAbort as never);
@@ -230,7 +252,7 @@ class SandboxBridge {
         if (!current) return;
         this.pending.delete(token);
         clearTimeout(current.timer);
-        if (current.started && this.activeInvokes > 0) this.activeInvokes--;
+        this.releaseSlot(current);
         const qIdx = this.invokeQueue.findIndex(m => m.token === token);
         if (qIdx >= 0) this.invokeQueue.splice(qIdx, 1);
         current.controller.abort();
@@ -243,6 +265,7 @@ class SandboxBridge {
       this.pending.set(token, {
         providerValue,
         author: normalizedAuthor,
+        priority,
         controller,
         started: false,
         resolve: resolve as (v: unknown) => void,

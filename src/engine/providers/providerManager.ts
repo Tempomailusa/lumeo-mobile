@@ -196,6 +196,20 @@ class ProviderManager {
     return promise;
   }
 
+  getCachedStreams(params: {
+    providerValue: string;
+    link: string;
+    type: string;
+    isDownload?: boolean;
+  }): Stream[] | undefined {
+    const cacheKey = `${params.providerValue}:${params.type}:${Boolean(params.isDownload)}:${params.link}`;
+    const cached = this.streamCache.get(cacheKey);
+    if (cached && Date.now() - cached.ts < STREAM_CACHE_TTL_MS) {
+      return cached.streams;
+    }
+    return undefined;
+  }
+
   async getStreams(params: {
     providerValue: string;
     link: string;

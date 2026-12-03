@@ -220,11 +220,18 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
   const notifControls = settingsStorage.isNotificationControlsEnabled();
   const [subStyle, setSubStyle] = useState(() => settingsStorage.getSubtitleStyle());
 
+  const initialWarmStreams = useMemo(
+    () =>
+      provider && provider !== 'local'
+        ? providerManager.getCachedStreams({providerValue: provider, link: episodeLink, type}) || []
+        : [],
+    [provider, episodeLink, type],
+  );
   const [landscape, setLandscape] = useState(savedPrefs.orientation !== 'portrait');
-  const [streams, setStreams] = useState<Stream[]>([]);
+  const [streams, setStreams] = useState<Stream[]>(() => initialWarmStreams);
   const [selectedSrv, setSelectedSrv] = useState(0);
   const [failedServers, setFailedServers] = useState<Set<number>>(() => new Set());
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => initialWarmStreams.length === 0);
   const [streamFetchError, setStreamFetchError] = useState<string | null>(null);
   const [buffering, setBuffering] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -377,7 +384,13 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
 
       if (isManualRefresh) setRefreshingLinks(true);
       else {
-        setLoading(true);
+        const hasWarm =
+          provider !== 'local' &&
+          Boolean(
+            providerManager.getCachedStreams({providerValue: provider, link: episodeLink, type})
+              ?.length,
+          );
+        setLoading(!hasWarm);
         setStreamFetchError(null);
         setPlaybackError(null);
         setVideoCrashFallback(false);

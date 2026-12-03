@@ -8,6 +8,7 @@ import {
   ScrollView,
   Text,
   TextInput,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import {FlashList} from '@shopify/flash-list';
@@ -383,12 +384,12 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
     }
   }, [activeGroup, provider, info?.type, link, episodeRetryTick]);
 
-  // Proactively warm sibling seasons/quality options in background so dropdown switching is 0ms instant
+  // Proactively warm up to 2 sibling seasons/qualities cleanly AFTER active season settles
   useEffect(() => {
-    if (linkGroups.length <= 1) return;
+    if (linkGroups.length <= 1 || loading || loadingEpisodes) return;
     const siblingLinks = linkGroups
       .filter((g, idx) => idx !== safeGroupIdx && Boolean(g.episodesLink))
-      .slice(0, 4);
+      .slice(0, 2);
     if (siblingLinks.length === 0) return;
 
     const timers: Array<ReturnType<typeof setTimeout>> = [];
@@ -400,13 +401,13 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
             mediaType: info?.type || 'series',
           });
         }
-      }, 220 + idx * 240);
+      }, 350 + idx * 450);
       timers.push(tmr);
     });
     return () => {
       timers.forEach(clearTimeout);
     };
-  }, [linkGroups, safeGroupIdx, provider, info?.type]);
+  }, [linkGroups, safeGroupIdx, provider, info?.type, loading, loadingEpisodes]);
 
   const rawDisplayTitle =
     cleanMediaTitle(localizedExtraTitle) ||
@@ -1207,7 +1208,8 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
 
           return (
             <View style={{paddingHorizontal: 18, paddingTop: 10}}>
-              <Pressable
+              <TouchableOpacity
+                activeOpacity={0.84}
                 onPress={() =>
                   onPlay({
                     infoLink: link,
@@ -1220,142 +1222,146 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                     allEpisodes: episodes,
                     initialPosition: epHist?.position || 0,
                   })
-                }
-                style={({pressed}) => ({
-                  padding: 10,
-                  borderRadius: 22,
-                  backgroundColor: theme.glass,
-                  borderWidth: 1,
-                  borderColor: theme.border,
-                  borderTopColor: theme.topHighlight,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 11,
-                  opacity: pressed ? 0.85 : 1,
-                })}>
-                <View
+                }>
+                <GlassSurface
+                  radius={22}
                   style={{
-                    width: 92,
-                    height: 56,
-                    borderRadius: 14,
-                    overflow: 'hidden',
-                    backgroundColor: theme.glassStrong,
-                    position: 'relative',
+                    padding: 12,
+                    flexDirection: 'row',
                     alignItems: 'center',
-                    justifyContent: 'center',
+                    gap: 12,
                   }}>
-                  {bannerUri ? (
-                    <Image
-                      source={{uri: bannerUri}}
-                      resizeMode="cover"
-                      resizeMethod="resize"
-                      fadeDuration={0}
-                      style={{width: '100%', height: '100%'}}
-                    />
-                  ) : null}
                   <View
                     style={{
-                      position: 'absolute',
-                      inset: 0,
-                      backgroundColor: 'rgba(0,0,0,0.28)',
+                      width: 112,
+                      height: 64,
+                      borderRadius: 14,
+                      overflow: 'hidden',
+                      backgroundColor: theme.glassStrong,
+                      position: 'relative',
                       alignItems: 'center',
                       justifyContent: 'center',
+                      flexShrink: 0,
                     }}>
-                    <View
-                      style={{
-                        width: 28,
-                        height: 28,
-                        borderRadius: 14,
-                        backgroundColor: epWatched ? theme.navActiveBg : 'rgba(0,0,0,0.62)',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}>
-                      {epWatched ? (
-                        <Check size={14} color={theme.navActiveText} />
-                      ) : (
-                        <Play size={13} color="#FFF" fill="#FFF" />
-                      )}
-                    </View>
-                  </View>
-                  {epPct > 0 ? (
+                    {bannerUri ? (
+                      <Image
+                        source={{uri: bannerUri}}
+                        resizeMode="cover"
+                        resizeMethod="resize"
+                        fadeDuration={0}
+                        style={{width: '100%', height: '100%'}}
+                      />
+                    ) : null}
                     <View
                       style={{
                         position: 'absolute',
                         left: 0,
                         right: 0,
+                        top: 0,
                         bottom: 0,
-                        height: 3,
-                        backgroundColor: 'rgba(255,255,255,0.25)',
+                        backgroundColor: 'rgba(0,0,0,0.28)',
+                        alignItems: 'center',
+                        justifyContent: 'center',
                       }}>
                       <View
                         style={{
-                          height: '100%',
-                          width: `${epPct}%`,
-                          backgroundColor: theme.amberEnd,
-                        }}
-                      />
+                          width: 30,
+                          height: 30,
+                          borderRadius: 15,
+                          backgroundColor: epWatched ? theme.navActiveBg : 'rgba(0,0,0,0.62)',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}>
+                        {epWatched ? (
+                          <Check size={14} color={theme.navActiveText} />
+                        ) : (
+                          <Play size={13} color="#FFF" fill="#FFF" />
+                        )}
+                      </View>
                     </View>
-                  ) : null}
-                </View>
-
-                <View style={{flex: 1, minWidth: 0, gap: 3}}>
-                  <View style={{flexDirection: 'row', alignItems: 'center', gap: 6}}>
-                    <Text
-                      numberOfLines={1}
-                      style={{
-                        color: theme.text,
-                        fontSize: 14,
-                        fontWeight: '800',
-                        flexShrink: 1,
-                      }}>
-                      {epTitleText}
-                    </Text>
-                    {epHist ? (
-                      <Text style={{color: theme.amberEnd, fontSize: 10.5, fontWeight: '800'}}>
-                        {fmtDurationShort(epHist.position)}
-                      </Text>
+                    {epPct > 0 ? (
+                      <View
+                        style={{
+                          position: 'absolute',
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          height: 3,
+                          backgroundColor: 'rgba(255,255,255,0.25)',
+                        }}>
+                        <View
+                          style={{
+                            height: '100%',
+                            width: `${epPct}%`,
+                            backgroundColor: theme.amberEnd,
+                          }}
+                        />
+                      </View>
                     ) : null}
                   </View>
 
-                  {epDescText ? (
-                    <View style={{gap: 2}}>
+                  <View style={{flex: 1, minWidth: 0, gap: 4}}>
+                    <View style={{flexDirection: 'row', alignItems: 'center', gap: 6}}>
                       <Text
-                        numberOfLines={2}
+                        numberOfLines={1}
                         style={{
-                          color: theme.muted,
-                          fontSize: 11.5,
-                          lineHeight: 15.5,
+                          color: theme.text,
+                          fontSize: 14.5,
+                          fontWeight: '800',
+                          flexShrink: 1,
                         }}>
-                        {epDescText}
+                        {epTitleText}
                       </Text>
-                      <Pressable
-                        hitSlop={6}
-                        onPress={e => {
-                          e.stopPropagation();
-                          setSelectedEpDetail({
-                            title: epTitleText,
-                            description: epDescText,
-                            bannerUri,
-                            ep,
-                            initialPos: epHist?.position || 0,
-                          });
-                        }}
-                        style={{alignSelf: 'flex-start'}}>
-                        <Text
-                          style={{
-                            color: theme.amberEnd,
-                            fontSize: 11.5,
-                            fontWeight: '800',
-                          }}>
-                          More
+                      {epHist ? (
+                        <Text style={{color: theme.amberEnd, fontSize: 10.5, fontWeight: '800'}}>
+                          {fmtDurationShort(epHist.position)}
                         </Text>
-                      </Pressable>
+                      ) : null}
                     </View>
-                  ) : null}
-                </View>
 
-                {renderDownloadButton(ep, 'md')}
-              </Pressable>
+                    {epDescText ? (
+                      <View style={{gap: 2}}>
+                        <Text
+                          numberOfLines={2}
+                          style={{
+                            color: theme.muted,
+                            fontSize: 11.5,
+                            lineHeight: 15.5,
+                          }}>
+                          {epDescText}
+                        </Text>
+                        <TouchableOpacity
+                          activeOpacity={0.7}
+                          hitSlop={6}
+                          onPress={e => {
+                            e.stopPropagation();
+                            setSelectedEpDetail({
+                              title: epTitleText,
+                              description: epDescText,
+                              bannerUri,
+                              ep,
+                              initialPos: epHist?.position || 0,
+                            });
+                          }}
+                          style={{alignSelf: 'flex-start'}}>
+                          <Text
+                            style={{
+                              color: theme.amberEnd,
+                              fontSize: 11.5,
+                              fontWeight: '800',
+                            }}>
+                            More
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    ) : null}
+                  </View>
+
+                  <View style={{flexShrink: 0}}>
+                    {renderDownloadButton(ep, 'md')}
+                  </View>
+                </GlassSurface>
+              </TouchableOpacity>
             </View>
           );
         }}
