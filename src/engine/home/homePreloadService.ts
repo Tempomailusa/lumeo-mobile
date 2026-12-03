@@ -139,6 +139,24 @@ export async function prefetchProviderHome(
       );
 
       saveCachedProviderHome(providerValue, catalog, nextRows);
+      // Warm top 3 hero titles metadata + Season 1 episodes & streams quietly once rows finish loading
+      const firstRowPosts = catalog[0] ? nextRows[catalog[0].filter] || [] : [];
+      if (firstRowPosts.length > 0) {
+        setTimeout(() => {
+          void import('../metadata/titleCacheService').then(m => {
+            firstRowPosts.slice(0, 3).forEach((p, idx) => {
+              const targetProv = p.provider || providerValue;
+              if (!p.link || !targetProv) return;
+              setTimeout(() => {
+                void m.prefetchTitleMeta(targetProv, p.link, {
+                  warmupEpisodes: idx === 0,
+                  warmupStreams: idx === 0,
+                });
+              }, idx * 250);
+            });
+          });
+        }, 450);
+      }
       return {catalogs: catalog, rows: nextRows, updatedAt: Date.now()};
     } catch {
       return null;

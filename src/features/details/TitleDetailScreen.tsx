@@ -57,15 +57,18 @@ import {
   scoreSourceMatch,
 } from '../../engine/providers/sourceMatcher';
 import type {EpisodeLink, LinkGroup, MediaInfo} from '../../engine/providers/types';
+import {
+  getWarmGroupEpisodes,
+  getWarmTitleMeta,
+  isEntryFresh,
+  prefetchGroupEpisodes,
+  resolveDirectGroupEpisodes,
+  saveCachedGroupEpisodes,
+  saveCachedTitleMeta,
+} from '../../engine/metadata/titleCacheService';
 import {recordTasteSignal} from '../../engine/recommendations/smartPicker';
 import {settingsStorage} from '../../engine/storage/settingsStore';
-import {cacheStorage} from '../../engine/storage/mmkv';
 import {maybeShowDownloadInterstitial} from '../ads/adManager';
-
-const META_MEM_TTL_MS = 5 * 60 * 1000;
-const META_DISK_TTL_MS = 6 * 60 * 60 * 1000;
-const metaSessionCache = new Map<string, {data: MediaInfo; ts: number}>();
-const episodesSessionCache = new Map<string, {data: EpisodeLink[]; ts: number}>();
 
 const fmtDurationShort = (sec: number) => {
   const s = Math.max(0, Math.floor(sec));
@@ -138,12 +141,26 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
   const resumeDownload = useDownloadStore(s => s.resumeItem);
   const downloadItems = useDownloadStore(s => s.items);
 
-  const [info, setInfo] = useState<MediaInfo | null>(null);
-  const [loading, setLoading] = useState(true);
+  const initialWarmMeta = useMemo(
+    () => getWarmTitleMeta(provider, link),
+    [provider, link],
+  );
+  const [info, setInfo] = useState<MediaInfo | null>(() => initialWarmMeta?.data || null);
+  const [loading, setLoading] = useState(() => !initialWarmMeta?.data);
   const [selectedGroupIdx, setSelectedGroupIdx] = useState(0);
   const [showGroupPicker, setShowGroupPicker] = useState(false);
-  const [episodes, setEpisodes] = useState<EpisodeLink[]>([]);
+  const [episodes, setEpisodes] = useState<EpisodeLink[]>(() => {
+    const firstGrp = initialWarmMeta?.data?.linkList?.[0];
+    const direct = resolveDirectGroupEpisodes(firstGrp);
+    if (direct.length > 0) return direct;
+    if (firstGrp?.episodesLink) {
+      return getWarmGroupEpisodes(provider, firstGrp.episodesLink)?.data || [];
+    }
+    return [];
+  });
   const [loadingEpisodes, setLoadingEpisodes] = useState(false);
+  const [episodeError, setEpisodeError] = useState<string | null>(null);
+  const [episodeRetryTick, setEpisodeRetryTick] = useState(0);
   const [episodeQuery, setEpisodeQuery] = useState('');
   const [resolvingEpLinks, setResolvingEpLinks] = useState<Record<string, boolean>>({});
   const [selectedEpDetail, setSelectedEpDetail] = useState<{
@@ -167,35 +184,68 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
   const [loadingSwitch, setLoadingSwitch] = useState(false);
   const [showCollectionModal, setShowCollectionModal] = useState(false);
 
-  const loadMeta = useCallback(async () => {
-    const cacheKey = `${provider}:${link}`;
-    const diskKey = `lumeo.meta.v1.${cacheKey}`;
-    const cachedMem = metaSessionCache.get(cacheKey);
-    const cachedDisk = !cachedMem
-      ? cacheStorage.getJson<{data: MediaInfo; ts: number}>(diskKey)
-      : undefined;
-    const warm =
-      (cachedMem && Date.now() - cachedMem.ts < META_MEM_TTL_MS ? cachedMem : undefined) ||
-      (cachedDisk && Date.now() - cachedDisk.ts < META_DISK_TTL_MS ? cachedDisk : undefined);
+  // Reset per-title transient state cleanly when switching source/title via router
+  useEffect(() => {
+    const warm = getWarmTitleMeta(provider, link);
+    setSelectedGroupIdx(0);
+    setEpisodeQuery('');
+    setEpisodeError(null);
+    setTrailerYoutubeId(undefined);
+    setLocalizedExtraTitle(undefined);
+    setLocalizedExtraDesc(undefined);
+    setExtraBackdrop(undefined);
+    setExtraVideos([]);
+    setInfo(warm?.data || null);
+    setLoading(!warm?.data);
+    if (warm?.data?.linkList?.[0]) {
+      const grp = warm.data.linkList[0];
+      const direct = resolveDirectGroupEpisodes(grp);
+      if (direct.length > 0) {
+        setEpisodes(direct);
+      } else if (grp.episodesLink) {
+        setEpisodes(getWarmGroupEpisodes(provider, grp.episodesLink)?.data || []);
+      } else {
+        setEpisodes([]);
+      }
+    } else {
+      setEpisodes([]);
+    }
+  }, [provider, link]);
 
+  const loadMeta = useCallback(async () => {
+    const warm = getWarmTitleMeta(provider, link);
     if (warm?.data) {
       setInfo(warm.data);
       setLoading(false);
+      if (isEntryFresh(warm.ts)) {
+        if (warm.data.imdbId) {
+          const mediaKind = warm.data.type === 'series' ? 'series' : 'movie';
+          fetchTitleExtras(warm.data.imdbId, mediaKind)
+            .then(extra => {
+              if (extra.trailerYoutubeId) setTrailerYoutubeId(extra.trailerYoutubeId);
+              if (extra.title) setLocalizedExtraTitle(extra.title);
+              if (extra.description) setLocalizedExtraDesc(extra.description);
+              if (extra.backdrop) setExtraBackdrop(extra.backdrop);
+              if (Array.isArray(extra.videos)) setExtraVideos(extra.videos);
+            })
+            .catch(() => {});
+        }
+        return;
+      }
     } else {
       setLoading(true);
     }
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15_000);
+    const timer = setTimeout(() => controller.abort(), 14_000);
     try {
       const data = await providerManager.getMetaData({
         providerValue: provider,
         link,
         signal: controller.signal,
+        priority: 'high',
       });
-      const stamp = Date.now();
-      metaSessionCache.set(cacheKey, {data, ts: stamp});
-      cacheStorage.setJson(diskKey, {data, ts: stamp});
+      saveCachedTitleMeta(provider, link, data);
       setInfo(data);
       const effectiveTitle = cleanMediaTitle(data.title) || cleanMediaTitle(fallbackTitle) || '';
       recordTasteSignal({
@@ -235,76 +285,92 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
     void loadMeta();
   }, [loadMeta]);
 
-  const activeGroup: LinkGroup | undefined = info?.linkList?.[selectedGroupIdx];
+  const linkGroups = useMemo(() => info?.linkList || [], [info?.linkList]);
+  const safeGroupIdx =
+    linkGroups.length > 0 ? Math.max(0, Math.min(selectedGroupIdx, linkGroups.length - 1)) : 0;
+  const activeGroup: LinkGroup | undefined = linkGroups[safeGroupIdx];
 
   useEffect(() => {
     if (!activeGroup) {
       setEpisodes([]);
+      setEpisodeError(null);
       setLoadingEpisodes(false);
       return;
     }
-    if (activeGroup.directLinks?.length) {
-      const mapped = activeGroup.directLinks.map(d => ({
-        title: d.title,
-        link: d.link,
-        description: d.description,
-        image: d.image,
-        skip: d.skip,
-      }));
-      setEpisodes(mapped);
-      setLoadingEpisodes(false);
-      if (mapped.length === 1 && mapped[0]?.link && info?.type !== 'series') {
-        providerManager.prefetchStreams({
-          providerValue: provider,
-          link: mapped[0].link,
-          type: info?.type || 'movie',
-        });
+
+    const mediaKind = info?.type || 'movie';
+    const warmupList = (eps: EpisodeLink[]) => {
+      const currentHistory = useLibraryStore.getState().history;
+      const targetResume = currentHistory.find(
+        h => h.link === link && !h.watched && (h.position || 0) > 5,
+      );
+      const resumeLink = targetResume?.episodeLink;
+      if (resumeLink) {
+        providerManager.prefetchStreams({providerValue: provider, link: resumeLink, type: mediaKind});
       }
+      const maxWarm = mediaKind === 'series' ? 2 : Math.min(2, eps.length);
+      for (let i = 0; i < maxWarm; i++) {
+        const item = eps[i];
+        if (item?.link && item.link !== resumeLink) {
+          providerManager.prefetchStreams({providerValue: provider, link: item.link, type: mediaKind});
+        }
+      }
+    };
+
+    const direct = resolveDirectGroupEpisodes(activeGroup);
+    if (direct.length > 0) {
+      setEpisodes(direct);
+      setEpisodeError(null);
+      setLoadingEpisodes(false);
+      warmupList(direct);
       return;
     }
+
     if (activeGroup.episodesLink) {
-      const epCacheKey = `${provider}:${activeGroup.episodesLink}`;
-      const epDiskKey = `lumeo.eps.v1.${epCacheKey}`;
-      const cachedMem = episodesSessionCache.get(epCacheKey);
-      const cachedDisk = !cachedMem
-        ? cacheStorage.getJson<{data: EpisodeLink[]; ts: number}>(epDiskKey)
-        : undefined;
-      const warmEp =
-        (cachedMem && Date.now() - cachedMem.ts < META_MEM_TTL_MS ? cachedMem : undefined) ||
-        (cachedDisk && Date.now() - cachedDisk.ts < META_DISK_TTL_MS ? cachedDisk : undefined);
-      if (warmEp?.data) {
+      const epUrl = activeGroup.episodesLink;
+      const warmEp = getWarmGroupEpisodes(provider, epUrl);
+      if (warmEp?.data && warmEp.data.length > 0) {
         setEpisodes(warmEp.data);
+        setEpisodeError(null);
         setLoadingEpisodes(false);
+        warmupList(warmEp.data);
+        if (isEntryFresh(warmEp.ts) && episodeRetryTick === 0) {
+          return;
+        }
       } else {
+        setEpisodes([]);
+        setEpisodeError(null);
         setLoadingEpisodes(true);
       }
+
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 15_000);
+      const timer = setTimeout(() => controller.abort(), 14_000);
       providerManager
         .getEpisodeLinks({
           providerValue: provider,
-          url: activeGroup.episodesLink,
+          url: epUrl,
           signal: controller.signal,
+          priority: 'high',
         })
         .then(eps => {
-          const stamp = Date.now();
-          episodesSessionCache.set(epCacheKey, {data: eps, ts: stamp});
-          cacheStorage.setJson(epDiskKey, {data: eps, ts: stamp});
+          if (controller.signal.aborted) return;
+          saveCachedGroupEpisodes(provider, epUrl, eps);
           setEpisodes(eps);
-          if (eps.length === 1 && eps[0]?.link && info?.type !== 'series') {
-            providerManager.prefetchStreams({
-              providerValue: provider,
-              link: eps[0].link,
-              type: info?.type || 'movie',
-            });
-          }
+          setEpisodeError(null);
+          warmupList(eps);
         })
-        .catch(() => {
-          if (!warmEp?.data) setEpisodes([]);
+        .catch(err => {
+          if (controller.signal.aborted) return;
+          if (!warmEp?.data?.length) {
+            setEpisodes([]);
+            setEpisodeError(err?.message || 'Could not load links for this option');
+          }
         })
         .finally(() => {
           clearTimeout(timer);
-          setLoadingEpisodes(false);
+          if (!controller.signal.aborted) {
+            setLoadingEpisodes(false);
+          }
         });
       return () => {
         clearTimeout(timer);
@@ -312,9 +378,35 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
       };
     } else {
       setEpisodes([]);
+      setEpisodeError(null);
       setLoadingEpisodes(false);
     }
-  }, [activeGroup, provider, info?.type]);
+  }, [activeGroup, provider, info?.type, link, episodeRetryTick]);
+
+  // Proactively warm sibling seasons/quality options in background so dropdown switching is 0ms instant
+  useEffect(() => {
+    if (linkGroups.length <= 1) return;
+    const siblingLinks = linkGroups
+      .filter((g, idx) => idx !== safeGroupIdx && Boolean(g.episodesLink))
+      .slice(0, 4);
+    if (siblingLinks.length === 0) return;
+
+    const timers: Array<ReturnType<typeof setTimeout>> = [];
+    siblingLinks.forEach((grp, idx) => {
+      const tmr = setTimeout(() => {
+        if (grp.episodesLink) {
+          void prefetchGroupEpisodes(provider, grp.episodesLink, {
+            warmupStreams: false,
+            mediaType: info?.type || 'series',
+          });
+        }
+      }, 220 + idx * 240);
+      timers.push(tmr);
+    });
+    return () => {
+      timers.forEach(clearTimeout);
+    };
+  }, [linkGroups, safeGroupIdx, provider, info?.type]);
 
   const rawDisplayTitle =
     cleanMediaTitle(localizedExtraTitle) ||
@@ -647,18 +739,22 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
     return map;
   }, [history]);
 
+  const hasMultipleGroups = linkGroups.length > 1;
+  const showEpisodesSection =
+    episodes.length > 1 ||
+    (episodes.length >= 1 && (hasMultipleGroups || info?.type === 'series'));
+
   const filteredEpisodes = useMemo(() => {
-    if (episodes.length <= 1) return [];
+    if (loadingEpisodes && episodes.length === 0) return [];
+    if (!showEpisodesSection) return [];
     const q = episodeQuery.trim().toLowerCase();
     if (!q) return episodes;
     return episodes.filter(ep => {
       const lbl = (epTrMap[ep.title] || ep.title).toLowerCase();
       return lbl.includes(q) || (ep.description || '').toLowerCase().includes(q);
     });
-  }, [episodes, episodeQuery, epTrMap]);
+  }, [loadingEpisodes, showEpisodesSection, episodes, episodeQuery, epTrMap]);
 
-  const linkGroups = info?.linkList || [];
-  const hasMultipleGroups = linkGroups.length > 1;
   const dropdownOptions = linkGroups.map((g, i) => ({
     label: g.title || (info?.type === 'series' ? `Season ${i + 1}` : `Option ${i + 1}`),
     value: i,
@@ -932,7 +1028,7 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                     justifyContent: 'space-between',
                   }}>
                   <Text numberOfLines={1} style={{color: theme.text, fontSize: 15, fontWeight: '700', flex: 1}}>
-                    {activeGroup?.title || `Option ${selectedGroupIdx + 1}`}
+                    {activeGroup?.title || `Option ${safeGroupIdx + 1}`}
                   </Text>
                   <ChevronDown size={18} color={theme.muted} />
                 </GlassSurface>
@@ -940,72 +1036,78 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
             </View>
           ) : null}
 
-          {/* Episodes List (multi-episode series only; single Movies keep Play + round Download button cleanly at top) */}
+          {/* Episodes / Selected Quality Links */}
           {loadingEpisodes && episodes.length === 0 ? (
             <View style={{marginTop: 20, gap: 10}}>
               <ShimmerBox width="100%" height={78} borderRadius={20} />
               <ShimmerBox width="100%" height={78} borderRadius={20} />
             </View>
-          ) : episodes.length > 1 ? (
+          ) : showEpisodesSection ? (
             <View style={{marginTop: 20, gap: 10}}>
               <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
                 <Text style={{color: theme.text, fontSize: 17, fontWeight: '700'}}>
-                  {t('episodes')} ({episodes.length})
+                  {info?.type === 'series'
+                    ? `${t('episodes')} (${episodes.length})`
+                    : episodes.length > 1
+                      ? `Versions / Links (${episodes.length})`
+                      : 'Selected Quality'}
                 </Text>
-                <View style={{flexDirection: 'row', gap: 8}}>
-                  <Pressable
-                    onPress={async () => {
-                      const remaining = episodes.filter(e => !isWatched(e.link));
-                      if (remaining.length === 0) {
-                        showToast('All episodes already watched');
-                        return;
-                      }
-                      showToast(`Queueing ${remaining.length} episodes...`);
-                      for (const ep of remaining) {
-                        await handleDownloadEpisode(ep);
-                      }
-                    }}
-                    style={{
-                      paddingHorizontal: 10,
-                      paddingVertical: 6,
-                      borderRadius: 12,
-                      backgroundColor: theme.glass,
-                      borderWidth: 1,
-                      borderColor: theme.border,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 4,
-                    }}>
-                    <Download size={14} color={theme.text} />
-                    <Text style={{color: theme.text, fontSize: 11.5, fontWeight: '700'}}>
-                      Download All
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => {
-                      markBulkWatched(
-                        episodes.map(e => e.link),
-                        true,
-                      );
-                      showToast('Marked season watched');
-                    }}
-                    style={{
-                      paddingHorizontal: 10,
-                      paddingVertical: 6,
-                      borderRadius: 12,
-                      backgroundColor: theme.glass,
-                      borderWidth: 1,
-                      borderColor: theme.border,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 4,
-                    }}>
-                    <CheckCheck size={14} color={theme.text} />
-                    <Text style={{color: theme.text, fontSize: 11.5, fontWeight: '700'}}>
-                      Mark All
-                    </Text>
-                  </Pressable>
-                </View>
+                {episodes.length > 1 ? (
+                  <View style={{flexDirection: 'row', gap: 8}}>
+                    <Pressable
+                      onPress={async () => {
+                        const remaining = episodes.filter(e => !isWatched(e.link));
+                        if (remaining.length === 0) {
+                          showToast('All episodes already watched');
+                          return;
+                        }
+                        showToast(`Queueing ${remaining.length} episodes...`);
+                        for (const ep of remaining) {
+                          await handleDownloadEpisode(ep);
+                        }
+                      }}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 12,
+                        backgroundColor: theme.glass,
+                        borderWidth: 1,
+                        borderColor: theme.border,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 4,
+                      }}>
+                      <Download size={14} color={theme.text} />
+                      <Text style={{color: theme.text, fontSize: 11.5, fontWeight: '700'}}>
+                        Download All
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => {
+                        markBulkWatched(
+                          episodes.map(e => e.link),
+                          true,
+                        );
+                        showToast('Marked season watched');
+                      }}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 12,
+                        backgroundColor: theme.glass,
+                        borderWidth: 1,
+                        borderColor: theme.border,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 4,
+                      }}>
+                      <CheckCheck size={14} color={theme.text} />
+                      <Text style={{color: theme.text, fontSize: 11.5, fontWeight: '700'}}>
+                        Mark All
+                      </Text>
+                    </Pressable>
+                  </View>
+                ) : null}
               </View>
 
               {/* Find Episode Search Bar */}
@@ -1035,6 +1137,31 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                 </GlassSurface>
               ) : null}
             </View>
+          ) : !loading && activeGroup && (episodeError || (hasMultipleGroups && episodes.length === 0)) ? (
+            <Pressable
+              onPress={() => setEpisodeRetryTick(n => n + 1)}
+              style={{
+                marginTop: 20,
+                padding: 14,
+                borderRadius: 18,
+                backgroundColor: theme.glass,
+                borderWidth: 1,
+                borderColor: theme.border,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+              }}>
+              <Text style={{flex: 1, color: theme.muted, fontSize: 13, fontWeight: '600'}}>
+                {episodeError || 'No episodes or links loaded for this option. Tap to retry.'}
+              </Text>
+              <View style={{flexDirection: 'row', alignItems: 'center', gap: 5}}>
+                <RefreshCw size={14} color={theme.amberEnd} />
+                <Text style={{color: theme.amberEnd, fontSize: 12.5, fontWeight: '800'}}>
+                  Retry
+                </Text>
+              </View>
+            </Pressable>
           ) : null}
         </View>
     </>
@@ -1044,7 +1171,8 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
     <AmbientCanvas>
       <FlashList
         data={filteredEpisodes}
-        keyExtractor={(ep, idx) => `${ep.link}_${idx}`}
+        keyExtractor={(ep, idx) => `${safeGroupIdx}_${ep.link}_${idx}`}
+        extraData={`${safeGroupIdx}_${episodes.length}_${loadingEpisodes}_${Object.keys(resolvingEpLinks).length}_${downloadItems.length}_${history.length}_${episodeQuery}`}
         drawDistance={420}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -1238,8 +1366,11 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
         visible={showGroupPicker}
         title={info?.type === 'series' ? 'Select Season' : 'Select Quality / Version'}
         options={dropdownOptions}
-        selectedValue={selectedGroupIdx}
-        onSelect={setSelectedGroupIdx}
+        selectedValue={safeGroupIdx}
+        onSelect={val => {
+          setEpisodeRetryTick(0);
+          setSelectedGroupIdx(val);
+        }}
         onClose={() => setShowGroupPicker(false)}
       />
 

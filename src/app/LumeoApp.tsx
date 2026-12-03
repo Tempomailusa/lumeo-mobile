@@ -10,8 +10,9 @@ import {
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import {enableFreeze, enableScreens} from 'react-native-screens';
-import BootSplash from 'react-native-bootsplash';
+import type {BottomTabBarProps} from '@react-navigation/bottom-tabs';
 import mobileAds from 'react-native-google-mobile-ads';
+import {hasNativeAnimatedSplash, hideBootSplash} from '../engine/utils/bootSplash';
 import '../global.css';
 
 enableScreens(true);
@@ -138,14 +139,18 @@ interface TabsNavigatorProps {
 const TabsNavigator: React.FC<TabsNavigatorProps> = React.memo(
   ({searchSeed, onOpenTitle, onOpenSources, onOpenProfiles, onSearchTitle}) => {
     const theme = useLumeoTheme();
+    const renderTabBar = useCallback(
+      (props: BottomTabBarProps) => <FloatingPillNav {...props} />,
+      [],
+    );
 
     return (
       <>
         <Tab.Navigator
-          tabBar={props => <FloatingPillNav {...props} />}
+          tabBar={renderTabBar}
           screenOptions={{
             headerShown: false,
-            lazy: false,
+            lazy: true,
             freezeOnBlur: false,
             animation: 'none',
             sceneStyle: {backgroundColor: theme.bg},
@@ -250,7 +255,8 @@ const TabsNavigator: React.FC<TabsNavigatorProps> = React.memo(
 
 const LumeoShell: React.FC = () => {
   const theme = useLumeoTheme();
-  const [showSplash, setShowSplash] = useState(true);
+  const nativeSplashActive = useMemo(() => hasNativeAnimatedSplash(), []);
+  const [showSplash, setShowSplash] = useState(() => !nativeSplashActive);
   const [showSources, setShowSources] = useState(false);
   const [showProfiles, setShowProfiles] = useState(false);
   const [searchSeed, setSearchSeed] = useState('');
@@ -258,24 +264,49 @@ const LumeoShell: React.FC = () => {
   const idleModRef = React.useRef<typeof import('../engine/performance/idleWork') | null>(null);
 
   React.useEffect(() => {
-    // Safety fallback only if splash overlay doesn't signal ready within 1.2s
-    const splashSafety = setTimeout(() => {
-      BootSplash.hide({fade: false}).catch(() => {});
-    }, 1200);
+    let cancelled = false;
+    const navSub = () => {
+      navRef.navigate('ProviderManager');
+    };
     void import('./navigationBridge').then(m => {
-      m.registerProviderNavigator(() => navRef.navigate('ProviderManager'));
+      m.registerProviderNavigator(navSub);
     });
     void import('../engine/performance/idleWork').then(m => {
       idleModRef.current = m;
     });
     void import('../design-system/components/TrailerPlayerModal').then(m => {
-      setTrailerModalComp(() => m.TrailerPlayerModal);
+      if (!cancelled) setTrailerModalComp(() => m.TrailerPlayerModal);
     });
+
+    if (nativeSplashActive) {
+      // Wait cleanly for initial Home/Hero preload while native splash animates at 60fps on Android UI thread
+      void import('../engine/home/homePreloadService')
+        .then(m => m.waitForInitialHomePreload(1650))
+        .catch(() => undefined)
+        .finally(() => {
+          if (cancelled) return;
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              if (cancelled) return;
+              void hideBootSplash({fade: true}).finally(() => {
+                if (cancelled) return;
+                setTimeout(() => {
+                  void checkFollowedShowsForUpdates(false);
+                  if (ADS_ENABLED) {
+                    mobileAds().initialize().catch(() => {});
+                  }
+                }, 250);
+              });
+            });
+          });
+        });
+    }
+
     return () => {
-      clearTimeout(splashSafety);
+      cancelled = true;
       void import('./navigationBridge').then(m => m.registerProviderNavigator(null));
     };
-  }, []);
+  }, [nativeSplashActive]);
 
   const openTitle = useCallback(
     (params: {link: string; provider: string; poster?: string; title?: string}) => {
@@ -444,7 +475,7 @@ const LumeoShell: React.FC = () => {
       {showSplash ? (
         <LumeoSplashOverlay
           onReady={() => {
-            BootSplash.hide({fade: false}).catch(() => {});
+            void hideBootSplash({fade: false});
           }}
           onFinish={() => {
             setShowSplash(false);
@@ -464,10 +495,10 @@ const LumeoShell: React.FC = () => {
 export default function LumeoApp() {
   useEffect(() => {
     appAnalytics.init();
-    // Stagger network preload & proxy bringup slightly so splash renders frame 0 smoothly, while auto-updating providers right on app open
+    // Kick off Home preload & provider auto-update right on launch (native splash keeps frame 0 silky smooth)
     const preloadTimer = setTimeout(() => {
       void import('../engine/home/homePreloadService').then(m => m.startInitialHomePreload());
-    }, 200);
+    }, 40);
     const networkTimer = setTimeout(() => {
       void (async () => {
         await syncDohSettings();
@@ -478,7 +509,7 @@ export default function LumeoApp() {
         }
         extensionManager.startAutoUpdateLoop();
       })();
-    }, 280);
+    }, 80);
     const unsubNet = useDownloadStore.getState().initNetworkWatcher();
     return () => {
       clearTimeout(preloadTimer);

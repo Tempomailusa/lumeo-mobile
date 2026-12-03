@@ -77,6 +77,7 @@ function withCustomNativeModules(config) {
       'DlnaPackage()',
       'AppUpdatePackage()',
       'VideoDecoderPackage()',
+      'AnimatedSplashPackage()',
     ];
 
     for (const pkg of packagesToAdd) {

@@ -12,10 +12,14 @@ import type {
   Stream,
 } from './types';
 
+const STREAM_CACHE_TTL_MS = 5 * 60_000;
+
 class ProviderManager {
   private readonly stateByProvider = new Map<string, Record<string, unknown>>();
   private readonly streamCache = new Map<string, {streams: Stream[]; ts: number}>();
   private readonly streamInFlight = new Map<string, Promise<Stream[]>>();
+  private readonly metaInFlight = new Map<string, Promise<MediaInfo>>();
+  private readonly episodesInFlight = new Map<string, Promise<EpisodeLink[]>>();
 
   constructor() {
     setSandboxStateHandler((providerValue, state, author) => {
@@ -136,33 +140,60 @@ class ProviderManager {
     providerValue: string;
     link: string;
     signal?: AbortSignal;
+    priority?: 'high' | 'normal';
   }): Promise<MediaInfo> {
-    return this.invoke<MediaInfo>(
+    const key = `${params.providerValue}:${params.link}`;
+    const existing = this.metaInFlight.get(key);
+    if (existing && !params.signal) return existing;
+
+    const promise = this.invoke<MediaInfo>(
       params.providerValue,
       'meta',
       'getMeta',
       {link: params.link, provider: params.providerValue},
       params.signal,
-      'high',
-    );
+      params.priority || 'high',
+    ).finally(() => {
+      if (this.metaInFlight.get(key) === promise) {
+        this.metaInFlight.delete(key);
+      }
+    });
+    if (!params.signal) {
+      this.metaInFlight.set(key, promise);
+    }
+    return promise;
   }
 
   async getEpisodeLinks(params: {
     providerValue: string;
     url: string;
     signal?: AbortSignal;
+    priority?: 'high' | 'normal';
   }): Promise<EpisodeLink[]> {
     const mod = extensionStorage.getModule(params.providerValue);
     if (!mod?.modules?.episodes) return [];
-    const res = await this.invoke<EpisodeLink[]>(
+    const key = `${params.providerValue}:${params.url}`;
+    const existing = this.episodesInFlight.get(key);
+    if (existing && !params.signal) return existing;
+
+    const promise = this.invoke<EpisodeLink[]>(
       params.providerValue,
       'episodes',
       'getEpisodes',
       {url: params.url},
       params.signal,
-      'high',
-    );
-    return Array.isArray(res) ? res : [];
+      params.priority || 'high',
+    )
+      .then(res => (Array.isArray(res) ? res : []))
+      .finally(() => {
+        if (this.episodesInFlight.get(key) === promise) {
+          this.episodesInFlight.delete(key);
+        }
+      });
+    if (!params.signal) {
+      this.episodesInFlight.set(key, promise);
+    }
+    return promise;
   }
 
   async getStreams(params: {
@@ -176,7 +207,7 @@ class ProviderManager {
     const cacheKey = `${params.providerValue}:${params.type}:${Boolean(params.isDownload)}:${params.link}`;
     if (!params.forceRefresh) {
       const cached = this.streamCache.get(cacheKey);
-      if (cached && Date.now() - cached.ts < 45_000) {
+      if (cached && Date.now() - cached.ts < STREAM_CACHE_TTL_MS) {
         return cached.streams;
       }
       const existingFlight = this.streamInFlight.get(cacheKey);
@@ -219,7 +250,7 @@ class ProviderManager {
   }): void {
     const cacheKey = `${params.providerValue}:${params.type}:false:${params.link}`;
     const cached = this.streamCache.get(cacheKey);
-    if (cached && Date.now() - cached.ts < 45_000) return;
+    if (cached && Date.now() - cached.ts < STREAM_CACHE_TTL_MS) return;
     if (this.streamInFlight.has(cacheKey)) return;
 
     const author = providerAuthor(
