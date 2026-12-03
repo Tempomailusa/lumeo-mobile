@@ -14,6 +14,8 @@ import type {
 
 class ProviderManager {
   private readonly stateByProvider = new Map<string, Record<string, unknown>>();
+  private readonly streamCache = new Map<string, {streams: Stream[]; ts: number}>();
+  private readonly streamInFlight = new Map<string, Promise<Stream[]>>();
 
   constructor() {
     setSandboxStateHandler((providerValue, state, author) => {
@@ -39,6 +41,7 @@ class ProviderManager {
     exportName?: string,
     args?: Record<string, unknown>,
     signal?: AbortSignal,
+    priority: 'high' | 'normal' = 'normal',
   ): Promise<T> {
     const info = this.getModuleInfo(providerValue, file);
     const scope = providerScopeId(info.author, providerValue);
@@ -51,6 +54,7 @@ class ProviderManager {
       args: {...args, commonHeaders},
       state,
       signal,
+      priority,
     });
   }
 
@@ -139,6 +143,7 @@ class ProviderManager {
       'getMeta',
       {link: params.link, provider: params.providerValue},
       params.signal,
+      'high',
     );
   }
 
@@ -155,6 +160,7 @@ class ProviderManager {
       'getEpisodes',
       {url: params.url},
       params.signal,
+      'high',
     );
     return Array.isArray(res) ? res : [];
   }
@@ -165,22 +171,82 @@ class ProviderManager {
     type: string;
     isDownload?: boolean;
     signal?: AbortSignal;
+    forceRefresh?: boolean;
   }): Promise<Stream[]> {
+    const cacheKey = `${params.providerValue}:${params.type}:${Boolean(params.isDownload)}:${params.link}`;
+    if (!params.forceRefresh) {
+      const cached = this.streamCache.get(cacheKey);
+      if (cached && Date.now() - cached.ts < 45_000) {
+        return cached.streams;
+      }
+      const existingFlight = this.streamInFlight.get(cacheKey);
+      if (existingFlight) return existingFlight;
+    }
+
     const author = providerAuthor(
       extensionStorage.getModule(params.providerValue)?.sourceAuthor,
     );
-    const res = await this.invoke<Stream[]>(
-      params.providerValue,
-      'stream',
-      'getStream',
-      {
-        link: params.link,
-        type: params.type,
-        isDownload: Boolean(params.isDownload),
-      },
-      params.signal,
+    const promise = (async () => {
+      const res = await this.invoke<Stream[]>(
+        params.providerValue,
+        'stream',
+        'getStream',
+        {
+          link: params.link,
+          type: params.type,
+          isDownload: Boolean(params.isDownload),
+        },
+        params.signal,
+        'high',
+      );
+      const list = Array.isArray(res) ? this.withJarCookies(author, res) : [];
+      if (list.length > 0) {
+        this.streamCache.set(cacheKey, {streams: list, ts: Date.now()});
+      }
+      return list;
+    })().finally(() => {
+      this.streamInFlight.delete(cacheKey);
+    });
+
+    this.streamInFlight.set(cacheKey, promise);
+    return promise;
+  }
+
+  prefetchStreams(params: {
+    providerValue: string;
+    link: string;
+    type: string;
+  }): void {
+    const cacheKey = `${params.providerValue}:${params.type}:false:${params.link}`;
+    const cached = this.streamCache.get(cacheKey);
+    if (cached && Date.now() - cached.ts < 45_000) return;
+    if (this.streamInFlight.has(cacheKey)) return;
+
+    const author = providerAuthor(
+      extensionStorage.getModule(params.providerValue)?.sourceAuthor,
     );
-    return Array.isArray(res) ? this.withJarCookies(author, res) : [];
+    const promise = (async () => {
+      try {
+        const res = await this.invoke<Stream[]>(
+          params.providerValue,
+          'stream',
+          'getStream',
+          {link: params.link, type: params.type, isDownload: false},
+          undefined,
+          'normal',
+        );
+        const list = Array.isArray(res) ? this.withJarCookies(author, res) : [];
+        if (list.length > 0) {
+          this.streamCache.set(cacheKey, {streams: list, ts: Date.now()});
+        }
+        return list;
+      } catch {
+        return [];
+      }
+    })().finally(() => {
+      this.streamInFlight.delete(cacheKey);
+    });
+    this.streamInFlight.set(cacheKey, promise);
   }
 
   async getProviderSettings(providerValue: string): Promise<SettingsField[]> {

@@ -32,7 +32,9 @@ export const VegaBottomControlBar: React.FC<{items: BottomBarItem[]; accentColor
       style={{
         width: '100%',
         borderRadius: 24,
-        backgroundColor: 'rgba(0,0,0,0.42)',
+        backgroundColor: 'rgba(14, 15, 22, 0.74)',
+        borderWidth: 1,
+        borderColor: 'rgba(255, 255, 255, 0.14)',
         overflow: 'hidden',
       }}>
       <ScrollView
@@ -43,9 +45,9 @@ export const VegaBottomControlBar: React.FC<{items: BottomBarItem[]; accentColor
           flexGrow: 1,
           minWidth: '100%',
           alignItems: 'center',
-          justifyContent: visible.length <= 1 ? 'center' : 'space-between',
-          paddingHorizontal: 14,
-          gap: 16,
+          justifyContent: visible.length <= 1 ? 'center' : 'space-evenly',
+          paddingHorizontal: 10,
+          gap: 8,
         }}>
         {visible.map(({id, label, active, onPress, Icon}) => (
           <Pressable
@@ -57,15 +59,17 @@ export const VegaBottomControlBar: React.FC<{items: BottomBarItem[]; accentColor
               alignItems: 'center',
               justifyContent: 'center',
               gap: 6,
-              paddingHorizontal: 6,
+              paddingHorizontal: 10,
+              borderRadius: 16,
+              backgroundColor: active ? 'rgba(255, 181, 46, 0.14)' : 'transparent',
             }}>
-            <Icon size={20} color={active ? accentColor : 'rgba(255,255,255,0.72)'} />
+            <Icon size={18} color={active ? accentColor : 'rgba(255,255,255,0.82)'} />
             <Text
               numberOfLines={1}
               style={{
-                color: active ? accentColor : 'rgba(255,255,255,0.72)',
+                color: active ? accentColor : 'rgba(255,255,255,0.86)',
                 fontSize: 12,
-                fontWeight: active ? '700' : '400',
+                fontWeight: active ? '800' : '600',
               }}>
               {label}
             </Text>

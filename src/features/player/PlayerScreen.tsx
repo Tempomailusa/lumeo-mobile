@@ -435,6 +435,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
               link: episodeLink,
               type,
               signal: controller.signal,
+              forceRefresh: isManualRefresh,
             });
             list = localMatchStream ? [...remote, localMatchStream] : remote;
           } catch (err) {
@@ -861,6 +862,14 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
 
   const bottomItems: BottomBarItem[] = [
     {
+      id: 'server',
+      label: activeResolutionLabel,
+      Icon: Server,
+      active: activeSheet === 'server',
+      visible: showCtrl('server') || showCtrl('quality'),
+      onPress: () => setActiveSheet('server'),
+    },
+    {
       id: 'audio',
       label:
         selectedAudioIdx !== undefined && audioTracks[selectedAudioIdx]?.language
@@ -888,29 +897,8 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
       onPress: () => setActiveSheet('speed'),
     },
     {
-      id: 'pip',
-      label: t('pipLabel'),
-      Icon: PictureInPicture2,
-      visible: showCtrl('pip'),
-      onPress: () => {
-        try {
-          (videoRef.current as any)?.enterPictureInPicture?.();
-        } catch {
-          handleMinimize();
-        }
-      },
-    },
-    {
-      id: 'server',
-      label: activeResolutionLabel,
-      Icon: Server,
-      active: activeSheet === 'server',
-      visible: showCtrl('server') || showCtrl('quality'),
-      onPress: () => setActiveSheet('server'),
-    },
-    {
       id: 'resize',
-      label: fitMode === 'cover' ? 'Cover' : fitMode === 'stretch' ? 'Stretch' : 'Contain',
+      label: fitMode === 'cover' ? 'Cover' : fitMode === 'stretch' ? 'Stretch' : 'Fit',
       Icon: Maximize2,
       active: fitMode !== 'contain',
       visible: showCtrl('fit'),
@@ -930,25 +918,6 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
       Icon: SkipForward,
       visible: Boolean(nextEpisode) && showCtrl('next'),
       onPress: () => nextEpisode && onSwitchEpisode(nextEpisode),
-    },
-    {
-      id: 'rotate',
-      label: landscape ? t('portrait') : t('landscape'),
-      Icon: RotateCw,
-      visible: showCtrl('rotate'),
-      onPress: () => {
-        const next = !landscape;
-        setLandscape(next);
-        saveTitlePlayerPrefs(infoLink, {orientation: next ? 'landscape' : 'portrait'});
-      },
-    },
-    {
-      id: 'settings',
-      label: t('moreSettings'),
-      Icon: Sparkles,
-      active: activeSheet === 'more',
-      visible: true,
-      onPress: () => setActiveSheet('more'),
     },
   ];
 
@@ -1296,13 +1265,15 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
 
           <View
             style={{
-              height: 40,
-              borderRadius: 20,
-              backgroundColor: 'rgba(0,0,0,0.45)',
+              height: 42,
+              borderRadius: 21,
+              backgroundColor: 'rgba(14, 15, 22, 0.74)',
+              borderWidth: 1,
+              borderColor: 'rgba(255,255,255,0.14)',
               flexDirection: 'row',
               alignItems: 'center',
-              paddingHorizontal: 10,
-              gap: 14,
+              paddingHorizontal: 12,
+              gap: 13,
             }}>
             {showCtrl('decoder') ? (
               <Pressable onPress={() => void handleToggleDecoder()} hitSlop={8}>
@@ -1312,7 +1283,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                     paddingVertical: 3,
                     borderRadius: 6,
                     backgroundColor:
-                      decoderMode === 'software' ? theme.amberEnd : 'rgba(255,255,255,0.72)',
+                      decoderMode === 'software' ? theme.amberEnd : 'rgba(255,255,255,0.78)',
                   }}>
                   <Text style={{color: '#000', fontSize: 10.5, fontWeight: '900'}}>
                     {decoderMode === 'software' ? 'SW' : 'HW'}
@@ -1323,9 +1294,33 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             {showCtrl('sleep') ? (
               <Pressable onPress={() => setActiveSheet('sleep')} hitSlop={8}>
                 <Moon
-                  size={20}
-                  color={sleepMinutes > 0 || sleepEndOfEpisode ? theme.amberEnd : 'rgba(255,255,255,0.75)'}
+                  size={19}
+                  color={sleepMinutes > 0 || sleepEndOfEpisode ? theme.amberEnd : 'rgba(255,255,255,0.82)'}
                 />
+              </Pressable>
+            ) : null}
+            {showCtrl('pip') ? (
+              <Pressable
+                onPress={() => {
+                  try {
+                    (videoRef.current as any)?.enterPictureInPicture?.();
+                  } catch {
+                    handleMinimize();
+                  }
+                }}
+                hitSlop={8}>
+                <PictureInPicture2 size={19} color="rgba(255,255,255,0.82)" />
+              </Pressable>
+            ) : null}
+            {showCtrl('rotate') ? (
+              <Pressable
+                onPress={() => {
+                  const next = !landscape;
+                  setLandscape(next);
+                  saveTitlePlayerPrefs(infoLink, {orientation: next ? 'landscape' : 'portrait'});
+                }}
+                hitSlop={8}>
+                <RotateCw size={19} color="rgba(255,255,255,0.82)" />
               </Pressable>
             ) : null}
             {showCtrl('lock') ? (
@@ -1336,7 +1331,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                   setShowUnlockBtn(true);
                 }}
                 hitSlop={8}>
-                <Lock size={20} color="rgba(255,255,255,0.75)" />
+                <Lock size={19} color="rgba(255,255,255,0.82)" />
               </Pressable>
             ) : null}
             {showCtrl('cast') ? (
@@ -1352,9 +1347,27 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                   setControlTimeout();
                 }}
                 hitSlop={8}>
-                <Cast size={20} color="rgba(255,255,255,0.75)" />
+                <Cast size={19} color="rgba(255,255,255,0.82)" />
               </Pressable>
             ) : null}
+            {/* Always-visible Settings trigger so users never need to scroll for player settings */}
+            <Pressable
+              onPress={() => setActiveSheet('more')}
+              hitSlop={8}
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 14,
+                backgroundColor:
+                  activeSheet === 'more' ? theme.amberEnd : 'rgba(255,255,255,0.12)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Sparkles
+                size={15}
+                color={activeSheet === 'more' ? '#111' : theme.amberEnd}
+              />
+            </Pressable>
           </View>
         </View>
       ) : null}

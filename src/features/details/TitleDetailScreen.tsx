@@ -59,9 +59,11 @@ import {
 import type {EpisodeLink, LinkGroup, MediaInfo} from '../../engine/providers/types';
 import {recordTasteSignal} from '../../engine/recommendations/smartPicker';
 import {settingsStorage} from '../../engine/storage/settingsStore';
+import {cacheStorage} from '../../engine/storage/mmkv';
 import {maybeShowDownloadInterstitial} from '../ads/adManager';
 
-const META_TTL_MS = 5 * 60 * 1000;
+const META_MEM_TTL_MS = 5 * 60 * 1000;
+const META_DISK_TTL_MS = 6 * 60 * 60 * 1000;
 const metaSessionCache = new Map<string, {data: MediaInfo; ts: number}>();
 const episodesSessionCache = new Map<string, {data: EpisodeLink[]; ts: number}>();
 
@@ -167,23 +169,33 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
 
   const loadMeta = useCallback(async () => {
     const cacheKey = `${provider}:${link}`;
-    const cached = metaSessionCache.get(cacheKey);
-    if (cached && Date.now() - cached.ts < META_TTL_MS) {
-      setInfo(cached.data);
+    const diskKey = `lumeo.meta.v1.${cacheKey}`;
+    const cachedMem = metaSessionCache.get(cacheKey);
+    const cachedDisk = !cachedMem
+      ? cacheStorage.getJson<{data: MediaInfo; ts: number}>(diskKey)
+      : undefined;
+    const warm =
+      (cachedMem && Date.now() - cachedMem.ts < META_MEM_TTL_MS ? cachedMem : undefined) ||
+      (cachedDisk && Date.now() - cachedDisk.ts < META_DISK_TTL_MS ? cachedDisk : undefined);
+
+    if (warm?.data) {
+      setInfo(warm.data);
       setLoading(false);
     } else {
       setLoading(true);
     }
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 22_000);
+    const timer = setTimeout(() => controller.abort(), 15_000);
     try {
       const data = await providerManager.getMetaData({
         providerValue: provider,
         link,
         signal: controller.signal,
       });
-      metaSessionCache.set(cacheKey, {data, ts: Date.now()});
+      const stamp = Date.now();
+      metaSessionCache.set(cacheKey, {data, ts: stamp});
+      cacheStorage.setJson(diskKey, {data, ts: stamp});
       setInfo(data);
       const effectiveTitle = cleanMediaTitle(data.title) || cleanMediaTitle(fallbackTitle) || '';
       recordTasteSignal({
@@ -212,7 +224,7 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
           .catch(() => {});
       }
     } catch (e: any) {
-      if (!cached) showToast(e?.message || 'Could not load title info');
+      if (!warm?.data) showToast(e?.message || 'Could not load title info');
     } finally {
       clearTimeout(timer);
       setLoading(false);
@@ -232,29 +244,42 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
       return;
     }
     if (activeGroup.directLinks?.length) {
-      setEpisodes(
-        activeGroup.directLinks.map(d => ({
-          title: d.title,
-          link: d.link,
-          description: d.description,
-          image: d.image,
-          skip: d.skip,
-        })),
-      );
+      const mapped = activeGroup.directLinks.map(d => ({
+        title: d.title,
+        link: d.link,
+        description: d.description,
+        image: d.image,
+        skip: d.skip,
+      }));
+      setEpisodes(mapped);
       setLoadingEpisodes(false);
+      if (mapped.length === 1 && mapped[0]?.link && info?.type !== 'series') {
+        providerManager.prefetchStreams({
+          providerValue: provider,
+          link: mapped[0].link,
+          type: info?.type || 'movie',
+        });
+      }
       return;
     }
     if (activeGroup.episodesLink) {
       const epCacheKey = `${provider}:${activeGroup.episodesLink}`;
-      const cachedEp = episodesSessionCache.get(epCacheKey);
-      if (cachedEp && Date.now() - cachedEp.ts < META_TTL_MS) {
-        setEpisodes(cachedEp.data);
+      const epDiskKey = `lumeo.eps.v1.${epCacheKey}`;
+      const cachedMem = episodesSessionCache.get(epCacheKey);
+      const cachedDisk = !cachedMem
+        ? cacheStorage.getJson<{data: EpisodeLink[]; ts: number}>(epDiskKey)
+        : undefined;
+      const warmEp =
+        (cachedMem && Date.now() - cachedMem.ts < META_MEM_TTL_MS ? cachedMem : undefined) ||
+        (cachedDisk && Date.now() - cachedDisk.ts < META_DISK_TTL_MS ? cachedDisk : undefined);
+      if (warmEp?.data) {
+        setEpisodes(warmEp.data);
         setLoadingEpisodes(false);
-        return;
+      } else {
+        setLoadingEpisodes(true);
       }
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 22_000);
-      setLoadingEpisodes(true);
+      const timer = setTimeout(() => controller.abort(), 15_000);
       providerManager
         .getEpisodeLinks({
           providerValue: provider,
@@ -262,10 +287,21 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
           signal: controller.signal,
         })
         .then(eps => {
-          episodesSessionCache.set(epCacheKey, {data: eps, ts: Date.now()});
+          const stamp = Date.now();
+          episodesSessionCache.set(epCacheKey, {data: eps, ts: stamp});
+          cacheStorage.setJson(epDiskKey, {data: eps, ts: stamp});
           setEpisodes(eps);
+          if (eps.length === 1 && eps[0]?.link && info?.type !== 'series') {
+            providerManager.prefetchStreams({
+              providerValue: provider,
+              link: eps[0].link,
+              type: info?.type || 'movie',
+            });
+          }
         })
-        .catch(() => setEpisodes([]))
+        .catch(() => {
+          if (!warmEp?.data) setEpisodes([]);
+        })
         .finally(() => {
           clearTimeout(timer);
           setLoadingEpisodes(false);
@@ -278,7 +314,7 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
       setEpisodes([]);
       setLoadingEpisodes(false);
     }
-  }, [activeGroup, provider]);
+  }, [activeGroup, provider, info?.type]);
 
   const rawDisplayTitle =
     cleanMediaTitle(localizedExtraTitle) ||
@@ -472,9 +508,8 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
           void handleDownloadEpisode(ep);
         }}
         style={{
-          minWidth: isDownloading ? (size === 'lg' ? 68 : 62) : dim,
+          width: dim,
           height: dim,
-          paddingHorizontal: isDownloading ? 10 : 0,
           borderRadius: dim / 2,
           backgroundColor: isDone
             ? 'rgba(52,211,153,0.18)'
@@ -487,20 +522,15 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
             : isDownloading || resolving
               ? theme.amberEnd
               : theme.border,
-          flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: 5,
         }}>
         {resolving || isQueued ? (
           <ActivityIndicator size="small" color={theme.amberEnd} />
         ) : isDownloading ? (
-          <>
-            <ActivityIndicator size="small" color={theme.amberEnd} />
-            <Text style={{color: theme.text, fontSize: 11, fontWeight: '800'}}>
-              {pct > 0 ? `${pct}%` : 'DL'}
-            </Text>
-          </>
+          <Text style={{color: theme.amberEnd, fontSize: 11, fontWeight: '900'}}>
+            {pct > 0 ? `${pct}%` : 'DL'}
+          </Text>
         ) : isDone ? (
           <Check size={size === 'lg' ? 20 : 16} color="#34D399" strokeWidth={2.6} />
         ) : isPaused ? (
@@ -618,14 +648,14 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
   }, [history]);
 
   const filteredEpisodes = useMemo(() => {
-    if (loadingEpisodes) return [];
+    if (episodes.length <= 1) return [];
     const q = episodeQuery.trim().toLowerCase();
     if (!q) return episodes;
     return episodes.filter(ep => {
       const lbl = (epTrMap[ep.title] || ep.title).toLowerCase();
       return lbl.includes(q) || (ep.description || '').toLowerCase().includes(q);
     });
-  }, [loadingEpisodes, episodes, episodeQuery, epTrMap]);
+  }, [episodes, episodeQuery, epTrMap]);
 
   const linkGroups = info?.linkList || [];
   const hasMultipleGroups = linkGroups.length > 1;
@@ -910,13 +940,13 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
             </View>
           ) : null}
 
-          {/* Episodes List */}
-          {loadingEpisodes ? (
+          {/* Episodes List (multi-episode series only; single Movies keep Play + round Download button cleanly at top) */}
+          {loadingEpisodes && episodes.length === 0 ? (
             <View style={{marginTop: 20, gap: 10}}>
               <ShimmerBox width="100%" height={78} borderRadius={20} />
               <ShimmerBox width="100%" height={78} borderRadius={20} />
             </View>
-          ) : episodes.length >= 1 ? (
+          ) : episodes.length > 1 ? (
             <View style={{marginTop: 20, gap: 10}}>
               <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
                 <Text style={{color: theme.text, fontSize: 17, fontWeight: '700'}}>

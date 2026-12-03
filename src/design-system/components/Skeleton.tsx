@@ -5,9 +5,9 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
+  withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import LinearGradient from 'react-native-linear-gradient';
 import {useLumeoTheme} from '../ThemeProvider';
 import {RADIUS} from '../tokens';
 
@@ -22,61 +22,42 @@ interface ShimmerBoxProps {
   style?: ViewStyle;
 }
 
-export const ShimmerBox: React.FC<ShimmerBoxProps> = ({
-  width,
-  height,
-  borderRadius = 16,
-  style,
-}) => {
-  const theme = useLumeoTheme();
-  const sweep = useSharedValue(-1);
+export const ShimmerBox: React.FC<ShimmerBoxProps> = React.memo(
+  ({width, height, borderRadius = 16, style}) => {
+    const theme = useLumeoTheme();
+    const pulse = useSharedValue(0.45);
 
-  useEffect(() => {
-    sweep.value = withRepeat(
-      withTiming(1, {duration: 1200, easing: Easing.inOut(Easing.ease)}),
-      -1,
-      false,
-    );
-  }, [sweep]);
+    useEffect(() => {
+      pulse.value = withRepeat(
+        withSequence(
+          withTiming(0.88, {duration: 750, easing: Easing.inOut(Easing.sin)}),
+          withTiming(0.42, {duration: 750, easing: Easing.inOut(Easing.sin)}),
+        ),
+        -1,
+        false,
+      );
+    }, [pulse]);
 
-  const sweepStyle = useAnimatedStyle(() => ({
-    transform: [{translateX: sweep.value * 240}],
-  }));
+    const pulseStyle = useAnimatedStyle(() => ({
+      opacity: pulse.value,
+    }));
 
-  return (
-    <View
-      style={[
-        {
-          width,
-          height,
-          borderRadius,
-          backgroundColor: theme.glass,
-          borderWidth: 1,
-          borderColor: theme.border,
-          overflow: 'hidden',
-        },
-        style,
-      ]}>
+    return (
       <Animated.View
         style={[
           {
-            position: 'absolute',
-            top: 0,
-            bottom: 0,
-            width: 140,
+            width,
+            height,
+            borderRadius,
+            backgroundColor: theme.glassStrong,
           },
-          sweepStyle,
-        ]}>
-        <LinearGradient
-          colors={['transparent', theme.glassStrong, 'transparent']}
-          start={{x: 0, y: 0.5}}
-          end={{x: 1, y: 0.5}}
-          style={{flex: 1}}
-        />
-      </Animated.View>
-    </View>
-  );
-};
+          pulseStyle,
+          style,
+        ]}
+      />
+    );
+  },
+);
 
 export const HeroDeckSkeleton: React.FC = () => {
   const theme = useLumeoTheme();

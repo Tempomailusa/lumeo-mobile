@@ -48,13 +48,15 @@ const WORDMARK_GLYPHS = [
 export const LumeoSplashOverlay: React.FC<LumeoSplashOverlayProps> = ({onReady, onFinish}) => {
   const overlayOpacity = useSharedValue(1);
   const readyNotifiedRef = React.useRef(false);
+  const sequenceStartedRef = React.useRef(false);
 
-  const glowOpacity = useSharedValue(0.45);
-  const glowScale = useSharedValue(0.95);
+  const glowOpacity = useSharedValue(0.32);
+  const glowScale = useSharedValue(1);
 
   const starOpacity = useSharedValue(1);
-  const starScale = useSharedValue(0.84);
-  const starRot = useSharedValue(-18);
+  // Start at scale 1 / rot 0 matching the static Android 12+ BootSplash star, then bloom smoothly
+  const starScale = useSharedValue(1);
+  const starRot = useSharedValue(0);
 
   const ringOpacity = useSharedValue(0);
   const ringScale = useSharedValue(1);
@@ -78,80 +80,71 @@ export const LumeoSplashOverlay: React.FC<LumeoSplashOverlayProps> = ({onReady, 
     dismissedRef.current = true;
     overlayOpacity.value = withTiming(
       0,
-      {duration: 240, easing: Easing.out(Easing.cubic)},
+      {duration: 300, easing: Easing.out(Easing.cubic)},
       finished => {
         if (finished) runOnJS(onFinish)();
       },
     );
   }, [onFinish, overlayOpacity]);
 
-  useEffect(() => {
-    let cancelled = false;
-    glowOpacity.value = withTiming(1, {duration: 620});
-    glowScale.value = withDelay(
-      620,
-      withRepeat(
-        withSequence(
-          withTiming(1.07, {duration: 1200, easing: Easing.inOut(Easing.ease)}),
-          withTiming(1.0, {duration: 1200, easing: Easing.inOut(Easing.ease)}),
-        ),
-        -1,
+  const startSplashSequence = React.useCallback(() => {
+    if (sequenceStartedRef.current) return;
+    sequenceStartedRef.current = true;
+
+    glowOpacity.value = withTiming(1, {duration: 540});
+    glowScale.value = withRepeat(
+      withSequence(
+        withTiming(1.08, {duration: 1100, easing: Easing.inOut(Easing.ease)}),
+        withTiming(1.0, {duration: 1100, easing: Easing.inOut(Easing.ease)}),
       ),
+      -1,
     );
 
-    starOpacity.value = withTiming(1, {duration: 220});
-    starScale.value = withTiming(1, {duration: 620, easing: EASE_OUT_EXPO});
-    starRot.value = withTiming(0, {duration: 620, easing: EASE_OUT_EXPO});
+    starScale.value = withSequence(
+      withTiming(1.12, {duration: 280, easing: EASE_OUT_EXPO}),
+      withTiming(1, {duration: 460, easing: EASE_OUT_EXPO}),
+    );
+    starRot.value = withSequence(
+      withTiming(12, {duration: 240, easing: Easing.out(Easing.cubic)}),
+      withTiming(0, {duration: 520, easing: EASE_OUT_EXPO}),
+    );
 
     ringOpacity.value = withDelay(
-      180,
+      140,
       withSequence(
-        withTiming(0.68, {duration: 140}),
-        withTiming(0, {duration: 780, easing: Easing.out(Easing.cubic)}),
+        withTiming(0.72, {duration: 140}),
+        withTiming(0, {duration: 720, easing: Easing.out(Easing.cubic)}),
       ),
     );
-    ringScale.value = withDelay(180, withTiming(4.6, {duration: 920, easing: Easing.out(Easing.cubic)}));
+    ringScale.value = withDelay(140, withTiming(4.6, {duration: 860, easing: Easing.out(Easing.cubic)}));
 
     shineOpacity.value = withDelay(
-      620,
+      460,
       withSequence(
-        withTiming(0.32, {duration: 180, easing: Easing.out(Easing.cubic)}),
+        withTiming(0.36, {duration: 180, easing: Easing.out(Easing.cubic)}),
         withTiming(0, {duration: 380, easing: Easing.inOut(Easing.ease)}),
       ),
     );
 
-    sp1Scale.value = withDelay(440, withTiming(1, {duration: 360, easing: EASE_OUT_EXPO}));
-    sp2Scale.value = withDelay(520, withTiming(1, {duration: 360, easing: EASE_OUT_EXPO}));
-    sp3Scale.value = withDelay(600, withTiming(1, {duration: 360, easing: EASE_OUT_EXPO}));
+    sp1Scale.value = withDelay(320, withTiming(1, {duration: 320, easing: EASE_OUT_EXPO}));
+    sp2Scale.value = withDelay(400, withTiming(1, {duration: 320, easing: EASE_OUT_EXPO}));
+    sp3Scale.value = withDelay(480, withTiming(1, {duration: 320, easing: EASE_OUT_EXPO}));
 
-    letterL.value = withDelay(360, withTiming(1, {duration: 340, easing: EASE_OUT_EXPO}));
-    letterU.value = withDelay(420, withTiming(1, {duration: 340, easing: EASE_OUT_EXPO}));
-    letterM.value = withDelay(480, withTiming(1, {duration: 340, easing: EASE_OUT_EXPO}));
-    letterE.value = withDelay(540, withTiming(1, {duration: 340, easing: EASE_OUT_EXPO}));
-    letterO.value = withDelay(600, withTiming(1, {duration: 340, easing: EASE_OUT_EXPO}));
+    letterL.value = withDelay(240, withTiming(1, {duration: 320, easing: EASE_OUT_EXPO}));
+    letterU.value = withDelay(300, withTiming(1, {duration: 320, easing: EASE_OUT_EXPO}));
+    letterM.value = withDelay(360, withTiming(1, {duration: 320, easing: EASE_OUT_EXPO}));
+    letterE.value = withDelay(420, withTiming(1, {duration: 320, easing: EASE_OUT_EXPO}));
+    letterO.value = withDelay(480, withTiming(1, {duration: 320, easing: EASE_OUT_EXPO}));
 
-    const minAnim = new Promise<void>(resolve => setTimeout(resolve, 1450));
-    const preloadWait = new Promise<void>(resolve => {
-      setTimeout(() => {
-        import('../../engine/home/homePreloadService')
-          .then(m => m.waitForInitialHomePreload(1900))
-          .catch(() => undefined)
-          .finally(resolve);
-      }, 280);
-    });
+    const minAnim = new Promise<void>(resolve => setTimeout(resolve, 1320));
+    const preloadWait = import('../../engine/home/homePreloadService')
+      .then(m => m.waitForInitialHomePreload(1700))
+      .catch(() => undefined);
 
     void Promise.all([minAnim, preloadWait]).then(() => {
-      if (!cancelled) dismiss();
+      // Allow 1 UI frame for HomeScreen HeroDeck hydration before fading splash overlay out
+      setTimeout(dismiss, 90);
     });
-
-    const hardFallback = setTimeout(() => {
-      if (!cancelled) dismiss();
-    }, 2700);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(hardFallback);
-    };
   }, [
     dismiss,
     glowOpacity,
@@ -167,10 +160,21 @@ export const LumeoSplashOverlay: React.FC<LumeoSplashOverlayProps> = ({onReady, 
     sp1Scale,
     sp2Scale,
     sp3Scale,
-    starOpacity,
     starRot,
     starScale,
   ]);
+
+  useEffect(() => {
+    const startFallback = setTimeout(() => {
+      onReady?.();
+      startSplashSequence();
+    }, 900);
+    const hardFallback = setTimeout(dismiss, 3600);
+    return () => {
+      clearTimeout(startFallback);
+      clearTimeout(hardFallback);
+    };
+  }, [dismiss, onReady, startSplashSequence]);
 
   const rootStyle = useAnimatedStyle(() => ({
     opacity: overlayOpacity.value,
@@ -235,7 +239,10 @@ export const LumeoSplashOverlay: React.FC<LumeoSplashOverlayProps> = ({onReady, 
       onLayout={() => {
         if (readyNotifiedRef.current) return;
         readyNotifiedRef.current = true;
-        requestAnimationFrame(() => onReady?.());
+        requestAnimationFrame(() => {
+          onReady?.();
+          startSplashSequence();
+        });
       }}
       style={[styles.root, rootStyle]}>
       <Pressable onPress={dismiss} style={styles.stage}>

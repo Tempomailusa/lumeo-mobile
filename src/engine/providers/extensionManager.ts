@@ -8,7 +8,7 @@ import {extensionStorage} from './extensionStorage';
 import {createProviderSource, getProviderFilesUrl, isValidProviderPath} from './sourceUrl';
 import type {ProviderExtension, ProviderModule, ProviderSource} from './types';
 
-const PROVIDER_CHECK_COOLDOWN_MS = 30 * 60 * 1000;
+const PROVIDER_CHECK_COOLDOWN_MS = 5 * 60 * 1000;
 
 const compareVersions = (a: string, b: string): number => {
   const pa = a.split('.').map(n => parseInt(n, 10) || 0);
@@ -17,6 +17,13 @@ const compareVersions = (a: string, b: string): number => {
     if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0) ? 1 : -1;
   }
   return 0;
+};
+
+const isNewerProviderVersion = (remoteVersion?: string, localVersion?: string): boolean => {
+  if (!remoteVersion) return false;
+  if (!localVersion) return true;
+  const cmp = compareVersions(remoteVersion, localVersion);
+  return cmp > 0 || (cmp === 0 && remoteVersion.trim() !== localVersion.trim());
 };
 
 const getAuthHeaders = (author: string): Record<string, string> => {
@@ -211,30 +218,44 @@ class ExtensionManager {
     const updatedNames: string[] = [];
 
     try {
-      const installedAll = extensionStorage.getInstalledProviders();
+      const defaultSource = extensionStorage.getDefaultSource();
+      let installedAll = extensionStorage.getInstalledProviders();
       if (installedAll.length === 0) return 0;
 
-      // Collect unique sources from both saved sources and installed provider metadata
+      // Ensure legacy installed providers retain valid source info for auto-updating on open
+      let patchedSources = false;
+      installedAll = installedAll.map(inst => {
+        if (inst.source?.author && inst.source?.url) return inst;
+        if (!defaultSource) return inst;
+        patchedSources = true;
+        return {...inst, source: defaultSource};
+      });
+      if (patchedSources) {
+        extensionStorage.setInstalledProviders(installedAll);
+      }
+
+      // Collect unique sources keyed case-insensitively by author
       const sourceMap = new Map<string, ProviderSource>();
       for (const s of extensionStorage.getSources()) {
-        if (s?.author && s?.url) sourceMap.set(s.author, s);
+        if (s?.author && s?.url) sourceMap.set(s.author.toLowerCase(), s);
       }
       for (const inst of installedAll) {
-        if (inst.source?.author && inst.source?.url && !sourceMap.has(inst.source.author)) {
-          sourceMap.set(inst.source.author, inst.source);
+        const key = inst.source?.author?.toLowerCase();
+        if (key && inst.source?.url && !sourceMap.has(key)) {
+          sourceMap.set(key, inst.source);
         }
       }
 
-      for (const source of sourceMap.values()) {
+      for (const [authorKey, source] of sourceMap.entries()) {
         try {
           const remoteList = await this.fetchManifest(source, true);
           const matchingInstalled = installedAll.filter(
-            p => (p.source?.author || source.author) === source.author,
+            p => (p.source?.author || source.author).toLowerCase() === authorKey,
           );
 
           for (const inst of matchingInstalled) {
             const remote = remoteList.find(r => r.value === inst.value);
-            if (remote && !remote.disabled && compareVersions(remote.version, inst.version) > 0) {
+            if (remote && !remote.disabled && isNewerProviderVersion(remote.version, inst.version)) {
               if (settingsStorage.isAutoUpdateProviders()) {
                 await this.installProvider(remote);
                 updatedCount++;

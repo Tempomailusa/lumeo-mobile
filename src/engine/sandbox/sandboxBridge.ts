@@ -187,6 +187,7 @@ class SandboxBridge {
     args?: Record<string, unknown>;
     state?: Record<string, unknown>;
     signal?: AbortSignal;
+    priority?: 'high' | 'normal';
   }): Promise<T> {
     const {
       providerValue,
@@ -196,6 +197,7 @@ class SandboxBridge {
       args,
       state = {},
       signal,
+      priority = 'normal',
     } = params;
     const normalizedAuthor = providerAuthor(author);
     if (signal?.aborted) {
@@ -250,7 +252,7 @@ class SandboxBridge {
         signal,
       });
 
-      this.invokeQueue.push({
+      const invokeMsg: Extract<HostMessage, {type: 'invoke'}> = {
         type: 'invoke',
         token,
         moduleCode,
@@ -258,7 +260,12 @@ class SandboxBridge {
         args,
         state,
         timeoutMs: SANDBOX_INVOKE_TIMEOUT_MS,
-      });
+      };
+      if (priority === 'high') {
+        this.invokeQueue.unshift(invokeMsg);
+      } else {
+        this.invokeQueue.push(invokeMsg);
+      }
       this.drainInvokeQueue();
     });
   }

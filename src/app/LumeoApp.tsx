@@ -145,8 +145,8 @@ const TabsNavigator: React.FC<TabsNavigatorProps> = React.memo(
           tabBar={props => <FloatingPillNav {...props} />}
           screenOptions={{
             headerShown: false,
-            lazy: true,
-            freezeOnBlur: true,
+            lazy: false,
+            freezeOnBlur: false,
             animation: 'none',
             sceneStyle: {backgroundColor: theme.bg},
           }}>
@@ -258,10 +258,10 @@ const LumeoShell: React.FC = () => {
   const idleModRef = React.useRef<typeof import('../engine/performance/idleWork') | null>(null);
 
   React.useEffect(() => {
-    // Safety fallback in case splash overlay layout callback isn't fired within 350ms
+    // Safety fallback only if splash overlay doesn't signal ready within 1.2s
     const splashSafety = setTimeout(() => {
       BootSplash.hide({fade: false}).catch(() => {});
-    }, 350);
+    }, 1200);
     void import('./navigationBridge').then(m => {
       m.registerProviderNavigator(() => navRef.navigate('ProviderManager'));
     });
@@ -448,14 +448,12 @@ const LumeoShell: React.FC = () => {
           }}
           onFinish={() => {
             setShowSplash(false);
-            // Defer non-critical background loops until splash has cleanly exited for 60fps launch
             setTimeout(() => {
-              extensionManager.startAutoUpdateLoop();
               void checkFollowedShowsForUpdates(false);
               if (ADS_ENABLED) {
                 mobileAds().initialize().catch(() => {});
               }
-            }, 120);
+            }, 150);
           }}
         />
       ) : null}
@@ -466,10 +464,10 @@ const LumeoShell: React.FC = () => {
 export default function LumeoApp() {
   useEffect(() => {
     appAnalytics.init();
-    // Stagger network preload & proxy bringup slightly so frame-0 splash logo animation stays at 60fps
+    // Stagger network preload & proxy bringup slightly so splash renders frame 0 smoothly, while auto-updating providers right on app open
     const preloadTimer = setTimeout(() => {
       void import('../engine/home/homePreloadService').then(m => m.startInitialHomePreload());
-    }, 240);
+    }, 200);
     const networkTimer = setTimeout(() => {
       void (async () => {
         await syncDohSettings();
@@ -478,8 +476,9 @@ export default function LumeoApp() {
         } else {
           await syncByeDpiSettings();
         }
+        extensionManager.startAutoUpdateLoop();
       })();
-    }, 320);
+    }, 280);
     const unsubNet = useDownloadStore.getState().initNetworkWatcher();
     return () => {
       clearTimeout(preloadTimer);
