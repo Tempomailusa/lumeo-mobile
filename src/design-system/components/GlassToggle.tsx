@@ -14,9 +14,10 @@ import {useLumeoTheme} from '../ThemeProvider';
 interface GlassToggleProps {
   value: boolean;
   onValueChange: (next: boolean) => void;
+  disabled?: boolean;
 }
 
-export const GlassToggle: React.FC<GlassToggleProps> = ({value, onValueChange}) => {
+export const GlassToggle: React.FC<GlassToggleProps> = ({value, onValueChange, disabled}) => {
   const theme = useLumeoTheme();
   const progress = useSharedValue(value ? 1 : 0);
 
@@ -49,9 +50,12 @@ export const GlassToggle: React.FC<GlassToggleProps> = ({value, onValueChange}) 
   return (
     <Pressable
       hitSlop={8}
+      disabled={disabled}
+      style={{opacity: disabled ? 0.48 : 1}}
       accessibilityRole="switch"
-      accessibilityState={{checked: value}}
+      accessibilityState={{checked: value, disabled: Boolean(disabled)}}
       onPress={() => {
+        if (disabled) return;
         if (settingsStorage.isHapticEnabled()) {
           ReactNativeHapticFeedback.trigger('selection', {
             enableVibrateFallback: true,

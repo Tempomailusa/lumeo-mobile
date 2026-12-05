@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
-import {StatusBar} from 'react-native';
+import {StatusBar, Text, View} from 'react-native';
+import {Bookmark, Download, Home, Radio, Search, Settings} from 'lucide-react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import {
@@ -25,16 +26,17 @@ import {ToastHost} from '../design-system/components/ToastHost';
 import {appAnalytics} from '../engine/analytics/appAnalytics';
 import {useDownloadStore} from '../engine/downloader/downloadStore';
 import {checkFollowedShowsForUpdates} from '../engine/library/followedCheckService';
-import {syncByeDpiSettings} from '../engine/network/byeDpiService';
-import {syncDohSettings} from '../engine/network/dohService';
-import {syncWarpSettings} from '../engine/network/warpService';
+import {initializeNetworkStack} from '../engine/network/networkReady';
 import {useMiniPlayerStore} from '../engine/player/playbackPrefsStore';
 import {extensionManager} from '../engine/providers/extensionManager';
-import type {EpisodeLink, Post} from '../engine/providers/types';
+import type {EpisodeLink, Post, Stream} from '../engine/providers/types';
 import {SandboxHost} from '../engine/sandbox/SandboxHost';
 import {WafModal} from '../engine/sandbox/WafModal';
 import {settingsStorage} from '../engine/storage/settingsStore';
+import {isTV} from '../engine/utils/isTv';
 import {ADS_ENABLED} from '../features/ads/adManager';
+import {AnimatedPressable} from '../design-system/components/AnimatedPressable';
+import {LiveTvScreen} from '../features/livetv/LiveTvScreen';
 
 import {TitleDetailScreen} from '../features/details/TitleDetailScreen';
 import {DownloadsScreen} from '../features/downloads/DownloadsScreen';
@@ -56,6 +58,7 @@ type RootStackParamList = {
   Tabs: undefined;
   CatalogGrid: {title: string; filter: string; provider: string; posts?: Post[]};
   TitleDetail: {link: string; provider: string; poster?: string; title?: string};
+  LiveTv: undefined;
   ProviderManager: undefined;
   DownloadSettings: undefined;
   Player: {
@@ -66,6 +69,8 @@ type RootStackParamList = {
     episodeTitle?: string;
     poster?: string;
     type: string;
+    isLive?: boolean;
+    directStream?: Stream;
     allEpisodes?: EpisodeLink[];
     initialPosition?: number;
   };
@@ -139,96 +144,149 @@ interface TabsNavigatorProps {
 const TabsNavigator: React.FC<TabsNavigatorProps> = React.memo(
   ({searchSeed, onOpenTitle, onOpenSources, onOpenProfiles, onSearchTitle}) => {
     const theme = useLumeoTheme();
+    const [tvTab, setTvTab] = useState<'HomeTab' | 'SearchTab' | 'LibraryTab' | 'DownloadsTab' | 'SettingsTab'>('HomeTab');
     const renderTabBar = useCallback(
-      (props: BottomTabBarProps) => <FloatingPillNav {...props} />,
+      (props: BottomTabBarProps) => (isTV ? null : <FloatingPillNav {...props} />),
       [],
     );
 
     return (
-      <>
-        <Tab.Navigator
-          tabBar={renderTabBar}
-          screenOptions={{
-            headerShown: false,
-            lazy: true,
-            freezeOnBlur: false,
-            animation: 'none',
-            sceneStyle: {backgroundColor: theme.bg},
-          }}>
-          <Tab.Screen name="HomeTab">
-            {() => (
-              <HomeScreen
-                onOpenTitle={onOpenTitle}
-                onOpenGrid={params => navRef.navigate('CatalogGrid', params)}
-                onOpenSources={onOpenSources}
-                onOpenProfiles={onOpenProfiles}
-                onOpenProviders={() => navRef.navigate('ProviderManager')}
-                onSearchTitle={onSearchTitle}
-                onPlayLocal={params => navRef.navigate('Player', params)}
-                onResume={entry =>
-                  navRef.navigate('Player', {
-                    infoLink: entry.link,
-                    episodeLink: entry.episodeLink || entry.link,
-                    provider: entry.provider,
-                    title: entry.title,
-                    episodeTitle: entry.episodeTitle,
-                    poster: entry.poster,
-                    type: entry.type || 'movie',
-                    initialPosition: entry.position,
-                  })
-                }
-              />
-            )}
-          </Tab.Screen>
-          <Tab.Screen name="SearchTab">
-            {() => <SearchScreen initialQuery={searchSeed} onOpenTitle={onOpenTitle} />}
-          </Tab.Screen>
-          <Tab.Screen name="LibraryTab">
-            {() => (
-              <LibraryScreen
-                onOpenTitle={onOpenTitle}
-                onBrowseHome={() => (navRef as any).navigate('Tabs', {screen: 'HomeTab'})}
-              />
-            )}
-          </Tab.Screen>
-          <Tab.Screen name="DownloadsTab">
-            {() => (
-              <DownloadsScreen
-                onOpenSettings={() => navRef.navigate('DownloadSettings')}
-                onPlayOffline={item => {
-                  const rawUri = item.filePath || '';
-                  const localUri =
-                    rawUri.startsWith('file://') || rawUri.startsWith('content://')
-                      ? rawUri
-                      : rawUri
-                        ? `file://${rawUri}`
-                        : item.link;
-                  const epTitle = item.seriesTitle
-                    ? item.title.replace(`${item.seriesTitle} - `, '')
-                    : undefined;
-                  navRef.navigate('Player', {
-                    infoLink: item.link,
-                    episodeLink: localUri,
-                    provider: 'local',
-                    title: item.seriesTitle || item.title,
-                    episodeTitle: epTitle,
-                    poster: item.poster,
-                    type: item.kind,
-                  });
-                }}
-              />
-            )}
-          </Tab.Screen>
-          <Tab.Screen name="SettingsTab">
-            {() => (
-              <SettingsStackNavigator
-                onOpenProviders={() => navRef.navigate('ProviderManager')}
-                onOpenDownloadSettings={() => navRef.navigate('DownloadSettings')}
-                onOpenProfiles={onOpenProfiles}
-              />
-            )}
-          </Tab.Screen>
-        </Tab.Navigator>
+      <View style={{flex: 1, flexDirection: isTV ? 'row' : 'column'}}>
+        {isTV ? (
+          <View
+            style={{
+              width: 94,
+              backgroundColor: theme.sheet,
+              borderRightWidth: 1,
+              borderColor: theme.border,
+              paddingVertical: 28,
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 14,
+            }}>
+            {[
+              {id: 'HomeTab' as const, label: 'Home', Icon: Home, action: () => {setTvTab('HomeTab'); (navRef as any).navigate('Tabs', {screen: 'HomeTab'});}},
+              {id: 'SearchTab' as const, label: 'Search', Icon: Search, action: () => {setTvTab('SearchTab'); (navRef as any).navigate('Tabs', {screen: 'SearchTab'});}},
+              {id: 'LiveTv' as const, label: 'Live TV', Icon: Radio, action: () => navRef.navigate('LiveTv')},
+              {id: 'LibraryTab' as const, label: 'Library', Icon: Bookmark, action: () => {setTvTab('LibraryTab'); (navRef as any).navigate('Tabs', {screen: 'LibraryTab'});}},
+              {id: 'DownloadsTab' as const, label: 'Downloads', Icon: Download, action: () => {setTvTab('DownloadsTab'); (navRef as any).navigate('Tabs', {screen: 'DownloadsTab'});}},
+              {id: 'SettingsTab' as const, label: 'Settings', Icon: Settings, action: () => {setTvTab('SettingsTab'); (navRef as any).navigate('Tabs', {screen: 'SettingsTab'});}},
+            ].map((item, idx) => {
+              const active = tvTab === item.id;
+              return (
+                <AnimatedPressable
+                  key={item.id}
+                  hasTVPreferredFocus={idx === 0}
+                  onPress={item.action}
+                  style={{
+                    width: 74,
+                    paddingVertical: 10,
+                    borderRadius: 16,
+                    backgroundColor: active ? theme.amberEnd : theme.glass,
+                    alignItems: 'center',
+                    gap: 4,
+                  }}>
+                  <item.Icon size={20} color={active ? theme.amberInk : theme.text} />
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      color: active ? theme.amberInk : theme.muted,
+                      fontSize: 10.5,
+                      fontWeight: '700',
+                    }}>
+                    {item.label}
+                  </Text>
+                </AnimatedPressable>
+              );
+            })}
+          </View>
+        ) : null}
+        <View style={{flex: 1}}>
+          <Tab.Navigator
+            tabBar={renderTabBar}
+            screenOptions={{
+              headerShown: false,
+              lazy: true,
+              freezeOnBlur: false,
+              animation: 'none',
+              sceneStyle: {backgroundColor: theme.bg},
+            }}>
+            <Tab.Screen name="HomeTab">
+              {() => (
+                <HomeScreen
+                  onOpenTitle={onOpenTitle}
+                  onOpenGrid={params => navRef.navigate('CatalogGrid', params)}
+                  onOpenSources={onOpenSources}
+                  onOpenProfiles={onOpenProfiles}
+                  onOpenProviders={() => navRef.navigate('ProviderManager')}
+                  onOpenLiveTv={() => navRef.navigate('LiveTv')}
+                  onSearchTitle={onSearchTitle}
+                  onPlayLocal={params => navRef.navigate('Player', params)}
+                  onResume={entry =>
+                    navRef.navigate('Player', {
+                      infoLink: entry.link,
+                      episodeLink: entry.episodeLink || entry.link,
+                      provider: entry.provider,
+                      title: entry.title,
+                      episodeTitle: entry.episodeTitle,
+                      poster: entry.poster,
+                      type: entry.type || 'movie',
+                      initialPosition: entry.position,
+                    })
+                  }
+                />
+              )}
+            </Tab.Screen>
+            <Tab.Screen name="SearchTab">
+              {() => <SearchScreen initialQuery={searchSeed} onOpenTitle={onOpenTitle} />}
+            </Tab.Screen>
+            <Tab.Screen name="LibraryTab">
+              {() => (
+                <LibraryScreen
+                  onOpenTitle={onOpenTitle}
+                  onBrowseHome={() => (navRef as any).navigate('Tabs', {screen: 'HomeTab'})}
+                />
+              )}
+            </Tab.Screen>
+            <Tab.Screen name="DownloadsTab">
+              {() => (
+                <DownloadsScreen
+                  onOpenSettings={() => navRef.navigate('DownloadSettings')}
+                  onPlayOffline={item => {
+                    const rawUri = item.filePath || '';
+                    const localUri =
+                      rawUri.startsWith('file://') || rawUri.startsWith('content://')
+                        ? rawUri
+                        : rawUri
+                          ? `file://${rawUri}`
+                          : item.link;
+                    const epTitle = item.seriesTitle
+                      ? item.title.replace(`${item.seriesTitle} - `, '')
+                      : undefined;
+                    navRef.navigate('Player', {
+                      infoLink: item.link,
+                      episodeLink: localUri,
+                      provider: 'local',
+                      title: item.seriesTitle || item.title,
+                      episodeTitle: epTitle,
+                      poster: item.poster,
+                      type: item.kind,
+                    });
+                  }}
+                />
+              )}
+            </Tab.Screen>
+            <Tab.Screen name="SettingsTab" options={{lazy: false}}>
+              {() => (
+                <SettingsStackNavigator
+                  onOpenProviders={() => navRef.navigate('ProviderManager')}
+                  onOpenDownloadSettings={() => navRef.navigate('DownloadSettings')}
+                  onOpenProfiles={onOpenProfiles}
+                />
+              )}
+            </Tab.Screen>
+          </Tab.Navigator>
+        </View>
 
         <MiniPlayerBar
           onExpand={() => {
@@ -248,7 +306,7 @@ const TabsNavigator: React.FC<TabsNavigatorProps> = React.memo(
             });
           }}
         />
-      </>
+      </View>
     );
   },
 );
@@ -426,6 +484,20 @@ const LumeoShell: React.FC = () => {
               />
             )}
           </RootStack.Screen>
+          <RootStack.Screen name="LiveTv">
+            {({navigation}) => (
+              <LiveTvScreen
+                onBack={() => navigation.goBack()}
+                onOpenSettings={() =>
+                  (navigation as any).navigate('Tabs', {
+                    screen: 'SettingsTab',
+                    params: {screen: 'SettingsSub', params: {page: 'livetv'}},
+                  })
+                }
+                onWatchChannel={params => navigation.navigate('Player', params)}
+              />
+            )}
+          </RootStack.Screen>
           <RootStack.Screen name="ProviderManager">
             {({navigation}) => <ProviderManagerScreen onBack={() => navigation.goBack()} />}
           </RootStack.Screen>
@@ -495,25 +567,17 @@ const LumeoShell: React.FC = () => {
 export default function LumeoApp() {
   useEffect(() => {
     appAnalytics.init();
-    // Kick off Home preload & provider auto-update right on launch (native splash keeps frame 0 silky smooth)
+    // Initialize DoH + WARP/ByeDPI immediately so cold-start preloads never leak via ISP DNS
+    const networkReady = initializeNetworkStack();
     const preloadTimer = setTimeout(() => {
       void import('../engine/home/homePreloadService').then(m => m.startInitialHomePreload());
-    }, 40);
-    const networkTimer = setTimeout(() => {
-      void (async () => {
-        await syncDohSettings();
-        if (settingsStorage.isWarpEnabled()) {
-          await syncWarpSettings();
-        } else {
-          await syncByeDpiSettings();
-        }
-        extensionManager.startAutoUpdateLoop();
-      })();
-    }, 80);
+    }, 20);
+    void networkReady.finally(() => {
+      extensionManager.startAutoUpdateLoop();
+    });
     const unsubNet = useDownloadStore.getState().initNetworkWatcher();
     return () => {
       clearTimeout(preloadTimer);
-      clearTimeout(networkTimer);
       extensionManager.stopAutoUpdateLoop();
       unsubNet();
     };

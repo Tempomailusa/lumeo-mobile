@@ -1,29 +1,54 @@
-import {NativeModules, Platform} from 'react-native';
+import {NativeModules, Platform, ToastAndroid} from 'react-native';
 import {settingsStorage} from '../storage/settingsStore';
+import {runWithNetworkLock} from './networkReady';
 
 const {WarpModule, ByeDpiModule} = NativeModules;
 
-export const isWarpSupported = () =>
+export interface WarpStatus {
+  running: boolean;
+  port?: number;
+  transport?: string;
+}
+
+export const isWarpSupported = (): boolean =>
   Platform.OS === 'android' && Boolean(WarpModule);
 
-export const toggleWarp = async (
-  enabled: boolean,
-): Promise<{running: boolean; port?: number}> => {
-  settingsStorage.setWarpEnabled(enabled);
+export const getWarpStatus = async (): Promise<WarpStatus> => {
   if (!isWarpSupported()) return {running: false};
-  if (enabled) {
-    settingsStorage.setByeDpiEnabled(false);
-    await ByeDpiModule?.stopByeDpi?.().catch(() => {});
-    return WarpModule.startWarp();
-  }
-  return WarpModule.stopWarp();
+  return WarpModule.getStatus();
 };
+
+export const toggleWarp = (enabled: boolean): Promise<WarpStatus> =>
+  runWithNetworkLock(async () => {
+    settingsStorage.setWarpEnabled(enabled);
+    if (!isWarpSupported()) return {running: false};
+    if (enabled) {
+      settingsStorage.setByeDpiEnabled(false);
+      await ByeDpiModule?.stopByeDpi?.().catch(() => {});
+      try {
+        return await WarpModule.startWarp();
+      } catch (err) {
+        settingsStorage.setWarpEnabled(false);
+        throw err;
+      }
+    }
+    return WarpModule.stopWarp();
+  });
 
 export const syncWarpSettings = async (): Promise<void> => {
   if (!isWarpSupported()) return;
-  if (settingsStorage.isWarpEnabled()) {
-    await WarpModule.startWarp().catch(() => {});
-  } else {
-    await WarpModule.stopWarp().catch(() => {});
-  }
+  await runWithNetworkLock(async () => {
+    if (settingsStorage.isWarpEnabled()) {
+      settingsStorage.setByeDpiEnabled(false);
+      await ByeDpiModule?.stopByeDpi?.().catch(() => {});
+      try {
+        await WarpModule.startWarp();
+      } catch (e) {
+        console.warn('[Lumeo WARP] Startup warning:', e);
+        ToastAndroid.show('Failed to start WARP.', ToastAndroid.SHORT);
+      }
+    } else {
+      await WarpModule.stopWarp().catch(() => {});
+    }
+  });
 };

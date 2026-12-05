@@ -1,11 +1,13 @@
 import {Linking} from 'react-native';
 import {create} from 'zustand';
+import {providerAuthor} from '../providers/providerScope';
 import type {OpenWebViewOptions, OpenWebViewResult} from '../providers/types';
 import {settingsStorage} from '../storage/settingsStore';
 
 export interface WafChallengeRequest {
   id: number;
   url: string;
+  author: string;
   options?: OpenWebViewOptions;
   resolve: (result: OpenWebViewResult) => void;
   reject: (err: Error) => void;
@@ -38,6 +40,7 @@ let nextId = 1;
 export const openWebView = (
   url: string,
   options?: OpenWebViewOptions,
+  author?: string,
 ): Promise<OpenWebViewResult> =>
   new Promise((resolve, reject) => {
     if (settingsStorage.isSkipWebView()) {
@@ -48,6 +51,7 @@ export const openWebView = (
     useWafStore.getState().enqueue({
       id: nextId++,
       url,
+      author: providerAuthor(author),
       options,
       resolve,
       reject,

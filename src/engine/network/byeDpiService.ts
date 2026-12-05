@@ -1,5 +1,6 @@
 import {NativeModules, Platform} from 'react-native';
 import {settingsStorage} from '../storage/settingsStore';
+import {runWithNetworkLock} from './networkReady';
 
 const {ByeDpiModule, WarpModule} = NativeModules;
 
@@ -32,31 +33,59 @@ export const BYEDPI_PRESETS = [
   },
 ] as const;
 
-export const isByeDpiSupported = () =>
+export interface ByeDpiStatus {
+  running: boolean;
+  port?: number;
+}
+
+export const isByeDpiSupported = (): boolean =>
   Platform.OS === 'android' && Boolean(ByeDpiModule);
 
-export const toggleByeDpi = async (
-  enabled: boolean,
-  customArgs?: string,
-): Promise<{running: boolean; port?: number}> => {
-  settingsStorage.setByeDpiEnabled(enabled);
+export const getByeDpiStatus = async (): Promise<ByeDpiStatus> => {
   if (!isByeDpiSupported()) return {running: false};
-  if (enabled) {
-    settingsStorage.setWarpEnabled(false);
-    await WarpModule?.stopWarp?.().catch(() => {});
+  return ByeDpiModule.getStatus();
+};
+
+export const restartByeDpi = (customArgs?: string): Promise<ByeDpiStatus> =>
+  runWithNetworkLock(async () => {
+    if (!isByeDpiSupported()) return {running: false};
+    await ByeDpiModule.stopByeDpi().catch(() => {});
     const args = customArgs ?? settingsStorage.getByeDpiArgs();
     return ByeDpiModule.startByeDpi(args || DEFAULT_BYEDPI_ARGS);
-  }
-  return ByeDpiModule.stopByeDpi();
-};
+  });
+
+export const toggleByeDpi = (
+  enabled: boolean,
+  customArgs?: string,
+): Promise<ByeDpiStatus> =>
+  runWithNetworkLock(async () => {
+    settingsStorage.setByeDpiEnabled(enabled);
+    if (!isByeDpiSupported()) return {running: false};
+    if (enabled) {
+      settingsStorage.setWarpEnabled(false);
+      await WarpModule?.stopWarp?.().catch(() => {});
+      const args = customArgs ?? settingsStorage.getByeDpiArgs();
+      try {
+        return await ByeDpiModule.startByeDpi(args || DEFAULT_BYEDPI_ARGS);
+      } catch (err) {
+        settingsStorage.setByeDpiEnabled(false);
+        throw err;
+      }
+    }
+    return ByeDpiModule.stopByeDpi();
+  });
 
 export const syncByeDpiSettings = async (): Promise<void> => {
   if (!isByeDpiSupported()) return;
-  if (settingsStorage.isByeDpiEnabled()) {
-    await ByeDpiModule.startByeDpi(
-      settingsStorage.getByeDpiArgs() || DEFAULT_BYEDPI_ARGS,
-    ).catch(() => {});
-  } else {
-    await ByeDpiModule.stopByeDpi().catch(() => {});
-  }
+  await runWithNetworkLock(async () => {
+    if (settingsStorage.isByeDpiEnabled()) {
+      settingsStorage.setWarpEnabled(false);
+      await WarpModule?.stopWarp?.().catch(() => {});
+      await ByeDpiModule.startByeDpi(
+        settingsStorage.getByeDpiArgs() || DEFAULT_BYEDPI_ARGS,
+      ).catch(() => {});
+    } else {
+      await ByeDpiModule.stopByeDpi().catch(() => {});
+    }
+  });
 };

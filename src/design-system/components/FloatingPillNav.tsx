@@ -285,11 +285,7 @@ export const FloatingPillNav: React.FC<BottomTabBarProps> = React.memo(
                   });
                   if (!isRealFocused && !event.defaultPrevented) {
                     setOptimisticKey(route.key);
-                    requestAnimationFrame(() => {
-                      React.startTransition(() => {
-                        navigation.navigate(route.name);
-                      });
-                    });
+                    navigation.navigate(route.name);
                   }
                 }}
               />

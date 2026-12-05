@@ -102,7 +102,10 @@ export class DomainRateLimiter {
     }, delay);
   }
 
-  async acquire(host: string): Promise<() => void> {
+  async acquire(host: string, signal?: AbortSignal): Promise<() => void> {
+    if (signal?.aborted) {
+      throw new Error('Provider request aborted');
+    }
     const key = this.getBucketKey(host);
     const state = this.getHost(key);
     this.refill(state, Date.now());
@@ -114,9 +117,18 @@ export class DomainRateLimiter {
       }
       await new Promise<void>((resolve, reject) => {
         let settled = false;
+        const onAbort = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          const idx = state.queue.indexOf(release);
+          if (idx >= 0) state.queue.splice(idx, 1);
+          reject(new Error('Provider request aborted'));
+        };
         const timer = setTimeout(() => {
           if (settled) return;
           settled = true;
+          signal?.removeEventListener('abort', onAbort);
           const idx = state.queue.indexOf(release);
           if (idx >= 0) state.queue.splice(idx, 1);
           reject(new Error(`Rate limit wait exceeded for ${key}`));
@@ -126,8 +138,10 @@ export class DomainRateLimiter {
           if (settled) return;
           settled = true;
           clearTimeout(timer);
+          signal?.removeEventListener('abort', onAbort);
           resolve();
         }
+        signal?.addEventListener('abort', onAbort, {once: true});
         state.queue.push(release);
         this.schedulePump(true);
       });

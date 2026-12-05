@@ -58,6 +58,7 @@ export const handleProviderRpc = async (
       const result = await openWebView(
         url.toString(),
         (args?.options ?? undefined) as OpenWebViewOptions | undefined,
+        author,
       );
       if (result.cookieMap && Object.keys(result.cookieMap).length > 0) {
         storeJarCookies(

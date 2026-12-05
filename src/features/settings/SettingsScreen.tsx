@@ -48,6 +48,7 @@ import {
   Star,
   Subtitles,
   Trash2,
+  Tv,
   UserCheck,
   X,
 } from 'lucide-react-native';
@@ -68,9 +69,16 @@ import {checkFollowedShowsForUpdates} from '../../engine/library/followedCheckSe
 import {useI18nStore, useT} from '../../engine/i18n/i18nStore';
 import {getLanguageMeta, SUPPORTED_LANGUAGES} from '../../engine/i18n/languages';
 import {useLibraryStore} from '../../engine/library/libraryStore';
-import {toggleByeDpi} from '../../engine/network/byeDpiService';
+import {clearLiveTvCache} from '../../engine/livetv/liveTvService';
+import {
+  BYEDPI_PRESETS,
+  DEFAULT_BYEDPI_ARGS,
+  getByeDpiStatus,
+  restartByeDpi,
+  toggleByeDpi,
+} from '../../engine/network/byeDpiService';
 import {DOH_PRESETS, setDohPreset} from '../../engine/network/dohService';
-import {toggleWarp} from '../../engine/network/warpService';
+import {getWarpStatus, toggleWarp} from '../../engine/network/warpService';
 import {useProviderStore} from '../../engine/providers/activeProviderStore';
 import {appStorage, cacheStorage} from '../../engine/storage/mmkv';
 import {useProfilesStore} from '../../engine/storage/profilesStore';
@@ -88,6 +96,7 @@ export type SettingsSubPage =
   | 'player'
   | 'player_controls'
   | 'subtitles'
+  | 'livetv'
   | 'preferences'
   | 'followed'
   | 'providers_toggle'
@@ -122,6 +131,33 @@ const SUB_OPTIONS = [
   {label: 'Telugu', value: 'te'},
   {label: 'Japanese', value: 'ja'},
   {label: 'Spanish', value: 'es'},
+];
+
+const LIVE_TV_COUNTRIES = [
+  {label: 'India (IN)', value: 'in'},
+  {label: 'United States (US)', value: 'us'},
+  {label: 'United Kingdom (UK)', value: 'gb'},
+  {label: 'Canada (CA)', value: 'ca'},
+  {label: 'Australia (AU)', value: 'au'},
+  {label: 'UAE (AE)', value: 'ae'},
+  {label: 'Japan (JP)', value: 'jp'},
+  {label: 'South Korea (KR)', value: 'kr'},
+  {label: 'Germany (DE)', value: 'de'},
+  {label: 'France (FR)', value: 'fr'},
+  {label: 'Global Featured', value: 'all'},
+];
+
+const LIVE_TV_CATEGORIES = [
+  {label: 'All Channels', value: 'all'},
+  {label: 'News', value: 'news'},
+  {label: 'Sports', value: 'sports'},
+  {label: 'Movies', value: 'movies'},
+  {label: 'Entertainment', value: 'entertainment'},
+  {label: 'Music', value: 'music'},
+  {label: 'Kids', value: 'kids'},
+  {label: 'Documentary', value: 'documentary'},
+  {label: 'Comedy', value: 'comedy'},
+  {label: 'Science', value: 'science'},
 ];
 
 const DOH_OPTIONS = (Object.keys(DOH_PRESETS) as DohPreset[]).map(k => ({
@@ -236,7 +272,23 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   // Network states
   const [warp, setWarp] = useState(() => settingsStorage.isWarpEnabled());
   const [byedpi, setByedpi] = useState(() => settingsStorage.isByeDpiEnabled());
+  const [netBusy, setNetBusy] = useState<'warp' | 'byedpi' | null>(null);
+  const [warpStatusLabel, setWarpStatusLabel] = useState<string>('');
+  const [byeDpiStatusLabel, setByeDpiStatusLabel] = useState<string>('');
   const [doh, setDoh] = useState<DohPreset>(() => settingsStorage.getDohPreset());
+
+  React.useEffect(() => {
+    void getWarpStatus()
+      .then(s => {
+        if (s.running && s.port) setWarpStatusLabel(`Connected · Port ${s.port}`);
+      })
+      .catch(() => {});
+    void getByeDpiStatus()
+      .then(s => {
+        if (s.running && s.port) setByeDpiStatusLabel(`Connected · Port ${s.port}`);
+      })
+      .catch(() => {});
+  }, []);
 
   // Appearance & UI prefs
   const [showCw, setShowCw] = useState(() => settingsStorage.isShowContinueWatching());
@@ -290,8 +342,17 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [checkingFollow, setCheckingFollow] = useState(false);
   const [syncCode, setSyncCode] = useState(() => settingsStorage.getDesktopSyncCode());
 
+  // Live TV (IPTV) states
+  const [liveCountry, setLiveCountry] = useState(() => settingsStorage.getLiveTvCountry());
+  const [liveCategory, setLiveCategory] = useState(() => settingsStorage.getLiveTvCategory());
+  const [liveHideNsfw, setLiveHideNsfw] = useState(() => settingsStorage.isLiveTvHideNsfw());
+  const [liveAutoFallback, setLiveAutoFallback] = useState(() => settingsStorage.isLiveTvAutoFallback());
+  const [livePlaylists, setLivePlaylists] = useState(() => settingsStorage.getLiveTvCustomPlaylists());
+  const [newPlaylistName, setNewPlaylistName] = useState('');
+  const [newPlaylistUrl, setNewPlaylistUrl] = useState('');
+
   // Popup pickers + dialogs
-  const [picker, setPicker] = useState<'audio' | 'sub' | 'doh' | 'fit' | 'speed' | 'seek' | 'edge' | 'follow' | 'buffer' | 'subfont' | null>(null);
+  const [picker, setPicker] = useState<'audio' | 'sub' | 'doh' | 'fit' | 'speed' | 'seek' | 'edge' | 'follow' | 'buffer' | 'subfont' | 'live_country' | 'live_category' | null>(null);
   const [showTmdbModal, setShowTmdbModal] = useState(false);
   const [tmdbInput, setTmdbInput] = useState(() => settingsStorage.getTmdbApiKey());
   const [showDpiArgsModal, setShowDpiArgsModal] = useState(false);
@@ -486,14 +547,43 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       <View style={iconBoxStyle}><Cloud size={18} color={theme.text} /></View>
                       <View style={{flex: 1}}>
                         <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('warpMode')}</Text>
-                        <Text style={{color: theme.muted, fontSize: 12}}>{t('warpModeSub')}</Text>
+                        <Text style={{color: theme.muted, fontSize: 12}}>
+                          {netBusy === 'warp'
+                            ? 'Connecting to Cloudflare WARP...'
+                            : warp && warpStatusLabel
+                              ? warpStatusLabel
+                              : t('warpModeSub')}
+                        </Text>
                       </View>
                       <GlassToggle
                         value={warp}
+                        disabled={Boolean(netBusy)}
                         onValueChange={async v => {
+                          if (netBusy) return;
+                          setNetBusy('warp');
                           setWarp(v);
-                          if (v) setByedpi(false);
-                          await toggleWarp(v);
+                          if (v) {
+                            setByedpi(false);
+                            setByeDpiStatusLabel('');
+                            showToast('Connecting to Cloudflare WARP...');
+                          }
+                          try {
+                            const res = await toggleWarp(v);
+                            if (v && res.running) {
+                              const modeTag = res.transport ? ` via ${res.transport}` : '';
+                              setWarpStatusLabel(`Connected${modeTag} · Port ${res.port}`);
+                              showToast(`WARP connected${modeTag}`);
+                            } else {
+                              setWarpStatusLabel('');
+                              if (!v) showToast('WARP disconnected');
+                            }
+                          } catch (e: any) {
+                            setWarp(false);
+                            setWarpStatusLabel('');
+                            showToast(e?.message || 'WARP failed to connect');
+                          } finally {
+                            setNetBusy(null);
+                          }
                         }}
                       />
                     </View>
@@ -505,14 +595,41 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                         <View style={iconBoxStyle}><Shield size={18} color={theme.text} /></View>
                         <View style={{flex: 1}}>
                           <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('antiDpiMode')}</Text>
-                          <Text style={{color: theme.muted, fontSize: 12}}>{t('antiDpiModeSub')}</Text>
+                          <Text style={{color: theme.muted, fontSize: 12}}>
+                            {netBusy === 'byedpi'
+                              ? 'Starting ByeDPI...'
+                              : byedpi && byeDpiStatusLabel
+                                ? byeDpiStatusLabel
+                                : t('antiDpiModeSub')}
+                          </Text>
                         </View>
                         <GlassToggle
                           value={byedpi}
+                          disabled={Boolean(netBusy)}
                           onValueChange={async v => {
+                            if (netBusy) return;
+                            setNetBusy('byedpi');
                             setByedpi(v);
-                            if (v) setWarp(false);
-                            await toggleByeDpi(v);
+                            if (v) {
+                              setWarp(false);
+                              setWarpStatusLabel('');
+                            }
+                            try {
+                              const res = await toggleByeDpi(v);
+                              if (v && res.running) {
+                                setByeDpiStatusLabel(`Active · Port ${res.port}`);
+                                showToast(`ByeDPI active (Port ${res.port})`);
+                              } else {
+                                setByeDpiStatusLabel('');
+                                if (!v) showToast('ByeDPI stopped');
+                              }
+                            } catch (e: any) {
+                              setByedpi(false);
+                              setByeDpiStatusLabel('');
+                              showToast(e?.message || 'ByeDPI failed to start');
+                            } finally {
+                              setNetBusy(null);
+                            }
                           }}
                         />
                       </View>
@@ -548,6 +665,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   {label: t('languageSettings'), sub: `${activeLangMeta.nativeName} (${activeLangMeta.name}) · ${t('languagesAvailable')}`, Icon: Globe, onPress: () => setSubPage('language')},
                   {label: t('appearance'), sub: `${mode === 'light' ? t('light') : mode === 'system' ? t('system') : t('dark')} · ${accentName}`, Icon: Palette, onPress: () => setSubPage('appearance')},
                   {label: t('playerSettings'), sub: t('playerSettingsSub'), Icon: Play, onPress: () => setSubPage('player')},
+                  {label: 'Live TV (IPTV)', sub: `${liveCountry.toUpperCase()} · iptv-org & Custom M3U`, Icon: Tv, onPress: () => setSubPage('livetv')},
                   {label: t('followedShows'), sub: `${followed.length} · ${t('followedShowsSub')}`, Icon: Bell, onPress: () => setSubPage('followed')},
                   {label: t('profilesPin'), sub: `${activeProfile.name}${activeProfile.isKids ? ` · ${t('kidsMode')}` : ''}`, Icon: UserCheck, onPress: onOpenProfiles},
                   {label: t('navDownloads'), sub: t('downloadsSub'), Icon: Download, onPress: onOpenDownloadSettings},
@@ -1133,6 +1251,176 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   </Pressable>
                 </View>
               </View>
+            </GlassSurface>
+          </Animated.View>
+        ) : subPage === 'livetv' ? (
+          <Animated.View entering={FadeInDown.duration(220)} style={{paddingTop: 10}}>
+            {renderHeader('Live TV (IPTV)', 'iptv-org GitHub & Custom M3U')}
+            <GlassSurface radius={26} style={{overflow: 'hidden', marginBottom: 16}}>
+              <AnimatedPressable
+                scaleTo={0.98}
+                onPress={() => setPicker('live_country')}
+                style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><Globe size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Default Region</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>
+                    {LIVE_TV_COUNTRIES.find(c => c.value === liveCountry)?.label || liveCountry.toUpperCase()}
+                  </Text>
+                </View>
+                <ChevronRight size={18} color={theme.muted} />
+              </AnimatedPressable>
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              <AnimatedPressable
+                scaleTo={0.98}
+                onPress={() => setPicker('live_category')}
+                style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><Tv size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Default Category</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>
+                    {LIVE_TV_CATEGORIES.find(c => c.value === liveCategory)?.label || liveCategory}
+                  </Text>
+                </View>
+                <ChevronRight size={18} color={theme.muted} />
+              </AnimatedPressable>
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><EyeOff size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Hide Adult / XXX Channels</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>Filter adult IPTV feeds automatically</Text>
+                </View>
+                <GlassToggle
+                  value={liveHideNsfw}
+                  onValueChange={v => {
+                    setLiveHideNsfw(v);
+                    settingsStorage.setLiveTvHideNsfw(v);
+                  }}
+                />
+              </View>
+              <View style={{height: 1, backgroundColor: theme.border, marginLeft: 66}} />
+              <View style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><RefreshCw size={18} color={theme.text} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Auto-Switch Offline Channels</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>Jump to next working stream if channel drops</Text>
+                </View>
+                <GlassToggle
+                  value={liveAutoFallback}
+                  onValueChange={v => {
+                    setLiveAutoFallback(v);
+                    settingsStorage.setLiveTvAutoFallback(v);
+                  }}
+                />
+              </View>
+            </GlassSurface>
+
+            <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginBottom: 8, marginLeft: 4}}>
+              Custom M3U / M3U8 Playlists
+            </Text>
+            <GlassSurface radius={26} style={{padding: 16, gap: 10, marginBottom: 16}}>
+              <TextInput
+                value={newPlaylistName}
+                onChangeText={setNewPlaylistName}
+                placeholder="Playlist Name (e.g. Sports HD)"
+                placeholderTextColor={theme.muted}
+                style={{
+                  height: 44,
+                  borderRadius: 14,
+                  paddingHorizontal: 12,
+                  backgroundColor: theme.glass,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                  color: theme.text,
+                  fontSize: 15,
+                }}
+              />
+              <TextInput
+                value={newPlaylistUrl}
+                onChangeText={setNewPlaylistUrl}
+                autoCapitalize="none"
+                placeholder="https://example.com/playlist.m3u8"
+                placeholderTextColor={theme.muted}
+                style={{
+                  height: 44,
+                  borderRadius: 14,
+                  paddingHorizontal: 12,
+                  backgroundColor: theme.glass,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                  color: theme.text,
+                  fontSize: 15,
+                }}
+              />
+              <AmberButton
+                label="Add Custom Playlist"
+                onPress={() => {
+                  const url = newPlaylistUrl.trim();
+                  const name = newPlaylistName.trim() || 'Custom IPTV';
+                  if (!/^https?:\/\//i.test(url)) {
+                    showToast('Enter a valid http(s) M3U URL');
+                    return;
+                  }
+                  const next = [
+                    ...livePlaylists,
+                    {id: `pl-${Date.now()}`, name, url, enabled: true},
+                  ];
+                  setLivePlaylists(next);
+                  settingsStorage.setLiveTvCustomPlaylists(next);
+                  setNewPlaylistName('');
+                  setNewPlaylistUrl('');
+                  clearLiveTvCache();
+                  showToast('Playlist added');
+                }}
+              />
+              {livePlaylists.map(pl => (
+                <View
+                  key={pl.id}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    paddingTop: 8,
+                    borderTopWidth: 1,
+                    borderColor: theme.border,
+                  }}>
+                  <View style={{flex: 1, paddingRight: 10}}>
+                    <Text numberOfLines={1} style={{color: theme.text, fontSize: 14, fontWeight: '700'}}>
+                      {pl.name}
+                    </Text>
+                    <Text numberOfLines={1} style={{color: theme.muted, fontSize: 11.5}}>
+                      {pl.url}
+                    </Text>
+                  </View>
+                  <Pressable
+                    onPress={() => {
+                      const next = livePlaylists.filter(x => x.id !== pl.id);
+                      setLivePlaylists(next);
+                      settingsStorage.setLiveTvCustomPlaylists(next);
+                      clearLiveTvCache();
+                      showToast('Playlist removed');
+                    }}>
+                    <Trash2 size={17} color="#EF4444" />
+                  </Pressable>
+                </View>
+              ))}
+            </GlassSurface>
+
+            <GlassSurface radius={26} style={{overflow: 'hidden', marginBottom: 16}}>
+              <AnimatedPressable
+                scaleTo={0.98}
+                onPress={() => {
+                  clearLiveTvCache();
+                  showToast('Live TV playlist cache cleared');
+                }}
+                style={{flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14}}>
+                <View style={iconBoxStyle}><Trash2 size={18} color={theme.amberEnd} /></View>
+                <View style={{flex: 1}}>
+                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Clear Live TV Cache</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>Force fresh fetch from iptv-org on next open</Text>
+                </View>
+              </AnimatedPressable>
             </GlassSurface>
           </Animated.View>
         ) : subPage === 'preferences' ? (
@@ -1980,6 +2268,32 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       />
 
       <RadioPickerSheet
+        visible={picker === 'live_country'}
+        title="Default Live TV Region"
+        options={LIVE_TV_COUNTRIES}
+        selectedValue={liveCountry}
+        onSelect={v => {
+          const val = String(v);
+          setLiveCountry(val);
+          settingsStorage.setLiveTvCountry(val);
+        }}
+        onClose={() => setPicker(null)}
+      />
+
+      <RadioPickerSheet
+        visible={picker === 'live_category'}
+        title="Default Live TV Category"
+        options={LIVE_TV_CATEGORIES}
+        selectedValue={liveCategory}
+        onSelect={v => {
+          const val = String(v);
+          setLiveCategory(val);
+          settingsStorage.setLiveTvCategory(val);
+        }}
+        onClose={() => setPicker(null)}
+      />
+
+      <RadioPickerSheet
         visible={picker === 'subfont'}
         title={t('fontFamily')}
         options={SUB_FONT_OPTIONS}
@@ -2156,11 +2470,33 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     <X size={20} color={theme.text} />
                   </Pressable>
                 </View>
+                <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8}}>
+                  {BYEDPI_PRESETS.map(p => {
+                    const active = (dpiArgsInput.trim() || DEFAULT_BYEDPI_ARGS) === p.args;
+                    return (
+                      <Pressable
+                        key={p.id}
+                        onPress={() => setDpiArgsInput(p.args)}
+                        style={{
+                          paddingHorizontal: 12,
+                          paddingVertical: 7,
+                          borderRadius: 12,
+                          backgroundColor: active ? theme.amberEnd : theme.glass,
+                          borderWidth: 1,
+                          borderColor: active ? 'transparent' : theme.border,
+                        }}>
+                        <Text style={{color: active ? theme.amberInk : theme.text, fontSize: 12, fontWeight: '700'}}>
+                          {p.name}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
                 <TextInput
                   value={dpiArgsInput}
                   onChangeText={setDpiArgsInput}
                   autoCapitalize="none"
-                  placeholder="--split 1 --disorder 1 --auto=torst"
+                  placeholder={DEFAULT_BYEDPI_ARGS}
                   placeholderTextColor={theme.muted}
                   style={{
                     height: 48,
@@ -2175,13 +2511,24 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 />
                 <AmberButton
                   label="Apply Arguments"
-                  onPress={() => {
-                    const val = dpiArgsInput.trim() || '--split 1 --disorder 1 --auto=torst';
+                  onPress={async () => {
+                    const val = dpiArgsInput.trim() || DEFAULT_BYEDPI_ARGS;
                     setDpiArgsInput(val);
                     settingsStorage.setByeDpiArgs(val);
                     setShowDpiArgsModal(false);
-                    if (byedpi) void toggleByeDpi(true);
-                    showToast('AntiDPI arguments updated');
+                    if (byedpi) {
+                      try {
+                        const res = await restartByeDpi(val);
+                        if (res.running && res.port) {
+                          setByeDpiStatusLabel(`Active · Port ${res.port}`);
+                        }
+                        showToast('ByeDPI restarted with updated arguments');
+                      } catch (e: any) {
+                        showToast(e?.message || 'Failed to restart ByeDPI');
+                      }
+                    } else {
+                      showToast('AntiDPI arguments saved');
+                    }
                   }}
                 />
               </GlassSurface>

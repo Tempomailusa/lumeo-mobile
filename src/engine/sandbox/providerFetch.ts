@@ -1,5 +1,6 @@
 import {NativeModules, Platform} from 'react-native';
 import axios, {type AxiosRequestConfig} from 'axios';
+import {waitForNetworkReady} from '../network/networkReady';
 import {commonHeaders} from '../providers/headers';
 import {
   buildRequestCookieHeader,
@@ -91,7 +92,9 @@ export const providerFetch = async (
 ): Promise<SerializedResponse> => {
   throwIfAborted(signal);
   const url = validateProviderUrl(rawUrl);
-  const release = await providerRateLimiter.acquire(url.hostname);
+  await waitForNetworkReady(3000);
+  throwIfAborted(signal);
+  const release = await providerRateLimiter.acquire(url.hostname, signal);
   const abortController = new AbortController();
   const requestId = `provider-http-${++nextRequestId}`;
   const onAbort = () => {
@@ -217,6 +220,7 @@ export const providerFetch = async (
     }
 
     const isManualRedirect = request.redirect === 'manual';
+    let abortedEarly = false;
     const config: AxiosRequestConfig = {
       url: url.toString(),
       method: (request.method || 'GET').toUpperCase() as AxiosRequestConfig['method'],
@@ -226,10 +230,43 @@ export const providerFetch = async (
       timeout: REQUEST_TIMEOUT_MS,
       maxRedirects: isManualRedirect ? 0 : 5,
       signal: abortController.signal,
+      withCredentials: false,
       validateStatus: () => true,
       transformResponse: [],
+      onDownloadProgress: (progressEvent: any) => {
+        if (
+          (isManualRedirect && progressEvent.loaded > 0) ||
+          progressEvent.loaded > MAX_RESPONSE_BYTES ||
+          (progressEvent.total && progressEvent.total > MAX_RESPONSE_BYTES)
+        ) {
+          abortedEarly = true;
+          abortController.abort();
+        }
+      },
     };
-    const response = await axios.request(config);
+    let response: any;
+    try {
+      response = await axios.request(config);
+    } catch (err: any) {
+      throwIfAborted(signal);
+      if (
+        axios.isCancel(err) ||
+        err?.name === 'CanceledError' ||
+        err?.name === 'AbortError' ||
+        abortedEarly
+      ) {
+        abortedEarly = true;
+        response = err?.response || {
+          status: isManualRedirect ? 302 : 200,
+          statusText: isManualRedirect ? 'Found' : 'OK',
+          headers: {},
+          data: new Uint8Array(0),
+          request: err?.request,
+        };
+      } else {
+        throw err;
+      }
+    }
     throwIfAborted(signal);
     const finalUrl = (response.request?.responseURL as string | undefined) || url.toString();
     try {

@@ -27,6 +27,7 @@ import {
   MapPin,
   Play,
   Plus,
+  Radio,
   Sparkles,
   Star,
   User,
@@ -127,6 +128,7 @@ interface HomeScreenProps {
   onOpenSources: () => void;
   onOpenProfiles: () => void;
   onOpenProviders: () => void;
+  onOpenLiveTv?: () => void;
   onSearchTitle: (query: string) => void;
   onPlayLocal: (params: {
     infoLink: string;
@@ -144,6 +146,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenSources,
   onOpenProfiles,
   onOpenProviders,
+  onOpenLiveTv,
   onSearchTitle,
   onPlayLocal,
 }) => {
@@ -687,6 +690,25 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <GlassSurface
             radius={28}
             style={{flexDirection: 'row', gap: 4, padding: 4}}>
+            {onOpenLiveTv ? (
+              <AnimatedPressable
+                onPress={onOpenLiveTv}
+                scaleTo={0.94}
+                style={{
+                  height: 38,
+                  paddingHorizontal: 11,
+                  borderRadius: 19,
+                  backgroundColor: 'rgba(239, 68, 68, 0.16)',
+                  borderWidth: 1,
+                  borderColor: 'rgba(239, 68, 68, 0.35)',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 5,
+                }}>
+                <Radio size={14} color="#EF4444" />
+                <Text style={{color: theme.text, fontSize: 12, fontWeight: '800'}}>Live TV</Text>
+              </AnimatedPressable>
+            ) : null}
             <AnimatedPressable
               onPress={() => setShowCalendarModal(true)}
               scaleTo={0.92}

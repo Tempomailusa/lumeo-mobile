@@ -116,6 +116,8 @@ interface PlayerScreenProps {
   episodeTitle?: string;
   poster?: string;
   type: string;
+  isLive?: boolean;
+  directStream?: Stream;
   allEpisodes?: EpisodeLink[];
   initialPosition?: number;
   onMinimize: () => void;
@@ -187,6 +189,8 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
   episodeTitle,
   poster,
   type,
+  isLive = false,
+  directStream,
   allEpisodes = [],
   initialPosition = 0,
   onMinimize,
@@ -314,6 +318,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
   const resumePosRef = useRef(initialPosition);
   const failedServersRef = useRef<Set<number>>(new Set());
   const playbackRetryRef = useRef<PlaybackRetryState>(NO_PLAYBACK_RETRY);
+  const linkRefreshStreamRef = useRef<string | null>(null);
   const refreshedLinksRef = useRef(false);
   const streamAbortRef = useRef<AbortController | null>(null);
   const lastSavedSecRef = useRef<number>(-1);
@@ -398,10 +403,23 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
         failedServersRef.current = new Set();
         setFailedServers(new Set());
         playbackRetryRef.current = NO_PLAYBACK_RETRY;
+        linkRefreshStreamRef.current = null;
         refreshedLinksRef.current = false;
       }
 
       try {
+        if (directStream?.link || provider === 'livetv') {
+          const liveItem: Stream = directStream?.link
+            ? directStream
+            : {
+                server: `${title} · LIVE`,
+                link: episodeLink,
+                type: /\.mpd(\?|$)/i.test(episodeLink) ? 'mpd' : 'm3u8',
+                quality: 'Live',
+              };
+          setStreams([liveItem]);
+          return true;
+        }
         if (
           provider === 'local' ||
           episodeLink.startsWith('file://') ||
@@ -479,7 +497,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
         setPlaybackError(null);
         setStreams(finalStreams);
         if (isManualRefresh) {
-          setSelectedSrv(0);
+          setSelectedSrv(prev => (prev < finalStreams.length ? prev : 0));
           setReloadStartMs(
             resumePosRef.current > 2 ? Math.round(resumePosRef.current * 1000) : undefined,
           );
@@ -808,6 +826,36 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
         return;
       }
 
+      // 1b. If retry already ran and link likely expired, refresh provider links once before leaving server
+      if (
+        decision.state.retried &&
+        activeStream?.link &&
+        linkRefreshStreamRef.current !== activeStream.link &&
+        provider !== 'local' &&
+        !isLive
+      ) {
+        linkRefreshStreamRef.current = activeStream.link;
+        refreshedLinksRef.current = true;
+        showToast('Getting a new link...');
+        void loadStreamsFromSource(true).then(ok => {
+          if (ok) return;
+          const nextFallback = streams.findIndex((_, idx) => idx !== selectedSrv && !failedServersRef.current.has(idx));
+          if (nextFallback >= 0) {
+            setSelectedSrv(nextFallback);
+          } else {
+            setPlaybackError(
+              formatPlaybackErrorDetails(event, {
+                decoderMode,
+                streamTitle: activeStream?.server,
+                exhaustedServers: true,
+              }),
+            );
+            setControlsVisible(true);
+          }
+        });
+        return;
+      }
+
       // 2. Mark current server failed and advance to next working server
       const updatedFailed = new Set(failedServersRef.current);
       updatedFailed.add(selectedSrv);
@@ -824,8 +872,15 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
         return;
       }
 
-      // 3. If network error & links haven't been refreshed yet, refresh once from provider
-      if (isNetworkPlaybackError(event) && !refreshedLinksRef.current && provider !== 'local') {
+      // 3. If Live TV channel failed & auto-fallback is enabled, advance to next live channel
+      if (isLive && settingsStorage.isLiveTvAutoFallback() && nextEpisode) {
+        showToast(`Channel offline — switching to ${nextEpisode.title}`);
+        onSwitchEpisode(nextEpisode);
+        return;
+      }
+
+      // 4. If network error & links haven't been refreshed yet, refresh once from provider
+      if (isNetworkPlaybackError(event) && !refreshedLinksRef.current && provider !== 'local' && !isLive) {
         refreshedLinksRef.current = true;
         showToast('Refreshing stream links...');
         void loadStreamsFromSource(true);
@@ -842,7 +897,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
       );
       setControlsVisible(true);
     },
-    [activeStream?.link, activeStream?.server, decoderMode, loadStreamsFromSource, provider, selectedSrv, streams],
+    [activeStream?.link, activeStream?.server, decoderMode, isLive, loadStreamsFromSource, nextEpisode, onSwitchEpisode, provider, selectedSrv, streams],
   );
 
   const forwardBufferMB = useMemo(() => {

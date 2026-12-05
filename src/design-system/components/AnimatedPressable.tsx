@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useState} from 'react';
 import {Pressable, type PressableProps, type StyleProp, type ViewStyle} from 'react-native';
 import Animated, {
   Easing,
@@ -6,6 +6,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import {isTV} from '../../engine/utils/isTv';
 
 const AnimPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -18,8 +19,9 @@ interface AnimatedPressableProps extends Omit<PressableProps, 'style'> {
 }
 
 export const AnimatedPressable: React.FC<AnimatedPressableProps> = React.memo(
-  ({scaleTo = 0.96, style, children, onPressIn, onPressOut, ...rest}) => {
+  ({scaleTo = 0.96, style, children, onPressIn, onPressOut, onFocus, onBlur, ...rest}) => {
     const scale = useSharedValue(1);
+    const [tvFocused, setTvFocused] = useState(false);
 
     const animStyle = useAnimatedStyle(() => ({
       transform: [{scale: scale.value}],
@@ -32,10 +34,33 @@ export const AnimatedPressable: React.FC<AnimatedPressableProps> = React.memo(
           onPressIn?.(e);
         }}
         onPressOut={e => {
-          scale.value = withTiming(1, {duration: 150, easing: EASE_PRESS});
+          scale.value = withTiming(isTV && tvFocused ? 1.04 : 1, {duration: 150, easing: EASE_PRESS});
           onPressOut?.(e);
         }}
-        style={[animStyle, style]}
+        onFocus={e => {
+          if (isTV) {
+            setTvFocused(true);
+            scale.value = withTiming(1.04, {duration: 120, easing: EASE_PRESS});
+          }
+          onFocus?.(e);
+        }}
+        onBlur={e => {
+          if (isTV) {
+            setTvFocused(false);
+            scale.value = withTiming(1, {duration: 120, easing: EASE_PRESS});
+          }
+          onBlur?.(e);
+        }}
+        style={[
+          animStyle,
+          style,
+          isTV && tvFocused
+            ? {
+                borderWidth: 2,
+                borderColor: '#F59E0B',
+              }
+            : null,
+        ]}
         {...rest}>
         {children}
       </AnimPressable>

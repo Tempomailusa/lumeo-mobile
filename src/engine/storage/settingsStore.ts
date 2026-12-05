@@ -181,4 +181,25 @@ export const settingsStorage = {
   // Ads Rewarded Pass
   getAdFreeUntil: () => Number(appStorage.getString('lumeo.adFreeUntil') || '0'),
   setAdFreeUntil: (ts: number) => appStorage.setString('lumeo.adFreeUntil', String(ts)),
+
+  // Live TV (iptv-org & Custom M3U)
+  getLiveTvCountry: () => appStorage.getString('lumeo.liveTvCountry') || 'in',
+  setLiveTvCountry: (v: string) => appStorage.setString('lumeo.liveTvCountry', v),
+  getLiveTvCategory: () => appStorage.getString('lumeo.liveTvCategory') || 'all',
+  setLiveTvCategory: (v: string) => appStorage.setString('lumeo.liveTvCategory', v),
+  isLiveTvHideNsfw: () => appStorage.getBool('lumeo.liveTvHideNsfw', true),
+  setLiveTvHideNsfw: (v: boolean) => appStorage.setBool('lumeo.liveTvHideNsfw', v),
+  isLiveTvAutoFallback: () => appStorage.getBool('lumeo.liveTvAutoFallback', true),
+  setLiveTvAutoFallback: (v: boolean) => appStorage.setBool('lumeo.liveTvAutoFallback', v),
+  getLiveTvFavorites: (): string[] =>
+    appStorage.getJson<string[]>('lumeo.liveTvFavorites') || [],
+  setLiveTvFavorites: (ids: string[]) =>
+    appStorage.setJson('lumeo.liveTvFavorites', ids),
+  getLiveTvCustomPlaylists: (): Array<{id: string; name: string; url: string; enabled: boolean}> =>
+    appStorage.getJson<Array<{id: string; name: string; url: string; enabled: boolean}>>(
+      'lumeo.liveTvCustomPlaylists',
+    ) || [],
+  setLiveTvCustomPlaylists: (
+    list: Array<{id: string; name: string; url: string; enabled: boolean}>,
+  ) => appStorage.setJson('lumeo.liveTvCustomPlaylists', list),
 };

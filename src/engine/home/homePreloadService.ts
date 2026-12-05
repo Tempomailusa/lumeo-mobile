@@ -6,6 +6,7 @@ import {
   type PublicMetaItem,
 } from '../metadata/publicMetadata';
 import {useProviderStore} from '../providers/activeProviderStore';
+import {waitForNetworkReady} from '../network/networkReady';
 import {providerManager} from '../providers/providerManager';
 import type {Catalog, Post} from '../providers/types';
 import {cacheStorage} from '../storage/mmkv';
@@ -110,6 +111,7 @@ export async function prefetchProviderHome(
 
   const run = (async (): Promise<CachedProviderHome | null> => {
     try {
+      await waitForNetworkReady(3000);
       const {catalog} = await providerManager.getCatalog(providerValue);
       options?.onCatalogLoaded?.(catalog);
       const nextRows: Record<string, Post[]> = {};
