@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {Pressable, StyleSheet, useWindowDimensions, View} from 'react-native';
+import {Platform, Pressable, StyleSheet, useWindowDimensions, View} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Animated, {
   interpolate,
@@ -7,6 +7,7 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
+  withTiming,
 } from 'react-native-reanimated';
 import type {BottomTabBarProps} from '@react-navigation/bottom-tabs';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -16,6 +17,7 @@ import {useT} from '../../engine/i18n/i18nStore';
 import type {UiKey} from '../../engine/i18n/translations';
 import {settingsStorage} from '../../engine/storage/settingsStore';
 import {useLumeoTheme, useThemeStore} from '../ThemeProvider';
+import {NativeLiquidGlassView} from './NativeLiquidGlassView';
 
 const TAB_META: Record<
   string,
@@ -62,6 +64,7 @@ const AnimatedTabButton: React.FC<AnimatedTabButtonProps> = React.memo(
     immediate,
   }) => {
     const progress = useSharedValue(isFocused ? 1 : 0);
+    const pressScale = useSharedValue(1);
 
     useEffect(() => {
       const next = isFocused ? 1 : 0;
@@ -79,6 +82,7 @@ const AnimatedTabButton: React.FC<AnimatedTabButtonProps> = React.memo(
       return {
         width: interpolate(p, [0, 1], [SLOT_IDLE, expandedWidth]),
         backgroundColor: interpolateColor(p, [0, 1], [idleBg, activeBg]),
+        transform: [{scale: pressScale.value}],
       };
     }, [expandedWidth, idleBg, activeBg]);
 
@@ -110,6 +114,13 @@ const AnimatedTabButton: React.FC<AnimatedTabButtonProps> = React.memo(
           accessibilityRole="button"
           accessibilityLabel={label}
           accessibilityState={isFocused ? {selected: true} : {}}
+          hitSlop={4}
+          onPressIn={() => {
+            pressScale.value = withTiming(0.92, {duration: 45});
+          }}
+          onPressOut={() => {
+            pressScale.value = withSpring(1, LIQUID_NAV_SPRING);
+          }}
           onPress={onPress}
           style={{
             width: expandedWidth,
@@ -218,7 +229,12 @@ export const FloatingPillNav: React.FC<BottomTabBarProps> = React.memo(
     }, []);
 
     const isDark = theme.mode === 'dark';
-    const barBg = isDark ? 'rgba(20, 22, 29, 0.84)' : 'rgba(248, 250, 255, 0.86)';
+    const hasAndroidGlass = Platform.OS === 'android';
+    const barBg = hasAndroidGlass
+      ? 'transparent'
+      : isDark
+        ? 'rgba(20, 22, 29, 0.84)'
+        : 'rgba(248, 250, 255, 0.86)';
     const barBorder = isDark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(255, 255, 255, 0.92)';
     const tabIdleBg = isDark ? 'rgba(255, 255, 255, 0.085)' : 'rgba(17, 19, 25, 0.065)';
 
@@ -243,23 +259,43 @@ export const FloatingPillNav: React.FC<BottomTabBarProps> = React.memo(
             alignItems: 'center',
             gap: BAR_GAP,
             backgroundColor: barBg,
-            borderWidth: 1.25,
-            borderColor: barBorder,
+            borderWidth: hasAndroidGlass ? 0.75 : 1.25,
+            borderColor: hasAndroidGlass
+              ? isDark
+                ? 'rgba(255, 255, 255, 0.16)'
+                : 'rgba(255, 255, 255, 0.72)'
+              : barBorder,
             borderTopColor: isDark ? 'rgba(255, 255, 255, 0.44)' : 'rgba(255, 255, 255, 1)',
             overflow: 'hidden',
             shadowColor: '#000',
-            shadowOpacity: isDark ? 0.56 : 0.16,
+            shadowOpacity: hasAndroidGlass ? (isDark ? 0.24 : 0.08) : isDark ? 0.56 : 0.16,
             shadowRadius: 22,
             shadowOffset: {width: 0, height: 10},
-            elevation: 16,
+            elevation: hasAndroidGlass ? 3 : 16,
           }}>
-          {/* Apple iOS 26 Liquid Glass Meniscus Rim & Specular Light Catch */}
+          {/* Live Kyant0 AndroidLiquidGlass optical refraction + subtle blur on Android; crisp meniscus sheen fallback */}
+          {hasAndroidGlass ? (
+            <NativeLiquidGlassView
+              pointerEvents="none"
+              cornerRadius={29}
+              blurRadius={5}
+              refractionHeight={12}
+              refractionAmount={15}
+              dispersion
+              darkMode={isDark}
+              style={StyleSheet.absoluteFill}
+            />
+          ) : null}
           <LinearGradient
             pointerEvents="none"
             colors={
-              isDark
-                ? ['rgba(255,255,255,0.20)', 'rgba(255,255,255,0.03)', 'rgba(255,255,255,0.09)']
-                : ['rgba(255,255,255,0.94)', 'rgba(255,255,255,0.34)', 'rgba(224,234,252,0.58)']
+              hasAndroidGlass
+                ? isDark
+                  ? ['rgba(255,255,255,0.12)', 'rgba(255,255,255,0.01)', 'rgba(255,255,255,0.05)']
+                  : ['rgba(255,255,255,0.45)', 'rgba(255,255,255,0.08)', 'rgba(224,234,252,0.22)']
+                : isDark
+                  ? ['rgba(255,255,255,0.20)', 'rgba(255,255,255,0.03)', 'rgba(255,255,255,0.09)']
+                  : ['rgba(255,255,255,0.94)', 'rgba(255,255,255,0.34)', 'rgba(224,234,252,0.58)']
             }
             start={{x: 0.08, y: 0}}
             end={{x: 0.92, y: 1}}

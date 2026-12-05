@@ -69,6 +69,7 @@ import {
   saveCachedTitleMeta,
 } from '../../engine/metadata/titleCacheService';
 import {recordTasteSignal} from '../../engine/recommendations/smartPicker';
+import {scheduleWhenIdle} from '../../engine/performance/idleWork';
 import {settingsStorage} from '../../engine/storage/settingsStore';
 import {maybeShowDownloadInterstitial} from '../ads/adManager';
 
@@ -222,15 +223,18 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
       if (isEntryFresh(warm.ts)) {
         if (warm.data.imdbId) {
           const mediaKind = warm.data.type === 'series' ? 'series' : 'movie';
-          fetchTitleExtras(warm.data.imdbId, mediaKind)
-            .then(extra => {
-              if (extra.trailerYoutubeId) setTrailerYoutubeId(extra.trailerYoutubeId);
-              if (extra.title) setLocalizedExtraTitle(extra.title);
-              if (extra.description) setLocalizedExtraDesc(extra.description);
-              if (extra.backdrop) setExtraBackdrop(extra.backdrop);
-              if (Array.isArray(extra.videos)) setExtraVideos(extra.videos);
-            })
-            .catch(() => {});
+          const imdbId = warm.data.imdbId;
+          scheduleWhenIdle(() => {
+            fetchTitleExtras(imdbId, mediaKind)
+              .then(extra => {
+                if (extra.trailerYoutubeId) setTrailerYoutubeId(extra.trailerYoutubeId);
+                if (extra.title) setLocalizedExtraTitle(extra.title);
+                if (extra.description) setLocalizedExtraDesc(extra.description);
+                if (extra.backdrop) setExtraBackdrop(extra.backdrop);
+                if (Array.isArray(extra.videos)) setExtraVideos(extra.videos);
+              })
+              .catch(() => {});
+          }, 40);
         }
         return;
       }
@@ -265,15 +269,18 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
       });
       if (data.imdbId) {
         const mediaKind = data.type === 'series' ? 'series' : 'movie';
-        fetchTitleExtras(data.imdbId, mediaKind)
-          .then(extra => {
-            if (extra.trailerYoutubeId) setTrailerYoutubeId(extra.trailerYoutubeId);
-            if (extra.title) setLocalizedExtraTitle(extra.title);
-            if (extra.description) setLocalizedExtraDesc(extra.description);
-            if (extra.backdrop) setExtraBackdrop(extra.backdrop);
-            if (Array.isArray(extra.videos)) setExtraVideos(extra.videos);
-          })
-          .catch(() => {});
+        const imdbId = data.imdbId;
+        scheduleWhenIdle(() => {
+          fetchTitleExtras(imdbId, mediaKind)
+            .then(extra => {
+              if (extra.trailerYoutubeId) setTrailerYoutubeId(extra.trailerYoutubeId);
+              if (extra.title) setLocalizedExtraTitle(extra.title);
+              if (extra.description) setLocalizedExtraDesc(extra.description);
+              if (extra.backdrop) setExtraBackdrop(extra.backdrop);
+              if (Array.isArray(extra.videos)) setExtraVideos(extra.videos);
+            })
+            .catch(() => {});
+        }, 40);
       }
     } catch (e: any) {
       if (!warm?.data) showToast(e?.message || 'Could not load title info');

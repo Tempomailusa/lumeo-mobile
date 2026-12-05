@@ -12,7 +12,7 @@ import {isTV} from '../../engine/utils/isTv';
 const AnimPressable = Animated.createAnimatedComponent(Pressable);
 
 const EASE_PRESS = Easing.bezier(0.25, 0.1, 0.25, 1);
-const LIQUID_SPRING = {damping: 18, stiffness: 340, mass: 0.55};
+const LIQUID_SPRING = {damping: 22, stiffness: 460, mass: 0.45};
 
 interface AnimatedPressableProps extends Omit<PressableProps, 'style'> {
   scaleTo?: number;
@@ -31,8 +31,9 @@ export const AnimatedPressable: React.FC<AnimatedPressableProps> = React.memo(
 
     return (
       <AnimPressable
+        hitSlop={4}
         onPressIn={e => {
-          scale.value = withTiming(scaleTo, {duration: 85, easing: EASE_PRESS});
+          scale.value = withTiming(scaleTo, {duration: 48, easing: EASE_PRESS});
           onPressIn?.(e);
         }}
         onPressOut={e => {

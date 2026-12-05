@@ -74,13 +74,15 @@ export const LumeoSplashOverlay: React.FC<LumeoSplashOverlayProps> = ({onReady, 
   const letterO = useSharedValue(0);
 
   const dismissedRef = React.useRef(false);
+  const [dismissing, setDismissing] = React.useState(false);
 
   const dismiss = React.useCallback(() => {
     if (dismissedRef.current) return;
     dismissedRef.current = true;
+    setDismissing(true);
     overlayOpacity.value = withTiming(
       0,
-      {duration: 300, easing: Easing.out(Easing.cubic)},
+      {duration: 210, easing: Easing.out(Easing.cubic)},
       finished => {
         if (finished) runOnJS(onFinish)();
       },
@@ -136,14 +138,16 @@ export const LumeoSplashOverlay: React.FC<LumeoSplashOverlayProps> = ({onReady, 
     letterE.value = withDelay(420, withTiming(1, {duration: 320, easing: EASE_OUT_EXPO}));
     letterO.value = withDelay(480, withTiming(1, {duration: 320, easing: EASE_OUT_EXPO}));
 
-    const minAnim = new Promise<void>(resolve => setTimeout(resolve, 1320));
+    const t0 = Date.now();
     const preloadWait = import('../../engine/home/homePreloadService')
-      .then(m => m.waitForInitialHomePreload(1700))
+      .then(m => m.waitForInitialHomePreload(900))
       .catch(() => undefined);
 
-    void Promise.all([minAnim, preloadWait]).then(() => {
-      // Allow 1 UI frame for HomeScreen HeroDeck hydration before fading splash overlay out
-      setTimeout(dismiss, 90);
+    void preloadWait.then(() => {
+      const elapsed = Date.now() - t0;
+      const minAnimMs = elapsed < 60 ? 640 : 960;
+      const remaining = Math.max(0, minAnimMs - elapsed);
+      setTimeout(dismiss, remaining);
     });
   }, [
     dismiss,
@@ -168,8 +172,8 @@ export const LumeoSplashOverlay: React.FC<LumeoSplashOverlayProps> = ({onReady, 
     const startFallback = setTimeout(() => {
       onReady?.();
       startSplashSequence();
-    }, 900);
-    const hardFallback = setTimeout(dismiss, 3600);
+    }, 280);
+    const hardFallback = setTimeout(dismiss, 2400);
     return () => {
       clearTimeout(startFallback);
       clearTimeout(hardFallback);
@@ -236,6 +240,7 @@ export const LumeoSplashOverlay: React.FC<LumeoSplashOverlayProps> = ({onReady, 
 
   return (
     <Animated.View
+      pointerEvents={dismissing ? 'none' : 'auto'}
       onLayout={() => {
         if (readyNotifiedRef.current) return;
         readyNotifiedRef.current = true;

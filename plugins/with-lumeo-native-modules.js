@@ -78,6 +78,7 @@ function withCustomNativeModules(config) {
       'AppUpdatePackage()',
       'VideoDecoderPackage()',
       'AnimatedSplashPackage()',
+      'LiquidGlassPackage()',
     ];
 
     for (const pkg of packagesToAdd) {

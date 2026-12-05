@@ -520,7 +520,9 @@ export const LiveTvScreen: React.FC<LiveTvScreenProps> = ({
             data={filteredChannels}
             numColumns={numColumns}
             keyExtractor={(item, idx) => `${item.id}_${idx}`}
-            drawDistance={640}
+            drawDistance={760}
+            maxItemsInRecyclePool={18}
+            overScrollMode="never"
             removeClippedSubviews
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{paddingHorizontal: 9, paddingBottom: 110}}

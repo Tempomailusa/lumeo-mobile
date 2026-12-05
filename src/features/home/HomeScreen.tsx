@@ -872,11 +872,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               keyExtractor={(h, idx) => `${h.episodeLink || h.link}_${idx}`}
               getItemLayout={posterItemLayout}
               showsHorizontalScrollIndicator={false}
+              overScrollMode="never"
               removeClippedSubviews
               decelerationRate="fast"
               initialNumToRender={4}
-              maxToRenderPerBatch={4}
-              windowSize={5}
+              maxToRenderPerBatch={3}
+              updateCellsBatchingPeriod={16}
+              windowSize={4}
               style={{marginHorizontal: -18}}
               contentContainerStyle={{paddingHorizontal: 18, gap: 13}}
               renderItem={({item: entry}) => {
@@ -941,8 +943,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         data={homeSections}
         keyExtractor={item => item.key}
         getItemType={item => item.kind}
-        drawDistance={350}
-        maxItemsInRecyclePool={4}
+        drawDistance={560}
+        maxItemsInRecyclePool={8}
+        overScrollMode="never"
         showsVerticalScrollIndicator={false}
         onScrollBeginDrag={() => beginUIInteraction('home-scroll')}
         onScrollEndDrag={() => endUIInteraction('home-scroll')}
@@ -980,9 +983,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   keyExtractor={m => `${sec.key}_${m.id}`}
                   getItemLayout={posterItemLayout}
                   showsHorizontalScrollIndicator={false}
+                  overScrollMode="never"
+                  removeClippedSubviews
+                  decelerationRate="fast"
                   initialNumToRender={4}
-                  maxToRenderPerBatch={4}
-                  windowSize={5}
+                  maxToRenderPerBatch={3}
+                  updateCellsBatchingPeriod={16}
+                  windowSize={4}
                   style={{marginHorizontal: -18}}
                   contentContainerStyle={{paddingHorizontal: 18, gap: 13}}
                   renderItem={({item: m}) => (
@@ -1043,11 +1050,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   keyExtractor={(p, idx) => `${p.link}_${idx}`}
                   getItemLayout={posterItemLayout}
                   showsHorizontalScrollIndicator={false}
+                  overScrollMode="never"
                   removeClippedSubviews
                   decelerationRate="fast"
                   initialNumToRender={4}
-                  maxToRenderPerBatch={4}
-                  windowSize={5}
+                  maxToRenderPerBatch={3}
+                  updateCellsBatchingPeriod={16}
+                  windowSize={4}
                   style={{marginHorizontal: -18}}
                   contentContainerStyle={{paddingHorizontal: 18, gap: 13}}
                   ListFooterComponent={

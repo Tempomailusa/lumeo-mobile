@@ -36,22 +36,54 @@ import {settingsStorage} from '../engine/storage/settingsStore';
 import {isTV} from '../engine/utils/isTv';
 import {ADS_ENABLED} from '../features/ads/adManager';
 import {AnimatedPressable} from '../design-system/components/AnimatedPressable';
-import {LiveTvScreen} from '../features/livetv/LiveTvScreen';
-
-import {TitleDetailScreen} from '../features/details/TitleDetailScreen';
-import {DownloadsScreen} from '../features/downloads/DownloadsScreen';
-import {DownloadSettingsScreen} from '../features/downloads/DownloadSettingsScreen';
-import {CatalogGridScreen} from '../features/home/CatalogGridScreen';
 import {HomeScreen} from '../features/home/HomeScreen';
-import {LibraryScreen} from '../features/library/LibraryScreen';
 import {WelcomeScreen} from '../features/onboarding/WelcomeScreen';
 import {MiniPlayerBar} from '../features/player/MiniPlayerBar';
-import {PlayerScreen} from '../features/player/PlayerScreen';
 import {ProfileLockModal} from '../features/profiles/ProfileLockModal';
-import {ProviderManagerScreen} from '../features/providers/ProviderManagerScreen';
 import {SourceSwitcherSheet} from '../features/providers/SourceSwitcherSheet';
-import {SearchScreen} from '../features/search/SearchScreen';
-import {SettingsScreen, type SettingsSubPage} from '../features/settings/SettingsScreen';
+import type {SettingsSubPage} from '../features/settings/SettingsScreen';
+
+function makeLazyScreen<P extends object>(loader: () => React.ComponentType<P>): React.FC<P> {
+  let Cached: React.ComponentType<P> | null = null;
+  return function LazyScreenWrapper(props: P) {
+    if (!Cached) {
+      Cached = loader();
+    }
+    const Comp = Cached;
+    return <Comp {...props} />;
+  };
+}
+
+const LiveTvScreen = makeLazyScreen<
+  React.ComponentProps<typeof import('../features/livetv/LiveTvScreen').LiveTvScreen>
+>(() => require('../features/livetv/LiveTvScreen').LiveTvScreen);
+const TitleDetailScreen = makeLazyScreen<
+  React.ComponentProps<typeof import('../features/details/TitleDetailScreen').TitleDetailScreen>
+>(() => require('../features/details/TitleDetailScreen').TitleDetailScreen);
+const DownloadsScreen = makeLazyScreen<
+  React.ComponentProps<typeof import('../features/downloads/DownloadsScreen').DownloadsScreen>
+>(() => require('../features/downloads/DownloadsScreen').DownloadsScreen);
+const DownloadSettingsScreen = makeLazyScreen<
+  React.ComponentProps<typeof import('../features/downloads/DownloadSettingsScreen').DownloadSettingsScreen>
+>(() => require('../features/downloads/DownloadSettingsScreen').DownloadSettingsScreen);
+const CatalogGridScreen = makeLazyScreen<
+  React.ComponentProps<typeof import('../features/home/CatalogGridScreen').CatalogGridScreen>
+>(() => require('../features/home/CatalogGridScreen').CatalogGridScreen);
+const LibraryScreen = makeLazyScreen<
+  React.ComponentProps<typeof import('../features/library/LibraryScreen').LibraryScreen>
+>(() => require('../features/library/LibraryScreen').LibraryScreen);
+const PlayerScreen = makeLazyScreen<
+  React.ComponentProps<typeof import('../features/player/PlayerScreen').PlayerScreen>
+>(() => require('../features/player/PlayerScreen').PlayerScreen);
+const ProviderManagerScreen = makeLazyScreen<
+  React.ComponentProps<typeof import('../features/providers/ProviderManagerScreen').ProviderManagerScreen>
+>(() => require('../features/providers/ProviderManagerScreen').ProviderManagerScreen);
+const SearchScreen = makeLazyScreen<
+  React.ComponentProps<typeof import('../features/search/SearchScreen').SearchScreen>
+>(() => require('../features/search/SearchScreen').SearchScreen);
+const SettingsScreen = makeLazyScreen<
+  React.ComponentProps<typeof import('../features/settings/SettingsScreen').SettingsScreen>
+>(() => require('../features/settings/SettingsScreen').SettingsScreen);
 
 type RootStackParamList = {
   Welcome: undefined;
@@ -99,6 +131,7 @@ const SettingsStackNavigator: React.FC<{
       screenOptions={{
         headerShown: false,
         animation: 'ios_from_right',
+        animationDuration: 185,
         gestureEnabled: true,
         contentStyle: {backgroundColor: theme.bg},
       }}>
@@ -277,7 +310,7 @@ const TabsNavigator: React.FC<TabsNavigatorProps> = React.memo(
                 />
               )}
             </Tab.Screen>
-            <Tab.Screen name="SettingsTab" options={{lazy: false}}>
+            <Tab.Screen name="SettingsTab">
               {() => (
                 <SettingsStackNavigator
                   onOpenProviders={() => navRef.navigate('ProviderManager')}
@@ -428,8 +461,9 @@ const LumeoShell: React.FC = () => {
           }}
           screenOptions={{
             headerShown: false,
-            animation: 'slide_from_right',
-            animationDuration: 220,
+            animation: 'ios_from_right',
+            animationDuration: 185,
+            gestureEnabled: true,
             freezeOnBlur: true,
             contentStyle: {backgroundColor: theme.bg},
           }}>
@@ -579,15 +613,34 @@ export default function LumeoApp() {
     appAnalytics.init();
     // Initialize DoH + WARP/ByeDPI immediately so cold-start preloads never leak via ISP DNS
     const networkReady = initializeNetworkStack();
-    const preloadTimer = setTimeout(() => {
-      void import('../engine/home/homePreloadService').then(m => m.startInitialHomePreload());
-    }, 20);
+    void import('../engine/home/homePreloadService').then(m => m.startInitialHomePreload());
+    // Stagger warm module require after first paint so tab/detail transitions respond instantaneously
+    const warmTimers = [
+      setTimeout(() => {
+        try {
+          require('../features/search/SearchScreen');
+          require('../features/library/LibraryScreen');
+        } catch {}
+      }, 320),
+      setTimeout(() => {
+        try {
+          require('../features/details/TitleDetailScreen');
+          require('../features/settings/SettingsScreen');
+        } catch {}
+      }, 520),
+      setTimeout(() => {
+        try {
+          require('../features/downloads/DownloadsScreen');
+          require('../features/livetv/LiveTvScreen');
+        } catch {}
+      }, 720),
+    ];
     void networkReady.finally(() => {
       extensionManager.startAutoUpdateLoop();
     });
     const unsubNet = useDownloadStore.getState().initNetworkWatcher();
     return () => {
-      clearTimeout(preloadTimer);
+      warmTimers.forEach(clearTimeout);
       extensionManager.stopAutoUpdateLoop();
       unsubNet();
     };
