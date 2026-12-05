@@ -385,7 +385,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
       const timeoutTimer = setTimeout(() => {
         timedOut = true;
         controller.abort();
-      }, 38_000);
+      }, 45_000);
 
       if (isManualRefresh) setRefreshingLinks(true);
       else {
@@ -441,7 +441,10 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             tItem =>
               tItem.status === 'completed' &&
               tItem.filePath &&
-              (tItem.link === episodeLink || tItem.title.toLowerCase() === title.toLowerCase()),
+              (tItem.link === episodeLink ||
+                (type !== 'series' &&
+                  tItem.kind !== 'series' &&
+                  tItem.title.toLowerCase() === title.toLowerCase())),
           );
         if (offlineTask?.filePath) {
           const localUri =

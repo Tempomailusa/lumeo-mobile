@@ -1,12 +1,12 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {Pressable, useWindowDimensions, View} from 'react-native';
+import {Pressable, StyleSheet, useWindowDimensions, View} from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import Animated, {
-  Easing,
   interpolate,
   interpolateColor,
   useAnimatedStyle,
   useSharedValue,
-  withTiming,
+  withSpring,
 } from 'react-native-reanimated';
 import type {BottomTabBarProps} from '@react-navigation/bottom-tabs';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -28,8 +28,7 @@ const TAB_META: Record<
   SettingsTab: {key: 'navSettings', fallback: 'Settings', Icon: Settings},
 };
 
-const EASE_BOTTOM_BAR = Easing.bezier(0.22, 1, 0.36, 1);
-const ANIM_MS = 210;
+const LIQUID_NAV_SPRING = {damping: 20, stiffness: 280, mass: 0.72};
 const SLOT_IDLE = 46;
 const BAR_GAP = 6;
 const BAR_PAD = 6;
@@ -70,7 +69,7 @@ const AnimatedTabButton: React.FC<AnimatedTabButtonProps> = React.memo(
         progress.value = next;
         return;
       }
-      progress.value = withTiming(next, {duration: ANIM_MS, easing: EASE_BOTTOM_BAR});
+      progress.value = withSpring(next, LIQUID_NAV_SPRING);
     }, [isFocused, immediate, progress]);
 
     const expandedWidth = showLabels ? activeWidth : SLOT_IDLE;
@@ -219,9 +218,9 @@ export const FloatingPillNav: React.FC<BottomTabBarProps> = React.memo(
     }, []);
 
     const isDark = theme.mode === 'dark';
-    const barBg = isDark ? 'rgba(24, 25, 31, 0.92)' : 'rgba(255, 255, 255, 0.95)';
-    const barBorder = isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(22, 22, 28, 0.10)';
-    const tabIdleBg = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(22, 22, 28, 0.06)';
+    const barBg = isDark ? 'rgba(20, 22, 29, 0.84)' : 'rgba(248, 250, 255, 0.86)';
+    const barBorder = isDark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(255, 255, 255, 0.92)';
+    const tabIdleBg = isDark ? 'rgba(255, 255, 255, 0.085)' : 'rgba(17, 19, 25, 0.065)';
 
     return (
       <View
@@ -244,14 +243,28 @@ export const FloatingPillNav: React.FC<BottomTabBarProps> = React.memo(
             alignItems: 'center',
             gap: BAR_GAP,
             backgroundColor: barBg,
-            borderWidth: 1,
+            borderWidth: 1.25,
             borderColor: barBorder,
+            borderTopColor: isDark ? 'rgba(255, 255, 255, 0.44)' : 'rgba(255, 255, 255, 1)',
+            overflow: 'hidden',
             shadowColor: '#000',
-            shadowOpacity: isDark ? 0.55 : 0.18,
-            shadowRadius: 20,
+            shadowOpacity: isDark ? 0.56 : 0.16,
+            shadowRadius: 22,
             shadowOffset: {width: 0, height: 10},
-            elevation: 14,
+            elevation: 16,
           }}>
+          {/* Apple iOS 26 Liquid Glass Meniscus Rim & Specular Light Catch */}
+          <LinearGradient
+            pointerEvents="none"
+            colors={
+              isDark
+                ? ['rgba(255,255,255,0.20)', 'rgba(255,255,255,0.03)', 'rgba(255,255,255,0.09)']
+                : ['rgba(255,255,255,0.94)', 'rgba(255,255,255,0.34)', 'rgba(224,234,252,0.58)']
+            }
+            start={{x: 0.08, y: 0}}
+            end={{x: 0.92, y: 1}}
+            style={StyleSheet.absoluteFill}
+          />
           {visibleRoutes.map((route, idx) => {
             const isFocused = idx === activeVisualIndex;
             const isRealFocused = route.key === realActiveKey;
@@ -283,9 +296,13 @@ export const FloatingPillNav: React.FC<BottomTabBarProps> = React.memo(
                     target: route.key,
                     canPreventDefault: true,
                   });
-                  if (!isRealFocused && !event.defaultPrevented) {
+                  if (!event.defaultPrevented) {
                     setOptimisticKey(route.key);
-                    navigation.navigate(route.name);
+                    if (route.name === 'SettingsTab') {
+                      navigation.navigate('SettingsTab', {screen: 'SettingsRoot'});
+                    } else if (!isRealFocused) {
+                      navigation.navigate(route.name);
+                    }
                   }
                 }}
               />

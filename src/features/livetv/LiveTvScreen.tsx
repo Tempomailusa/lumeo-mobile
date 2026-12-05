@@ -1,17 +1,18 @@
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import React, {memo, useCallback, useEffect, useMemo, useState} from 'react';
 import {
   ActivityIndicator,
-  FlatList,
   Image,
   Modal,
   Pressable,
   RefreshControl,
   ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   useWindowDimensions,
   View,
 } from 'react-native';
+import {FlashList} from '@shopify/flash-list';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {
   ArrowLeft,
@@ -61,6 +62,153 @@ interface LiveTvScreenProps {
     allEpisodes: EpisodeLink[];
   }) => void;
 }
+
+interface LiveChannelTileProps {
+  item: LiveChannel;
+  isFav: boolean;
+  cardBg: string;
+  tileLogoBg: string;
+  borderColor: string;
+  topHighlight: string;
+  textColor: string;
+  mutedColor: string;
+  amberEnd: string;
+  amberInk: string;
+  onPress: (ch: LiveChannel) => void;
+  onToggleFavorite: (id: string) => void;
+}
+
+const tileStyles = StyleSheet.create({
+  cellWrap: {
+    flex: 1,
+    padding: 5,
+  },
+  card: {
+    padding: 12,
+    minHeight: 136,
+    borderRadius: 20,
+    borderWidth: 1,
+    justifyContent: 'space-between',
+  },
+  topRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  logoBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  logoImg: {
+    width: 40,
+    height: 40,
+  },
+  favBtn: {
+    padding: 4,
+  },
+  bottomWrap: {
+    marginTop: 10,
+  },
+  titleText: {
+    fontSize: 14,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 5,
+  },
+  metaText: {
+    fontSize: 11.5,
+    flex: 1,
+  },
+  playPill: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
+
+const LiveChannelTile = memo<LiveChannelTileProps>(
+  ({
+    item,
+    isFav,
+    cardBg,
+    tileLogoBg,
+    borderColor,
+    topHighlight,
+    textColor,
+    mutedColor,
+    amberEnd,
+    amberInk,
+    onPress,
+    onToggleFavorite,
+  }) => (
+    <View style={tileStyles.cellWrap}>
+      <Pressable
+        android_ripple={{color: 'rgba(255,255,255,0.12)'}}
+        onPress={() => onPress(item)}
+        style={[
+          tileStyles.card,
+          {
+            backgroundColor: cardBg,
+            borderColor,
+            borderTopColor: topHighlight,
+          },
+        ]}>
+        <View style={tileStyles.topRow}>
+          <View style={[tileStyles.logoBox, {backgroundColor: tileLogoBg, borderColor}]}>
+            {item.logo ? (
+              <Image
+                source={{uri: item.logo}}
+                resizeMode="contain"
+                resizeMethod="resize"
+                fadeDuration={0}
+                style={tileStyles.logoImg}
+              />
+            ) : (
+              <Tv size={22} color={amberEnd} />
+            )}
+          </View>
+          <Pressable
+            hitSlop={10}
+            onPress={() => onToggleFavorite(item.id)}
+            style={tileStyles.favBtn}>
+            <Heart
+              size={16}
+              color={isFav ? '#EF4444' : mutedColor}
+              fill={isFav ? '#EF4444' : 'transparent'}
+            />
+          </Pressable>
+        </View>
+
+        <View style={tileStyles.bottomWrap}>
+          <Text numberOfLines={1} style={[tileStyles.titleText, {color: textColor}]}>
+            {item.name}
+          </Text>
+          <View style={tileStyles.metaRow}>
+            <Text numberOfLines={1} style={[tileStyles.metaText, {color: mutedColor}]}>
+              {item.category}
+              {item.quality ? ` · ${item.quality}` : ''}
+            </Text>
+            <View style={[tileStyles.playPill, {backgroundColor: amberEnd}]}>
+              <Play size={11} color={amberInk} fill={amberInk} />
+            </View>
+          </View>
+        </View>
+      </Pressable>
+    </View>
+  ),
+);
 
 export const LiveTvScreen: React.FC<LiveTvScreenProps> = ({
   onBack,
@@ -122,18 +270,20 @@ export const LiveTvScreen: React.FC<LiveTvScreenProps> = ({
     });
   }, []);
 
+  const favoriteSet = useMemo(() => new Set(favorites), [favorites]);
+
   const filteredChannels = useMemo(() => {
     const q = query.trim().toLowerCase();
     const catLower = category.toLowerCase();
     return channels.filter(ch => {
-      if (onlyFavorites && !favorites.includes(ch.id)) return false;
+      if (onlyFavorites && !favoriteSet.has(ch.id)) return false;
       if (catLower !== 'all' && !ch.category.toLowerCase().includes(catLower)) return false;
       if (q && !`${ch.name} ${ch.category} ${ch.sourceName || ''}`.toLowerCase().includes(q)) {
         return false;
       }
       return true;
     });
-  }, [channels, category, query, onlyFavorites, favorites]);
+  }, [channels, category, query, onlyFavorites, favoriteSet]);
 
   const activeCountryMeta = useMemo(
     () =>
@@ -365,13 +515,16 @@ export const LiveTvScreen: React.FC<LiveTvScreenProps> = ({
             </AnimatedPressable>
           </View>
         ) : (
-          <FlatList
+          <FlashList
             key={`cols-${numColumns}`}
             data={filteredChannels}
             numColumns={numColumns}
             keyExtractor={(item, idx) => `${item.id}_${idx}`}
-            contentContainerStyle={{paddingHorizontal: 14, paddingBottom: 110, gap: 10}}
-            columnWrapperStyle={{gap: 10}}
+            drawDistance={640}
+            removeClippedSubviews
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{paddingHorizontal: 9, paddingBottom: 110}}
+            extraData={favorites.length}
             refreshControl={
               <RefreshControl
                 refreshing={refreshing}
@@ -393,89 +546,22 @@ export const LiveTvScreen: React.FC<LiveTvScreenProps> = ({
                 </Text>
               </View>
             }
-            renderItem={({item}) => {
-              const isFav = favorites.includes(item.id);
-              return (
-                <AnimatedPressable
-                  scaleTo={0.97}
-                  onPress={() => handlePlayChannel(item)}
-                  style={{flex: 1}}>
-                  <GlassSurface
-                    radius={20}
-                    style={{
-                      padding: 12,
-                      minHeight: 138,
-                      justifyContent: 'space-between',
-                    }}>
-                    <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start'}}>
-                      <View
-                        style={{
-                          width: 48,
-                          height: 48,
-                          borderRadius: 14,
-                          backgroundColor: theme.glassStrong,
-                          borderWidth: 1,
-                          borderColor: theme.border,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          overflow: 'hidden',
-                        }}>
-                        {item.logo ? (
-                          <Image
-                            source={{uri: item.logo}}
-                            resizeMode="contain"
-                            style={{width: 40, height: 40}}
-                          />
-                        ) : (
-                          <Tv size={22} color={theme.amberEnd} />
-                        )}
-                      </View>
-                      <Pressable
-                        hitSlop={10}
-                        onPress={() => toggleFavorite(item.id)}
-                        style={{padding: 4}}>
-                        <Heart
-                          size={16}
-                          color={isFav ? '#EF4444' : theme.muted}
-                          fill={isFav ? '#EF4444' : 'transparent'}
-                        />
-                      </Pressable>
-                    </View>
-
-                    <View style={{marginTop: 10}}>
-                      <Text
-                        numberOfLines={1}
-                        style={{color: theme.text, fontSize: 14, fontWeight: '800', letterSpacing: -0.2}}>
-                        {item.name}
-                      </Text>
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          marginTop: 5,
-                        }}>
-                        <Text numberOfLines={1} style={{color: theme.muted, fontSize: 11.5, flex: 1}}>
-                          {item.category}
-                          {item.quality ? ` · ${item.quality}` : ''}
-                        </Text>
-                        <View
-                          style={{
-                            width: 24,
-                            height: 24,
-                            borderRadius: 12,
-                            backgroundColor: theme.amberEnd,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}>
-                          <Play size={11} color={theme.amberInk} fill={theme.amberInk} />
-                        </View>
-                      </View>
-                    </View>
-                  </GlassSurface>
-                </AnimatedPressable>
-              );
-            }}
+            renderItem={({item}) => (
+              <LiveChannelTile
+                item={item}
+                isFav={favoriteSet.has(item.id)}
+                cardBg={theme.glass}
+                tileLogoBg={theme.glassStrong}
+                borderColor={theme.border}
+                topHighlight={theme.topHighlight}
+                textColor={theme.text}
+                mutedColor={theme.muted}
+                amberEnd={theme.amberEnd}
+                amberInk={theme.amberInk}
+                onPress={handlePlayChannel}
+                onToggleFavorite={toggleFavorite}
+              />
+            )}
           />
         )}
       </View>

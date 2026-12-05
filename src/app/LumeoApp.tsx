@@ -59,6 +59,7 @@ type RootStackParamList = {
   CatalogGrid: {title: string; filter: string; provider: string; posts?: Post[]};
   TitleDetail: {link: string; provider: string; poster?: string; title?: string};
   LiveTv: undefined;
+  LiveTvSettings: undefined;
   ProviderManager: undefined;
   DownloadSettings: undefined;
   Player: {
@@ -207,7 +208,7 @@ const TabsNavigator: React.FC<TabsNavigatorProps> = React.memo(
             screenOptions={{
               headerShown: false,
               lazy: true,
-              freezeOnBlur: false,
+              freezeOnBlur: true,
               animation: 'none',
               sceneStyle: {backgroundColor: theme.bg},
             }}>
@@ -488,13 +489,22 @@ const LumeoShell: React.FC = () => {
             {({navigation}) => (
               <LiveTvScreen
                 onBack={() => navigation.goBack()}
-                onOpenSettings={() =>
-                  (navigation as any).navigate('Tabs', {
-                    screen: 'SettingsTab',
-                    params: {screen: 'SettingsSub', params: {page: 'livetv'}},
-                  })
-                }
+                onOpenSettings={() => navigation.navigate('LiveTvSettings')}
                 onWatchChannel={params => navigation.navigate('Player', params)}
+              />
+            )}
+          </RootStack.Screen>
+          <RootStack.Screen name="LiveTvSettings">
+            {({navigation}) => (
+              <SettingsScreen
+                subPage="livetv"
+                onNavigateSub={page => {
+                  if (page === 'root') navigation.goBack();
+                }}
+                onBack={() => navigation.goBack()}
+                onOpenProviders={() => navigation.navigate('ProviderManager')}
+                onOpenDownloadSettings={() => navigation.navigate('DownloadSettings')}
+                onOpenProfiles={openProfiles}
               />
             )}
           </RootStack.Screen>

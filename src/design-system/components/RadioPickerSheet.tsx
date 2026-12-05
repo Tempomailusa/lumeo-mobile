@@ -1,9 +1,10 @@
 import React from 'react';
-import {ScrollView, Text, View} from 'react-native';
+import {Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
+import {Check} from 'lucide-react-native';
+import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
+import {settingsStorage} from '../../engine/storage/settingsStore';
 import {useLumeoTheme} from '../ThemeProvider';
-import {AnimatedPressable} from './AnimatedPressable';
 import {GlassSheet} from './GlassSheet';
-import {GlassSurface} from './GlassSurface';
 
 export interface RadioOption<T extends string | number> {
   label: string;
@@ -34,53 +35,102 @@ export function RadioPickerSheet<T extends string | number>({
 
   return (
     <GlassSheet visible={visible} onClose={onClose} title={title} subtitle={subtitle}>
-      <ScrollView style={{maxHeight: 380}} showsVerticalScrollIndicator={false}>
-        <GlassSurface radius={24} style={{overflow: 'hidden'}}>
-          {options.map((opt, idx) => {
-            const active = opt.value === selectedValue;
-            return (
-              <React.Fragment key={String(opt.value)}>
-                {idx > 0 ? (
-                  <View style={{height: 1, backgroundColor: theme.border, marginLeft: 50}} />
-                ) : null}
-                <AnimatedPressable
-                  scaleTo={0.98}
-                  onPress={() => {
-                    onSelect(opt.value);
-                    onClose();
-                  }}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    paddingHorizontal: 16,
-                    paddingVertical: 14,
-                    gap: 14,
-                  }}>
-                  <View
-                    style={{
-                      width: 20,
-                      height: 20,
-                      borderRadius: 10,
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        bounces={false}>
+        {options.map((opt, idx) => {
+          const active = opt.value === selectedValue;
+          return (
+            <React.Fragment key={String(opt.value)}>
+              {idx > 0 ? (
+                <View style={[styles.divider, {backgroundColor: theme.border}]} />
+              ) : null}
+              <Pressable
+                android_ripple={{color: 'rgba(255,255,255,0.10)'}}
+                onPress={() => {
+                  if (settingsStorage.isHapticEnabled()) {
+                    ReactNativeHapticFeedback.trigger('selection', {
+                      enableVibrateFallback: true,
+                      ignoreAndroidSystemSettings: false,
+                    });
+                  }
+                  onSelect(opt.value);
+                  onClose();
+                }}
+                style={[
+                  styles.row,
+                  active && {backgroundColor: theme.glassStrong},
+                ]}>
+                <View
+                  style={[
+                    styles.radioDot,
+                    {
                       borderWidth: active ? 6 : 2,
                       borderColor: active ? theme.amberEnd : theme.muted,
-                    }}
-                  />
-                  <View style={{flex: 1}}>
-                    <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>
-                      {opt.label}
+                    },
+                  ]}
+                />
+                <View style={styles.textWrap}>
+                  <Text
+                    style={[
+                      styles.label,
+                      {color: theme.text, fontWeight: active ? '800' : '600'},
+                    ]}>
+                    {opt.label}
+                  </Text>
+                  {opt.description ? (
+                    <Text style={[styles.desc, {color: theme.muted}]}>
+                      {opt.description}
                     </Text>
-                    {opt.description ? (
-                      <Text style={{color: theme.muted, fontSize: 12, marginTop: 2}}>
-                        {opt.description}
-                      </Text>
-                    ) : null}
-                  </View>
-                </AnimatedPressable>
-              </React.Fragment>
-            );
-          })}
-        </GlassSurface>
+                  ) : null}
+                </View>
+                {active ? <Check size={17} color={theme.amberEnd} strokeWidth={2.5} /> : null}
+              </Pressable>
+            </React.Fragment>
+          );
+        })}
       </ScrollView>
     </GlassSheet>
   );
 }
+
+const styles = StyleSheet.create({
+  scroll: {
+    maxHeight: 400,
+    marginTop: 4,
+  },
+  scrollContent: {
+    borderRadius: 20,
+    overflow: 'hidden',
+    paddingBottom: 0,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 48,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    borderRadius: 16,
+    gap: 14,
+  },
+  radioDot: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+  },
+  textWrap: {
+    flex: 1,
+  },
+  label: {
+    fontSize: 15,
+  },
+  desc: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+});

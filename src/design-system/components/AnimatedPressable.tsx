@@ -4,6 +4,7 @@ import Animated, {
   Easing,
   useAnimatedStyle,
   useSharedValue,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import {isTV} from '../../engine/utils/isTv';
@@ -11,6 +12,7 @@ import {isTV} from '../../engine/utils/isTv';
 const AnimPressable = Animated.createAnimatedComponent(Pressable);
 
 const EASE_PRESS = Easing.bezier(0.25, 0.1, 0.25, 1);
+const LIQUID_SPRING = {damping: 18, stiffness: 340, mass: 0.55};
 
 interface AnimatedPressableProps extends Omit<PressableProps, 'style'> {
   scaleTo?: number;
@@ -30,24 +32,24 @@ export const AnimatedPressable: React.FC<AnimatedPressableProps> = React.memo(
     return (
       <AnimPressable
         onPressIn={e => {
-          scale.value = withTiming(scaleTo, {duration: 100, easing: EASE_PRESS});
+          scale.value = withTiming(scaleTo, {duration: 85, easing: EASE_PRESS});
           onPressIn?.(e);
         }}
         onPressOut={e => {
-          scale.value = withTiming(isTV && tvFocused ? 1.04 : 1, {duration: 150, easing: EASE_PRESS});
+          scale.value = withSpring(isTV && tvFocused ? 1.04 : 1, LIQUID_SPRING);
           onPressOut?.(e);
         }}
         onFocus={e => {
           if (isTV) {
             setTvFocused(true);
-            scale.value = withTiming(1.04, {duration: 120, easing: EASE_PRESS});
+            scale.value = withSpring(1.04, LIQUID_SPRING);
           }
           onFocus?.(e);
         }}
         onBlur={e => {
           if (isTV) {
             setTvFocused(false);
-            scale.value = withTiming(1, {duration: 120, easing: EASE_PRESS});
+            scale.value = withSpring(1, LIQUID_SPRING);
           }
           onBlur?.(e);
         }}

@@ -144,7 +144,27 @@ class ProviderManager {
   }): Promise<MediaInfo> {
     const key = `${params.providerValue}:${params.link}`;
     const existing = this.metaInFlight.get(key);
-    if (existing && !params.signal) return existing;
+    if (existing) {
+      if (!params.signal) return existing;
+      return new Promise<MediaInfo>((resolve, reject) => {
+        if (params.signal?.aborted) {
+          reject(new Error('Provider request aborted'));
+          return;
+        }
+        const onAbort = () => reject(new Error('Provider request aborted'));
+        params.signal?.addEventListener?.('abort', onAbort, {once: true});
+        existing.then(
+          res => {
+            params.signal?.removeEventListener?.('abort', onAbort);
+            resolve(res);
+          },
+          err => {
+            params.signal?.removeEventListener?.('abort', onAbort);
+            reject(err);
+          },
+        );
+      });
+    }
 
     const promise = this.invoke<MediaInfo>(
       params.providerValue,
@@ -174,7 +194,27 @@ class ProviderManager {
     if (!mod?.modules?.episodes) return [];
     const key = `${params.providerValue}:${params.url}`;
     const existing = this.episodesInFlight.get(key);
-    if (existing && !params.signal) return existing;
+    if (existing) {
+      if (!params.signal) return existing;
+      return new Promise<EpisodeLink[]>((resolve, reject) => {
+        if (params.signal?.aborted) {
+          reject(new Error('Provider request aborted'));
+          return;
+        }
+        const onAbort = () => reject(new Error('Provider request aborted'));
+        params.signal?.addEventListener?.('abort', onAbort, {once: true});
+        existing.then(
+          res => {
+            params.signal?.removeEventListener?.('abort', onAbort);
+            resolve(res);
+          },
+          err => {
+            params.signal?.removeEventListener?.('abort', onAbort);
+            reject(err);
+          },
+        );
+      });
+    }
 
     const promise = this.invoke<EpisodeLink[]>(
       params.providerValue,

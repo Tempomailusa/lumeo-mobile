@@ -36,6 +36,7 @@ import {AmbientCanvas} from '../../design-system/components/AmbientCanvas';
 import {AmberButton} from '../../design-system/components/AmberButton';
 import {AnimatedPressable} from '../../design-system/components/AnimatedPressable';
 import {GlassSurface} from '../../design-system/components/GlassSurface';
+import {GlassSheet} from '../../design-system/components/GlassSheet';
 import {RadioPickerSheet} from '../../design-system/components/RadioPickerSheet';
 import {ShimmerBox} from '../../design-system/components/Skeleton';
 import {showToast} from '../../design-system/components/ToastHost';
@@ -1020,6 +1021,7 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                 scaleTo={0.98}
                 onPress={() => setShowGroupPicker(true)}>
                 <GlassSurface
+                  refraction
                   radius={20}
                   style={{
                     height: 48,
@@ -1380,100 +1382,79 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
         onClose={() => setShowGroupPicker(false)}
       />
 
-      {/* Switch Source Modal */}
-      <Modal visible={showSwitchModal} transparent animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={() => setShowSwitchModal(false)}>
-        <View style={{flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'flex-end'}}>
-          <View
-            style={{
-              backgroundColor: theme.sheet,
-              borderTopLeftRadius: 30,
-              borderTopRightRadius: 30,
-              borderTopWidth: 1,
-              borderColor: theme.topHighlight,
-              padding: 20,
-              paddingBottom: Math.max(24, insets.bottom + 14),
-              maxHeight: '75%',
-            }}>
-            <View style={{width: 44, height: 5, borderRadius: 3, backgroundColor: theme.border, alignSelf: 'center', marginBottom: 14}} />
-            <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14}}>
-              <View style={{flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1}}>
-                <Layers size={18} color={theme.text} />
-                <Text numberOfLines={1} style={{color: theme.text, fontSize: 18, fontWeight: '800', flex: 1}}>
-                  Switch Source
+      {/* Switch Source Sheet (Zero Bottom Gap via GlassSheet) */}
+      <GlassSheet
+        visible={showSwitchModal}
+        onClose={() => setShowSwitchModal(false)}
+        title="Switch Source">
+        <View style={{maxHeight: 420}}>
+          {loadingSwitch ? (
+            <ActivityIndicator size="large" color={theme.text} style={{marginVertical: 28}} />
+          ) : altMatches.length === 0 ? (() => {
+            const otherCount = useProviderStore
+              .getState()
+              .getVisibleProviders()
+              .filter(p => p.value !== provider).length;
+            return (
+              <View style={{paddingVertical: 14, gap: 10}}>
+                <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '800'}}>
+                  {otherCount === 0 ? 'Install more providers to switch' : 'No matching source found'}
                 </Text>
+                <Text style={{color: theme.muted, fontSize: 13.5, lineHeight: 20}}>
+                  {otherCount === 0
+                    ? 'Only 1 source is currently installed or enabled. Install additional providers in Provider Manager to search and switch servers.'
+                    : switchSearchTarget
+                      ? `Searched ${otherCount} other installed provider${otherCount === 1 ? '' : 's'}, but none returned a verified match for "${switchSearchTarget}". Install more providers in Provider Manager to compare more sources.`
+                      : 'No verified matches found on other installed providers.'}
+                </Text>
+                <AmberButton
+                  label="Open Provider Manager"
+                  height={46}
+                  onPress={() => {
+                    setShowSwitchModal(false);
+                    void import('../../app/navigationBridge').then(m => m.navigateToProviders());
+                  }}
+                />
               </View>
-              <Pressable onPress={() => setShowSwitchModal(false)}>
-                <X size={20} color={theme.text} />
-              </Pressable>
-            </View>
-            {loadingSwitch ? (
-              <ActivityIndicator size="large" color={theme.text} style={{marginVertical: 28}} />
-            ) : altMatches.length === 0 ? (() => {
-              const otherCount = useProviderStore
-                .getState()
-                .getVisibleProviders()
-                .filter(p => p.value !== provider).length;
-              return (
-                <View style={{paddingVertical: 14, gap: 10}}>
-                  <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '800'}}>
-                    {otherCount === 0 ? 'Install more providers to switch' : 'No matching source found'}
-                  </Text>
-                  <Text style={{color: theme.muted, fontSize: 13.5, lineHeight: 20}}>
-                    {otherCount === 0
-                      ? 'Only 1 source is currently installed or enabled. Install additional providers in Provider Manager to search and switch servers.'
-                      : switchSearchTarget
-                        ? `Searched ${otherCount} other installed provider${otherCount === 1 ? '' : 's'}, but none returned a verified match for "${switchSearchTarget}". Install more providers in Provider Manager to compare more sources.`
-                        : 'No verified matches found on other installed providers.'}
-                  </Text>
-                  <AmberButton
-                    label="Open Provider Manager"
-                    height={46}
-                    onPress={() => {
-                      setShowSwitchModal(false);
-                      void import('../../app/navigationBridge').then(m => m.navigateToProviders());
-                    }}
-                  />
-                </View>
-              );
-            })() : (
-              <ScrollView contentContainerStyle={{gap: 10, paddingBottom: 20}}>
-                {altMatches.map((m, idx) => (
-                  <Pressable
-                    key={`${m.provider}_${idx}`}
-                    onPress={() => {
-                      appAnalytics.track('source_switch', {
-                        from_provider: provider,
-                        selected_provider: m.provider,
-                        title: m.title,
-                      });
-                      setShowSwitchModal(false);
-                      onOpenOtherTitle({
-                        link: m.link,
-                        provider: m.provider,
-                        poster: m.poster,
-                        title: m.title,
-                      });
-                    }}>
-                    <GlassSurface radius={18} style={{flexDirection: 'row', alignItems: 'center', padding: 10, gap: 12}}>
-                      {m.poster ? (
-                        <Image source={{uri: m.poster}} style={{width: 44, height: 64, borderRadius: 10}} />
-                      ) : null}
-                      <View style={{flex: 1}}>
-                        <Text numberOfLines={1} style={{color: theme.text, fontSize: 15, fontWeight: '700'}}>
-                          {m.title}
-                        </Text>
-                        <Text style={{color: theme.muted, fontSize: 12.5, fontWeight: '700', marginTop: 3}}>
-                          {m.providerName}{m.year ? ` · ${m.year}` : ''}
-                        </Text>
-                      </View>
-                    </GlassSurface>
-                  </Pressable>
-                ))}
-              </ScrollView>
-            )}
-          </View>
+            );
+          })() : (
+            <ScrollView contentContainerStyle={{gap: 10, paddingBottom: 4}} showsVerticalScrollIndicator={false}>
+              {altMatches.map((m, idx) => (
+                <Pressable
+                  key={`${m.provider}_${idx}`}
+                  onPress={() => {
+                    appAnalytics.track('source_switch', {
+                      from_provider: provider,
+                      selected_provider: m.provider,
+                      title: m.title,
+                    });
+                    setShowSwitchModal(false);
+                    onOpenOtherTitle({
+                      link: m.link,
+                      provider: m.provider,
+                      poster: m.poster,
+                      title: m.title,
+                    });
+                  }}>
+                  <GlassSurface radius={18} style={{flexDirection: 'row', alignItems: 'center', padding: 10, gap: 12}}>
+                    {m.poster ? (
+                      <Image source={{uri: m.poster}} style={{width: 44, height: 64, borderRadius: 10}} />
+                    ) : null}
+                    <View style={{flex: 1}}>
+                      <Text numberOfLines={1} style={{color: theme.text, fontSize: 15, fontWeight: '700'}}>
+                        {m.title}
+                      </Text>
+                      <Text style={{color: theme.muted, fontSize: 12.5, fontWeight: '700', marginTop: 3}}>
+                        {m.providerName}{m.year ? ` · ${m.year}` : ''}
+                      </Text>
+                    </View>
+                  </GlassSurface>
+                </Pressable>
+              ))}
+            </ScrollView>
+          )}
         </View>
-      </Modal>
+      </GlassSheet>
 
       {/* Add to Collection Modal */}
       <Modal visible={showCollectionModal} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setShowCollectionModal(false)}>
