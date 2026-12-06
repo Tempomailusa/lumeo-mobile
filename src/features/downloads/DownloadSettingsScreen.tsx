@@ -24,6 +24,9 @@ export const DownloadSettingsScreen: React.FC<{onBack: () => void}> = ({onBack})
   const [autoClean, setAutoClean] = useState(() =>
     settingsStorage.isAutoCleanWatchedDownloads(),
   );
+  const [saveToGallery, setSaveToGallery] = useState(() =>
+    settingsStorage.isSaveToGalleryEnabled(),
+  );
 
   const pickFolder = async () => {
     try {
@@ -107,6 +110,23 @@ export const DownloadSettingsScreen: React.FC<{onBack: () => void}> = ({onBack})
               <Text style={{color: theme.muted, fontSize: 12.5}}>{t('resetDefaultFolder')}</Text>
             </View>
           </Pressable>
+          <View style={{height: 1, backgroundColor: theme.border, marginLeft: 68}} />
+          <View style={{flexDirection: 'row', alignItems: 'center', padding: 16, gap: 14}}>
+            <View style={{width: 38, height: 38, borderRadius: 12, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
+              <Folder size={18} color={theme.text} />
+            </View>
+            <View style={{flex: 1}}>
+              <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>Save to Phone Gallery</Text>
+              <Text style={{color: theme.muted, fontSize: 12.5}}>Automatically export downloaded movies to Movies/Lumeo with clean titles</Text>
+            </View>
+            <GlassToggle
+              value={saveToGallery}
+              onValueChange={v => {
+                setSaveToGallery(v);
+                settingsStorage.setSaveToGalleryEnabled(v);
+              }}
+            />
+          </View>
         </GlassSurface>
 
         <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginTop: 22, marginBottom: 8}}>

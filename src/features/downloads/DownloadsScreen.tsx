@@ -485,6 +485,19 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
                       }}>
                       {group.title}
                     </Text>
+                    {!isMulti && group.items[0]?.galleryFolder ? (
+                      <Text
+                        numberOfLines={1}
+                        style={{
+                          color: theme.muted,
+                          fontSize: 10.5,
+                          fontWeight: '600',
+                          marginTop: 2,
+                          paddingHorizontal: 2,
+                        }}>
+                        Saved to Gallery · {group.items[0].galleryFolder}
+                      </Text>
+                    ) : null}
                   </AnimatedPressable>
                 );
               })}

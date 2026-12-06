@@ -6,6 +6,7 @@ import {appAnalytics} from '../analytics/appAnalytics';
 import {notificationCenter} from '../notifications/notificationCenter';
 import {appStorage} from '../storage/mmkv';
 import {settingsStorage} from '../storage/settingsStore';
+import {buildCleanVideoFilename, saveVideoToDeviceGallery} from '../utils/mediaPermissions';
 
 export type DownloadStatus = 'queued' | 'downloading' | 'paused' | 'completed' | 'failed';
 
@@ -30,6 +31,9 @@ export interface DownloadTaskItem {
   priority: number;
   createdAt: number;
   error?: string;
+  galleryUri?: string;
+  galleryFileName?: string;
+  galleryFolder?: string;
 }
 
 const DOWNLOADS_KEY = 'lumeo.downloads.v1';
@@ -81,11 +85,22 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
       }
       return;
     }
-    const safeName = payload.title.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const ext = 'mp4';
+    const ext = (payload.streamType || '').toLowerCase() === 'mkv' ? 'mkv' : 'mp4';
+    const cleanFileName = buildCleanVideoFilename(
+      payload.title,
+      payload.seriesTitle,
+      payload.quality,
+      payload.streamType,
+    );
+    const safeBase = cleanFileName.replace(/\.(mp4|mkv|webm)$/i, '').replace(/[^a-zA-Z0-9._ -]/g, '_').trim() || 'Lumeo_Movie';
     const customDir = settingsStorage.getDownloadFolderUri();
     const isSaf = customDir.startsWith('content://');
-    const filePath = isSaf ? customDir : `${defaultDir()}/${safeName}_${Date.now()}.${ext}`;
+    const existingPaths = new Set(get().items.map(i => i.filePath));
+    let candidate = `${defaultDir()}/${safeBase}.${ext}`;
+    if (!isSaf && existingPaths.has(candidate)) {
+      candidate = `${defaultDir()}/${safeBase}_${Date.now().toString().slice(-4)}.${ext}`;
+    }
+    const filePath = isSaf ? customDir : candidate;
 
     const task: DownloadTaskItem = {
       ...payload,
@@ -265,6 +280,31 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
         void notificationCenter.notifyDownloadComplete(
           completedItem.seriesTitle || completedItem.title,
         );
+        if (settingsStorage.isSaveToGalleryEnabled() && completedItem.filePath) {
+          const cleanGalleryName = buildCleanVideoFilename(
+            completedItem.title,
+            completedItem.seriesTitle,
+            completedItem.quality,
+            completedItem.streamType,
+          );
+          void saveVideoToDeviceGallery(completedItem.filePath, cleanGalleryName, 'Lumeo')
+            .then(saved => {
+              if (!saved?.uri) return;
+              const withGallery = get().items.map(it =>
+                it.id === id
+                  ? {
+                      ...it,
+                      galleryUri: saved.uri,
+                      galleryFileName: saved.fileName,
+                      galleryFolder: saved.folder,
+                    }
+                  : it,
+              );
+              persist(withGallery);
+              set({items: withGallery});
+            })
+            .catch(() => {});
+        }
       }
     }
     void startNextQueued(get, set);

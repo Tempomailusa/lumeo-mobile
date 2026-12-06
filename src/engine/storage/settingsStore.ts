@@ -169,6 +169,10 @@ export const settingsStorage = {
   setWifiOnlyDownloads: (v: boolean) => appStorage.setBool('lumeo.dlWifiOnly', v),
   isAutoCleanWatchedDownloads: () => appStorage.getBool('lumeo.dlAutoClean', false),
   setAutoCleanWatchedDownloads: (v: boolean) => appStorage.setBool('lumeo.dlAutoClean', v),
+  isSaveToGalleryEnabled: () => appStorage.getBool('lumeo.dlSaveGallery', true),
+  setSaveToGalleryEnabled: (v: boolean) => appStorage.setBool('lumeo.dlSaveGallery', v),
+  getOnboardingGuideLang: () => appStorage.getString('lumeo.guideLang') || 'en',
+  setOnboardingGuideLang: (v: string) => appStorage.setString('lumeo.guideLang', v),
 
   // Optional TMDB key
   getTmdbApiKey: () => appStorage.getString('lumeo.tmdbKey') || '',

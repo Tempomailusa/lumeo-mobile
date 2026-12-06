@@ -79,6 +79,7 @@ function withCustomNativeModules(config) {
       'VideoDecoderPackage()',
       'AnimatedSplashPackage()',
       'LiquidGlassPackage()',
+      'GallerySavePackage()',
     ];
 
     for (const pkg of packagesToAdd) {

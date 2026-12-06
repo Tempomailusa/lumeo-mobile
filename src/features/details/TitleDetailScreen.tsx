@@ -71,6 +71,7 @@ import {
 import {recordTasteSignal} from '../../engine/recommendations/smartPicker';
 import {scheduleWhenIdle} from '../../engine/performance/idleWork';
 import {settingsStorage} from '../../engine/storage/settingsStore';
+import {ensureGalleryDownloadPermission} from '../../engine/utils/mediaPermissions';
 import {maybeShowDownloadInterstitial} from '../ads/adManager';
 
 const fmtDurationShort = (sec: number) => {
@@ -546,6 +547,12 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
         await Linking.openURL(chosen.link);
         showToast('Opened stream in external downloader');
         return;
+      }
+      if (settingsStorage.isSaveToGalleryEnabled()) {
+        const granted = await ensureGalleryDownloadPermission();
+        if (!granted) {
+          showToast('Saved inside app Downloads (allow Media/Storage permission for Gallery sync)');
+        }
       }
       enqueueDownload({
         id: `${provider}_${ep.link}`,

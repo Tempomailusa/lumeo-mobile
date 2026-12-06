@@ -142,14 +142,14 @@ module.exports = () => {
       autolinking: {exclude: ['expo-splash-screen']},
       plugins,
       slug: 'lumeo',
-      version: '1.0.13',
+      version: '1.0.14',
       userInterfaceStyle: 'automatic',
       experiments: {
         reactCompiler: true,
       },
       android: {
         package: PACKAGE_NAME,
-        versionCode: 113,
+        versionCode: 114,
         permissions: [
           'FOREGROUND_SERVICE',
           'FOREGROUND_SERVICE_DATA_SYNC',
@@ -165,16 +165,25 @@ module.exports = () => {
           'USE_FINGERPRINT',
           'com.google.android.gms.permission.AD_ID',
           ...(!IS_PLAYSTORE
-            ? ['REQUEST_IGNORE_BATTERY_OPTIMIZATIONS', 'REQUEST_INSTALL_PACKAGES']
+            ? [
+                'REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
+                'REQUEST_INSTALL_PACKAGES',
+                'READ_MEDIA_VIDEO',
+                'WRITE_EXTERNAL_STORAGE',
+              ]
             : []),
         ],
         blockedPermissions: [
           'android.permission.RECORD_AUDIO',
           'android.permission.MANAGE_EXTERNAL_STORAGE',
-          'android.permission.READ_EXTERNAL_STORAGE',
-          'android.permission.READ_MEDIA_VIDEO',
-          'android.permission.WRITE_EXTERNAL_STORAGE',
-          ...(IS_PLAYSTORE ? ['android.permission.REQUEST_INSTALL_PACKAGES'] : []),
+          ...(IS_PLAYSTORE
+            ? [
+                'android.permission.READ_EXTERNAL_STORAGE',
+                'android.permission.READ_MEDIA_VIDEO',
+                'android.permission.WRITE_EXTERNAL_STORAGE',
+                'android.permission.REQUEST_INSTALL_PACKAGES',
+              ]
+            : []),
         ],
         queries: [
           {action: 'VIEW', data: {scheme: 'http'}},

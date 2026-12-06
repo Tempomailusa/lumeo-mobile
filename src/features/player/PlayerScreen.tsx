@@ -96,6 +96,12 @@ import {providerManager} from '../../engine/providers/providerManager';
 import type {EpisodeLink, Stream} from '../../engine/providers/types';
 import {recordTasteSignal} from '../../engine/recommendations/smartPicker';
 import {settingsStorage} from '../../engine/storage/settingsStore';
+import {
+  extractStreamLanguageOptions,
+  formatAudioTrackLabel,
+  matchesLanguagePref,
+  QUICK_AUDIO_PREFS,
+} from '../../engine/player/audioLanguages';
 import {VegaGestures} from './components/VegaGestures';
 import {VegaSeekControls} from './components/VegaSeekArc';
 import {VegaSeekbar} from './components/VegaSeekbar';
@@ -212,7 +218,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
   const seekStep = settingsStorage.getSeekInterval();
   const [hideSeekButtons, setHideSeekButtons] = useState(() => settingsStorage.isHideSeekButtons());
   const [showRemaining, setShowRemaining] = useState(() => settingsStorage.isShowRemainingTime());
-  const prefAudioLang = settingsStorage.getPreferredAudioLang();
+  const [prefAudioLang, setPrefAudioLang] = useState(() => settingsStorage.getPreferredAudioLang());
   const prefSubLang = settingsStorage.getPreferredSubLang();
   const [swipeEnabled, setSwipeEnabled] = useState(() => settingsStorage.isSwipeGesturesEnabled());
   const [hold2xEnabled, setHold2xEnabled] = useState(() => settingsStorage.isHold2xEnabled());
@@ -931,6 +937,18 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
     return activeStream?.quality?.match(/\d{3,4}p|4K|2K|HD/i)?.[0] || t('server');
   }, [activeStream?.quality, selectedVideoIdx, t, videoTracks]);
 
+  const streamLanguageOptions = useMemo(
+    () => extractStreamLanguageOptions(streams),
+    [streams],
+  );
+  const activeAudioShortLabel = useMemo(() => {
+    const activeTr =
+      audioTracks.find(tr => tr.index === selectedAudioIdx) || audioTracks[0];
+    if (activeTr) return formatAudioTrackLabel(activeTr, 0).short;
+    const activeLangFeed = streamLanguageOptions.find(o => o.streamIndex === selectedSrv);
+    return activeLangFeed?.shortLabel || '';
+  }, [audioTracks, selectedAudioIdx, streamLanguageOptions, selectedSrv]);
+
   const bottomItems: BottomBarItem[] = [
     {
       id: 'server',
@@ -942,10 +960,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
     },
     {
       id: 'audio',
-      label:
-        selectedAudioIdx !== undefined && audioTracks[selectedAudioIdx]?.language
-          ? String(audioTracks[selectedAudioIdx].language).toUpperCase()
-          : t('audio'),
+      label: activeAudioShortLabel ? `${t('audio')} · ${activeAudioShortLabel}` : t('audio'),
       Icon: Headphones,
       active: activeSheet === 'audio',
       visible: showCtrl('audio'),
@@ -1086,7 +1101,9 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                 selectedAudioTrack={
                   selectedAudioIdx !== undefined
                     ? {type: SelectedTrackType.INDEX, value: String(selectedAudioIdx)}
-                    : undefined
+                    : prefAudioLang !== 'auto'
+                      ? {type: SelectedTrackType.LANGUAGE, value: String(prefAudioLang)}
+                      : undefined
                 }
                 selectedTextTrack={
                   subDisabled
@@ -1100,7 +1117,15 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                 style={{position: 'absolute', top: 0, left: 0, right: 0, bottom: 0}}
                 onBuffer={b => setBuffering(Boolean(b?.isBuffering))}
                 onAudioTracks={e => {
-                  if (Array.isArray(e?.audioTracks)) setAudioTracks(e.audioTracks);
+                  if (Array.isArray(e?.audioTracks)) {
+                    setAudioTracks(e.audioTracks);
+                    if (selectedAudioIdx === undefined && prefAudioLang !== 'auto') {
+                      const matched = e.audioTracks.find(tr =>
+                        matchesLanguagePref(tr, prefAudioLang),
+                      );
+                      if (matched) setSelectedAudioIdx(matched.index);
+                    }
+                  }
                 }}
                 onVideoTracks={e => {
                   if (Array.isArray(e?.videoTracks)) setVideoTracks(e.videoTracks);
@@ -1125,10 +1150,10 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                     } catch {}
                   }
                   if (d?.audioTracks?.length && prefAudioLang !== 'auto') {
-                    const idx = d.audioTracks.findIndex(tr =>
-                      tr.language?.toLowerCase().startsWith(prefAudioLang),
+                    const matched = d.audioTracks.find(tr =>
+                      matchesLanguagePref(tr, prefAudioLang),
                     );
-                    if (idx >= 0) setSelectedAudioIdx(idx);
+                    if (matched) setSelectedAudioIdx(matched.index);
                   }
                 }}
                 onProgress={p => {
@@ -1792,31 +1817,134 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                           </Pressable>
                         </View>
                       </GlassSurface>
-                      {audioTracks.map((tr, idx) => {
-                        const active = selectedAudioIdx === tr.index || (selectedAudioIdx === undefined && idx === 0);
-                        return (
-                          <Pressable
-                            key={`${tr.index}_${idx}`}
-                            onPress={() => {
-                              setSelectedAudioIdx(tr.index);
-                              setActiveSheet(null);
-                            }}
-                            style={{
-                              padding: 12,
-                              borderRadius: 14,
-                              backgroundColor: active ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)',
-                              borderWidth: 1,
-                              borderColor: active ? theme.amberEnd : 'rgba(255,255,255,0.1)',
-                              flexDirection: 'row',
-                              justifyContent: 'space-between',
-                            }}>
-                            <Text style={{color: '#FFF', fontWeight: '700'}}>
-                              {tr.title || `Audio ${idx + 1}`}{tr.language ? ` · ${tr.language.toUpperCase()}` : ''}
-                            </Text>
-                            {active ? <Check size={16} color={theme.amberEnd} /> : null}
-                          </Pressable>
-                        );
-                      })}
+                      {audioTracks.length > 0 ? (
+                        <>
+                          <Text style={{color: 'rgba(255,255,255,0.65)', fontSize: 11.5, fontWeight: '800', marginTop: 4}}>
+                            AUDIO TRACKS IN STREAM ({audioTracks.length})
+                          </Text>
+                          {audioTracks.map((tr, idx) => {
+                            const formatted = formatAudioTrackLabel(tr, idx);
+                            const active =
+                              selectedAudioIdx === tr.index ||
+                              (selectedAudioIdx === undefined && idx === 0);
+                            return (
+                              <Pressable
+                                key={`${tr.index}_${idx}`}
+                                onPress={() => {
+                                  setSelectedAudioIdx(tr.index);
+                                  setActiveSheet(null);
+                                  showToast(`Audio: ${formatted.short}`);
+                                }}
+                                style={{
+                                  padding: 12,
+                                  borderRadius: 14,
+                                  backgroundColor: active ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)',
+                                  borderWidth: 1,
+                                  borderColor: active ? theme.amberEnd : 'rgba(255,255,255,0.1)',
+                                  flexDirection: 'row',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                }}>
+                                <Text style={{color: '#FFF', fontWeight: '700'}}>
+                                  {formatted.label}
+                                </Text>
+                                {active ? <Check size={16} color={theme.amberEnd} /> : null}
+                              </Pressable>
+                            );
+                          })}
+                        </>
+                      ) : (
+                        <GlassSurface radius={14} style={{padding: 12}}>
+                          <Text style={{color: 'rgba(255,255,255,0.72)', fontSize: 12.5, fontWeight: '600'}}>
+                            This stream has a single default audio track. Pick another server below if the title offers Hindi/English feeds.
+                          </Text>
+                        </GlassSurface>
+                      )}
+
+                      {streamLanguageOptions.length > 0 ? (
+                        <>
+                          <Text style={{color: 'rgba(255,255,255,0.65)', fontSize: 11.5, fontWeight: '800', marginTop: 4}}>
+                            LANGUAGE STREAMS ({streamLanguageOptions.length})
+                          </Text>
+                          {streamLanguageOptions.map(opt => {
+                            const active = selectedSrv === opt.streamIndex;
+                            return (
+                              <Pressable
+                                key={`lang_srv_${opt.streamIndex}`}
+                                onPress={() => {
+                                  if (positionRef.current > 2) resumePosRef.current = positionRef.current;
+                                  setPlaybackError(null);
+                                  setSelectedAudioIdx(undefined);
+                                  setSelectedSrv(opt.streamIndex);
+                                  setActiveSheet(null);
+                                  showToast(`Switched feed: ${opt.shortLabel}`);
+                                }}
+                                style={{
+                                  padding: 12,
+                                  borderRadius: 14,
+                                  backgroundColor: active ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)',
+                                  borderWidth: 1,
+                                  borderColor: active ? theme.amberEnd : 'rgba(255,255,255,0.1)',
+                                  flexDirection: 'row',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                }}>
+                                <View>
+                                  <Text style={{color: '#FFF', fontWeight: '700'}}>{opt.languageLabel}</Text>
+                                  <Text style={{color: 'rgba(255,255,255,0.6)', fontSize: 11.5}}>
+                                    {[opt.server, opt.quality].filter(Boolean).join(' · ')}
+                                  </Text>
+                                </View>
+                                {active ? <Check size={16} color={theme.amberEnd} /> : null}
+                              </Pressable>
+                            );
+                          })}
+                        </>
+                      ) : null}
+
+                      <Text style={{color: 'rgba(255,255,255,0.65)', fontSize: 11.5, fontWeight: '800', marginTop: 4}}>
+                        PREFERRED AUDIO LANGUAGE
+                      </Text>
+                      <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8}}>
+                        {QUICK_AUDIO_PREFS.map(pref => {
+                          const on = prefAudioLang === pref.code;
+                          return (
+                            <Pressable
+                              key={pref.code}
+                              onPress={() => {
+                                setPrefAudioLang(pref.code);
+                                settingsStorage.setPreferredAudioLang(pref.code);
+                                if (pref.code !== 'auto') {
+                                  const matchTrack = audioTracks.find(tr =>
+                                    matchesLanguagePref(tr, pref.code),
+                                  );
+                                  if (matchTrack) {
+                                    setSelectedAudioIdx(matchTrack.index);
+                                  } else {
+                                    const matchStream = streamLanguageOptions.find(opt =>
+                                      matchesLanguagePref({language: opt.shortLabel}, pref.code),
+                                    );
+                                    if (matchStream && matchStream.streamIndex !== selectedSrv) {
+                                      if (positionRef.current > 2) resumePosRef.current = positionRef.current;
+                                      setSelectedSrv(matchStream.streamIndex);
+                                    }
+                                  }
+                                }
+                                showToast(`Preferred audio: ${pref.label}`);
+                              }}
+                              style={{
+                                paddingHorizontal: 12,
+                                paddingVertical: 8,
+                                borderRadius: 12,
+                                backgroundColor: on ? theme.amberEnd : 'rgba(255,255,255,0.08)',
+                              }}>
+                              <Text style={{color: on ? '#111' : '#FFF', fontWeight: '800', fontSize: 12}}>
+                                {pref.label}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
                     </>
                   ) : activeSheet === 'speed' ? (
                     <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8}}>

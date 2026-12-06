@@ -58,6 +58,7 @@ import {AnimatedPressable} from '../../design-system/components/AnimatedPressabl
 import {GlassSheet} from '../../design-system/components/GlassSheet';
 import {GlassSurface} from '../../design-system/components/GlassSurface';
 import {GlassToggle} from '../../design-system/components/GlassToggle';
+import {HowItWorksGuideCard} from '../../design-system/components/HowItWorksGuideCard';
 import {RadioPickerSheet} from '../../design-system/components/RadioPickerSheet';
 import {showToast} from '../../design-system/components/ToastHost';
 import {useThemeStore, useLumeoTheme} from '../../design-system/ThemeProvider';
@@ -247,6 +248,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   } = useI18nStore();
   const activeLangMeta = getLanguageMeta(lang);
   const [showLangPicker, setShowLangPicker] = useState(false);
+  const [showGuideModal, setShowGuideModal] = useState(false);
   const [langSearch, setLangSearch] = useState('');
   const activeProfile = useProfilesStore(s =>
     s.profiles.find(p => p.id === s.activeProfileId) || s.profiles[0],
@@ -671,6 +673,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   {label: t('navDownloads'), sub: t('downloadsSub'), Icon: Download, onPress: onOpenDownloadSettings},
                   {label: t('preferences'), sub: t('preferencesSub'), Icon: SlidersHorizontal, onPress: () => setSubPage('preferences')},
                   {label: t('dataManagement'), sub: t('dataManagementSub'), Icon: Database, onPress: () => setSubPage('data')},
+                  {label: 'How It Works Guide', sub: 'Watch motion guide (English, Hindi, Tamil, Spanish)', Icon: Play, onPress: () => setShowGuideModal(true)},
                   {label: t('aboutLumeo'), sub: `v${APP_VERSION}`, Icon: Info, onPress: () => setSubPage('about')},
                 ]
                   .filter(r => matches(`${r.label} ${r.sub}`))
@@ -2535,6 +2538,35 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </Animated.View>
           </Animated.View>
         </KeyboardAvoidingView>
+      </Modal>
+
+      <Modal
+        visible={showGuideModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowGuideModal(false)}>
+        <Pressable
+          onPress={() => setShowGuideModal(false)}
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(0,0,0,0.68)',
+            justifyContent: 'center',
+            padding: 18,
+          }}>
+          <Pressable onPress={e => e.stopPropagation()}>
+            <GlassSurface radius={28} style={{padding: 18, gap: 12}}>
+              <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'}}>
+                <Text style={{color: theme.text, fontSize: 18, fontWeight: '800'}}>
+                  How Lumeo Works
+                </Text>
+                <Pressable onPress={() => setShowGuideModal(false)} hitSlop={8}>
+                  <X size={20} color={theme.text} />
+                </Pressable>
+              </View>
+              <HowItWorksGuideCard />
+            </GlassSurface>
+          </Pressable>
+        </Pressable>
       </Modal>
     </AmbientCanvas>
   );

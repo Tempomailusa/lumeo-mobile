@@ -23,9 +23,10 @@ import Animated, {
 } from 'react-native-reanimated';
 import LinearGradient from 'react-native-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {ArrowLeft, ArrowRight, Layers, Sparkles} from 'lucide-react-native';
+import {ArrowLeft, ArrowRight, Layers, PlayCircle, Sparkles} from 'lucide-react-native';
 import {AmberButton} from '../../design-system/components/AmberButton';
 import {AnimatedPressable} from '../../design-system/components/AnimatedPressable';
+import {HowItWorksGuideCard} from '../../design-system/components/HowItWorksGuideCard';
 import {showToast} from '../../design-system/components/ToastHost';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
 import {fetchTrendingTop10} from '../../engine/metadata/publicMetadata';
@@ -103,7 +104,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({onComplete}) => {
   const theme = useLumeoTheme();
   const insets = useSafeAreaInsets();
   const [posters, setPosters] = useState<string[]>([]);
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [sourceInput, setSourceInput] = useState('');
   const [syncing, setSyncing] = useState(false);
 
@@ -115,6 +116,10 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({onComplete}) => {
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (step === 3 && !syncing) {
+        setStep(2);
+        return true;
+      }
       if (step === 2 && !syncing) {
         setStep(1);
         return true;
@@ -188,10 +193,10 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({onComplete}) => {
           justifyContent: 'space-between',
           zIndex: 10,
         }}>
-        {step === 2 ? (
+        {step > 1 ? (
           <AnimatedPressable
             scaleTo={0.92}
-            onPress={() => setStep(1)}
+            onPress={() => setStep(step === 3 ? 2 : 1)}
             style={{
               width: 40,
               height: 40,
@@ -208,29 +213,28 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({onComplete}) => {
           <View style={{width: 40}} />
         )}
 
-        {/* 2-Step Progress Pills */}
+        {/* 3-Step Progress Pills */}
         <View style={{flexDirection: 'row', alignItems: 'center', gap: 6}}>
-          <View
-            style={{
-              width: step === 1 ? 28 : 8,
-              height: 6,
-              borderRadius: 3,
-              backgroundColor: step === 1 ? theme.text : theme.border,
-            }}
-          />
-          <View
-            style={{
-              width: step === 2 ? 28 : 8,
-              height: 6,
-              borderRadius: 3,
-              backgroundColor: step === 2 ? theme.text : theme.border,
-            }}
-          />
+          {[1, 2, 3].map(n => (
+            <View
+              key={n}
+              style={{
+                width: step === n ? 28 : 8,
+                height: 6,
+                borderRadius: 3,
+                backgroundColor: step === n ? theme.text : theme.border,
+              }}
+            />
+          ))}
         </View>
 
         <Pressable
           hitSlop={10}
           onPress={() => {
+            if (step === 2) {
+              setStep(3);
+              return;
+            }
             settingsStorage.setCompletedOnboarding(true);
             onComplete(false);
           }}>
@@ -282,7 +286,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({onComplete}) => {
               }}>
               <Sparkles size={13} color={theme.text} />
               <Text style={{color: theme.muted, fontSize: 12, fontWeight: '700'}}>
-                STEP 1 OF 2 · WELCOME TO LUMEO
+                STEP 1 OF 3 · WELCOME TO LUMEO
               </Text>
             </View>
 
@@ -318,6 +322,66 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({onComplete}) => {
               onPress={() => setStep(2)}
             />
           </Animated.View>
+        ) : step === 2 ? (
+          <Animated.View entering={FadeInRight.duration(240)} style={{gap: 12}}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                alignSelf: 'center',
+                gap: 6,
+                paddingHorizontal: 12,
+                paddingVertical: 5,
+                borderRadius: 14,
+                backgroundColor: theme.glass,
+                borderWidth: 1,
+                borderColor: theme.border,
+              }}>
+              <PlayCircle size={13} color={theme.amberEnd} />
+              <Text style={{color: theme.muted, fontSize: 12, fontWeight: '700'}}>
+                STEP 2 OF 3 · HOW LUMEO WORKS
+              </Text>
+            </View>
+
+            <Text
+              style={{
+                color: theme.text,
+                fontSize: 22,
+                fontWeight: '800',
+                letterSpacing: -0.6,
+                textAlign: 'center',
+              }}>
+              Quick Walkthrough Guide
+            </Text>
+
+            <HowItWorksGuideCard />
+
+            <AmberButton
+              label="Continue to Add Source"
+              height={50}
+              style={{width: '100%', marginTop: 2}}
+              icon={<ArrowRight size={17} color={theme.amberInk} />}
+              onPress={() => setStep(3)}
+            />
+
+            <AnimatedPressable
+              scaleTo={0.97}
+              onPress={() => setStep(3)}
+              style={{
+                width: '100%',
+                height: 44,
+                borderRadius: 22,
+                backgroundColor: theme.glass,
+                borderWidth: 1,
+                borderColor: theme.border,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Text style={{color: theme.muted, fontSize: 13.5, fontWeight: '700'}}>
+                Skip Guide · Go to Provider Setup
+              </Text>
+            </AnimatedPressable>
+          </Animated.View>
         ) : (
           <Animated.View entering={FadeInRight.duration(240)}>
             <View
@@ -336,7 +400,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({onComplete}) => {
               }}>
               <Layers size={13} color={theme.text} />
               <Text style={{color: theme.muted, fontSize: 12, fontWeight: '700'}}>
-                STEP 2 OF 2 · CONNECT SOURCE
+                STEP 3 OF 3 · CONNECT SOURCE
               </Text>
             </View>
 
