@@ -1,17 +1,10 @@
-import React from 'react';
+import React, {useEffect, useState} from 'react';
 import {Image, Pressable, StyleSheet, Text, View} from 'react-native';
-import {Check, Star} from 'lucide-react-native';
+import {Check, Film, Star} from 'lucide-react-native';
 import {useLumeoTheme} from '../ThemeProvider';
 import {RADIUS} from '../tokens';
 
 const styles = StyleSheet.create({
-  root: {
-    flexShrink: 0,
-  },
-  rootPressed: {
-    opacity: 0.86,
-    transform: [{scale: 0.97}],
-  },
   card: {
     borderRadius: RADIUS.poster,
     overflow: 'hidden',
@@ -20,6 +13,12 @@ const styles = StyleSheet.create({
   image: {
     width: '100%',
     height: '100%',
+  },
+  fallbackCenter: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
   },
   ratingBadge: {
     position: 'absolute',
@@ -105,14 +104,26 @@ export const PosterCard: React.FC<PosterCardProps> = React.memo(
   }) => {
     const theme = useLumeoTheme();
     const cardHeight = Math.round(width * 1.5);
+    const [imgFailed, setImgFailed] = useState(false);
+
+    useEffect(() => {
+      setImgFailed(false);
+    }, [image]);
 
     return (
       <Pressable
         hitSlop={4}
+        android_ripple={{color: 'rgba(255,255,255,0.14)', foreground: true}}
         onPress={onPress}
         onLongPress={onLongPress}
         onPressOut={onPressOut}
-        style={({pressed}) => [styles.root, {width}, pressed && styles.rootPressed]}>
+        style={{
+          width,
+          minWidth: width,
+          maxWidth: width,
+          flexShrink: 0,
+          flexGrow: 0,
+        }}>
         <View
           style={[
             styles.card,
@@ -124,15 +135,21 @@ export const PosterCard: React.FC<PosterCardProps> = React.memo(
               borderTopColor: theme.topHighlight,
             },
           ]}>
-          {image ? (
+          {image && !imgFailed ? (
             <Image
               source={{uri: image}}
               resizeMode="cover"
               resizeMethod="resize"
+              progressiveRenderingEnabled
               fadeDuration={0}
+              onError={() => setImgFailed(true)}
               style={styles.image}
             />
-          ) : null}
+          ) : (
+            <View style={styles.fallbackCenter}>
+              <Film size={22} color={theme.muted} strokeWidth={1.6} />
+            </View>
+          )}
 
           {rating ? (
             <View style={styles.ratingBadge}>
@@ -162,11 +179,17 @@ export const PosterCard: React.FC<PosterCardProps> = React.memo(
           ) : null}
         </View>
 
-        <Text numberOfLines={1} style={[styles.title, {color: theme.text}]}>
+        <Text
+          numberOfLines={1}
+          ellipsizeMode="tail"
+          style={[styles.title, {color: theme.text, width, maxWidth: width}]}>
           {title}
         </Text>
         {subtitle ? (
-          <Text numberOfLines={1} style={[styles.subtitle, {color: theme.muted}]}>
+          <Text
+            numberOfLines={1}
+            ellipsizeMode="tail"
+            style={[styles.subtitle, {color: theme.muted, width, maxWidth: width}]}>
             {subtitle}
           </Text>
         ) : null}
