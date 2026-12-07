@@ -19,6 +19,7 @@ import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
 import android.os.SystemClock
+import android.view.Choreographer
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
@@ -208,6 +209,7 @@ private interface GlassBackdropRenderer {
         dispersion: Boolean,
         darkMode: Boolean,
         adaptiveTier: Int,
+        activeScroll: Boolean,
         backdropDirty: Boolean,
         captureCanvasHolder: () -> Unit,
     )
@@ -230,6 +232,8 @@ private class Api33LiquidGlassRenderer : GlassBackdropRenderer {
     private var effectDirty = true
     private var lastW = 0
     private var lastH = 0
+    private var lastCaptureW = 0
+    private var lastCaptureH = 0
     private var lastBlur = -1f
     private var lastTier = -1
     private var lastDispersion = false
@@ -252,16 +256,24 @@ private class Api33LiquidGlassRenderer : GlassBackdropRenderer {
         dispersion: Boolean,
         darkMode: Boolean,
         adaptiveTier: Int,
+        activeScroll: Boolean,
         backdropDirty: Boolean,
         captureCanvasHolder: () -> Unit,
     ) {
         if (!canvas.isHardwareAccelerated) return
 
-        val sizeChanged = width != lastW || height != lastH
+        // Downsample backdrop capture/filter to 0.5x so Blur + AGSL lens process 75% fewer pixels,
+        // while the crisp rim highlight and View tint still render at native 1.0x resolution.
+        val captureScale = if (adaptiveTier >= 2) 0.35f else 0.5f
+        val captureW = max(1, (width * captureScale).toInt())
+        val captureH = max(1, (height * captureScale).toInt())
+        val sizeChanged = width != lastW || height != lastH || captureW != lastCaptureW || captureH != lastCaptureH
         if (backdropDirty || sizeChanged || !captureNode.hasDisplayList()) {
-            captureNode.setPosition(0, 0, width, height)
-            val rec = captureNode.beginRecording(width, height)
+            captureNode.setPosition(0, 0, captureW, captureH)
+            val rec = captureNode.beginRecording(captureW, captureH)
             try {
+                rec.clipRect(0f, 0f, captureW.toFloat(), captureH.toFloat())
+                rec.scale(captureW.toFloat() / width.toFloat(), captureH.toFloat() / height.toFloat())
                 rec.translate(
                     (hostLoc[0] - selfLoc[0]).toFloat(),
                     (hostLoc[1] - selfLoc[1]).toFloat(),
@@ -273,12 +285,16 @@ private class Api33LiquidGlassRenderer : GlassBackdropRenderer {
             }
         }
 
-        val effectiveBlur = when (adaptiveTier) {
-            0 -> blurRadiusPx
+        val scaleX = captureW.toFloat() / width.toFloat()
+        val scaleY = captureH.toFloat() / height.toFloat()
+        val rawBlur = when (adaptiveTier) {
+            0 -> if (activeScroll) min(blurRadiusPx, max(1.8f, blurRadiusPx * 0.72f)) else blurRadiusPx
             1 -> min(blurRadiusPx, max(1.5f, blurRadiusPx * 0.45f))
             else -> 0f
         }
-        val useDispersion = dispersion && adaptiveTier == 0
+        val effectiveBlur = rawBlur * scaleX
+        // Keep 7-tap chromatic dispersion for settled frames; use 1-tap refraction while moving.
+        val useDispersion = dispersion && adaptiveTier == 0 && !activeScroll
         val useRefraction = adaptiveTier <= 1
 
         val paramsChanged =
@@ -294,6 +310,8 @@ private class Api33LiquidGlassRenderer : GlassBackdropRenderer {
         if (paramsChanged || effectDirty || !effectNode.hasDisplayList() || backdropDirty) {
             lastW = width
             lastH = height
+            lastCaptureW = captureW
+            lastCaptureH = captureH
             lastBlur = effectiveBlur
             lastTier = adaptiveTier
             lastDispersion = useDispersion
@@ -303,10 +321,10 @@ private class Api33LiquidGlassRenderer : GlassBackdropRenderer {
             lastDark = darkMode
             effectDirty = false
 
-            val w = width.toFloat()
-            val h = height.toFloat()
-            val clampedCorner = min(cornerRadiusPx, h * 0.5f)
-            val safeRefHeight = min(refractionHeightPx, h * 0.48f)
+            val cw = captureW.toFloat()
+            val ch = captureH.toFloat()
+            val clampedCorner = min(cornerRadiusPx * scaleY, ch * 0.5f)
+            val safeRefHeight = min(refractionHeightPx * scaleY, ch * 0.48f)
 
             var chain: RenderEffect = RenderEffect.createColorFilterEffect(vibrancyFilter)
             if (effectiveBlur >= 0.8f) {
@@ -320,7 +338,7 @@ private class Api33LiquidGlassRenderer : GlassBackdropRenderer {
 
             if (useRefraction && safeRefHeight > 1f) {
                 val activeShader = if (useDispersion) dispersionShader else refractionShader
-                activeShader.setFloatUniform("size", w, h)
+                activeShader.setFloatUniform("size", cw, ch)
                 activeShader.setFloatUniform("offset", 0f, 0f)
                 activeShader.setFloatUniform(
                     "cornerRadii",
@@ -330,7 +348,7 @@ private class Api33LiquidGlassRenderer : GlassBackdropRenderer {
                     clampedCorner,
                 )
                 activeShader.setFloatUniform("refractionHeight", safeRefHeight)
-                activeShader.setFloatUniform("refractionAmount", -refractionAmountPx)
+                activeShader.setFloatUniform("refractionAmount", -refractionAmountPx * scaleY)
                 activeShader.setFloatUniform("depthEffect", 0.24f)
                 if (useDispersion) {
                     activeShader.setFloatUniform("chromaticAberration", 0.65f)
@@ -339,9 +357,9 @@ private class Api33LiquidGlassRenderer : GlassBackdropRenderer {
                 chain = RenderEffect.createChainEffect(lensEffect, chain)
             }
 
-            effectNode.setPosition(0, 0, width, height)
+            effectNode.setPosition(0, 0, captureW, captureH)
             effectNode.setRenderEffect(chain)
-            val recEffect = effectNode.beginRecording(width, height)
+            val recEffect = effectNode.beginRecording(captureW, captureH)
             try {
                 recEffect.drawRenderNode(captureNode)
             } finally {
@@ -349,7 +367,10 @@ private class Api33LiquidGlassRenderer : GlassBackdropRenderer {
             }
         }
 
+        val effectSave = canvas.save()
+        canvas.scale(1f / scaleX, 1f / scaleY)
         canvas.drawRenderNode(effectNode)
+        canvas.restoreToCount(effectSave)
 
         // Kyant0 directional rim specular catchlight
         val w = width.toFloat()
@@ -380,6 +401,8 @@ private class Api33LiquidGlassRenderer : GlassBackdropRenderer {
 @RequiresApi(Build.VERSION_CODES.S)
 private class Api31BlurGlassRenderer : GlassBackdropRenderer {
     private val captureNode = RenderNode("lumeo_blur_capture")
+    private var lastW = 0
+    private var lastH = 0
     private var lastBlur = -1f
     private var lastTier = -1
 
@@ -397,19 +420,28 @@ private class Api31BlurGlassRenderer : GlassBackdropRenderer {
         dispersion: Boolean,
         darkMode: Boolean,
         adaptiveTier: Int,
+        activeScroll: Boolean,
         backdropDirty: Boolean,
         captureCanvasHolder: () -> Unit,
     ) {
         if (!canvas.isHardwareAccelerated) return
-        val effectiveBlur = when (adaptiveTier) {
-            0 -> blurRadiusPx
+        val captureW = max(1, (width * 0.5f).toInt())
+        val captureH = max(1, (height * 0.5f).toInt())
+        val scaleX = captureW.toFloat() / width.toFloat()
+        val scaleY = captureH.toFloat() / height.toFloat()
+        val effectiveBlur = (when (adaptiveTier) {
+            0 -> if (activeScroll) min(blurRadiusPx, max(1.8f, blurRadiusPx * 0.72f)) else blurRadiusPx
             1 -> min(blurRadiusPx, max(1.5f, blurRadiusPx * 0.45f))
             else -> 0f
-        }
-        if (backdropDirty || !captureNode.hasDisplayList()) {
-            captureNode.setPosition(0, 0, width, height)
-            val rec = captureNode.beginRecording(width, height)
+        }) * scaleX
+        if (backdropDirty || width != lastW || height != lastH || !captureNode.hasDisplayList()) {
+            lastW = width
+            lastH = height
+            captureNode.setPosition(0, 0, captureW, captureH)
+            val rec = captureNode.beginRecording(captureW, captureH)
             try {
+                rec.clipRect(0f, 0f, captureW.toFloat(), captureH.toFloat())
+                rec.scale(scaleX, scaleY)
                 rec.translate(
                     (hostLoc[0] - selfLoc[0]).toFloat(),
                     (hostLoc[1] - selfLoc[1]).toFloat(),
@@ -431,7 +463,10 @@ private class Api31BlurGlassRenderer : GlassBackdropRenderer {
                 },
             )
         }
+        val effectSave = canvas.save()
+        canvas.scale(1f / scaleX, 1f / scaleY)
         canvas.drawRenderNode(captureNode)
+        canvas.restoreToCount(effectSave)
     }
 
     override fun release() {
@@ -459,16 +494,20 @@ class KyantLiquidGlassView(context: Context) : FrameLayout(context) {
     private var backdropDirty = true
     private var isCapturing = false
     private var lastDrawAtMs = 0L
+    private var lastScrollAtMs = 0L
+    private var invalidateQueued = false
     private var cachedSourceView: View? = null
     private var listenersAttached = false
     private val selfLoc = IntArray(2)
     private val hostLoc = IntArray(2)
 
-    // Adaptive scroll governor: auto-lightens glass if backdrop frame time rises
+    // Adaptive scroll governor backed by real Choreographer frame deltas + capture latency
     private var adaptiveTier = 0
     private var slowFrameStreak = 0
     private var fastFrameStreak = 0
     private var frameCounter = 0
+    private var choreographerArmed = false
+    private var lastChoreographerNs = 0L
 
     private val renderer: GlassBackdropRenderer? = when {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> Api33LiquidGlassRenderer()
@@ -476,7 +515,44 @@ class KyantLiquidGlassView(context: Context) : FrameLayout(context) {
         else -> null
     }
 
+    private val settleRunnable = Runnable {
+        if (isAttachedToWindow && visibility == VISIBLE && !isCapturing) {
+            backdropDirty = true
+            invalidateQueued = true
+            postInvalidateOnAnimation()
+        }
+    }
+
+    private val choreographerCallback = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            choreographerArmed = false
+            val prevNs = lastChoreographerNs
+            lastChoreographerNs = frameTimeNanos
+            if (prevNs > 0L) {
+                val frameDeltaMs = (frameTimeNanos - prevNs) / 1_000_000f
+                // Only inspect continuous scroll/anim frame cadence (skip idle gaps > 120ms)
+                if (frameDeltaMs in 1f..120f) {
+                    updateAdaptiveTierFromFrameDelta(frameDeltaMs)
+                }
+            }
+            val nowMs = SystemClock.uptimeMillis()
+            if (isAttachedToWindow && (nowMs - lastScrollAtMs) < 180L) {
+                choreographerArmed = true
+                Choreographer.getInstance().postFrameCallback(this)
+            } else {
+                lastChoreographerNs = 0L
+            }
+        }
+    }
+
     private val scrollChangedListener = ViewTreeObserver.OnScrollChangedListener {
+        lastScrollAtMs = SystemClock.uptimeMillis()
+        if (!choreographerArmed && isAttachedToWindow) {
+            choreographerArmed = true
+            Choreographer.getInstance().postFrameCallback(choreographerCallback)
+        }
+        removeCallbacks(settleRunnable)
+        postDelayed(settleRunnable, 125L)
         markBackdropDirty()
     }
 
@@ -538,7 +614,8 @@ class KyantLiquidGlassView(context: Context) : FrameLayout(context) {
 
     private fun markBackdropDirty() {
         backdropDirty = true
-        if (isAttachedToWindow && visibility == VISIBLE && !isCapturing) {
+        if (isAttachedToWindow && visibility == VISIBLE && !isCapturing && !invalidateQueued) {
+            invalidateQueued = true
             postInvalidateOnAnimation()
         }
     }
@@ -551,6 +628,13 @@ class KyantLiquidGlassView(context: Context) : FrameLayout(context) {
     }
 
     override fun onDetachedFromWindow() {
+        removeCallbacks(settleRunnable)
+        if (choreographerArmed) {
+            Choreographer.getInstance().removeFrameCallback(choreographerCallback)
+            choreographerArmed = false
+        }
+        lastChoreographerNs = 0L
+        invalidateQueued = false
         detachObservers()
         cachedSourceView = null
         renderer?.release()
@@ -671,6 +755,7 @@ class KyantLiquidGlassView(context: Context) : FrameLayout(context) {
             super.dispatchDraw(canvas)
             return
         }
+        invalidateQueued = false
 
         val saveCount = canvas.save()
         if (!clipPath.isEmpty) {
@@ -685,10 +770,16 @@ class KyantLiquidGlassView(context: Context) : FrameLayout(context) {
         val glassRenderer = renderer
         if (glassRenderer != null && source != null && canvas.isHardwareAccelerated) {
             val nowMs = SystemClock.uptimeMillis()
+            val activeScroll = (nowMs - lastScrollAtMs) < 110L
             frameCounter++
+            val minCaptureGapMs = when {
+                adaptiveTier >= 2 -> 34L
+                activeScroll -> 22L
+                else -> 0L
+            }
             val shouldRecapture =
                 backdropDirty &&
-                    (adaptiveTier < 2 || frameCounter % 2 == 0 || nowMs - lastDrawAtMs > 34L)
+                    (minCaptureGapMs == 0L || (nowMs - lastDrawAtMs) >= minCaptureGapMs)
 
             if (shouldRecapture) {
                 lastDrawAtMs = nowMs
@@ -714,6 +805,7 @@ class KyantLiquidGlassView(context: Context) : FrameLayout(context) {
                     dispersion = dispersionEnabled,
                     darkMode = darkMode,
                     adaptiveTier = adaptiveTier,
+                    activeScroll = activeScroll,
                     backdropDirty = shouldRecapture,
                     captureCanvasHolder = {},
                 )
@@ -724,8 +816,8 @@ class KyantLiquidGlassView(context: Context) : FrameLayout(context) {
                 }
             }
             val elapsedMs = (System.nanoTime() - tStartNs) / 1_000_000f
-            if (shouldRecapture) {
-                updateAdaptiveTier(elapsedMs)
+            if (shouldRecapture && elapsedMs > 12f) {
+                updateAdaptiveTierFromFrameDelta(elapsedMs + 8f)
             }
         }
 
@@ -746,15 +838,15 @@ class KyantLiquidGlassView(context: Context) : FrameLayout(context) {
         super.dispatchDraw(canvas)
     }
 
-    private fun updateAdaptiveTier(elapsedMs: Float) {
-        if (elapsedMs > 12f) {
+    private fun updateAdaptiveTierFromFrameDelta(frameDeltaMs: Float) {
+        if (frameDeltaMs > 20.5f) {
             fastFrameStreak = 0
             slowFrameStreak++
-            if (slowFrameStreak >= 3 && adaptiveTier < 2) {
+            if (slowFrameStreak >= 2 && adaptiveTier < 2) {
                 adaptiveTier++
                 slowFrameStreak = 0
             }
-        } else if (elapsedMs < 5.5f) {
+        } else if (frameDeltaMs < 18.2f) {
             slowFrameStreak = 0
             fastFrameStreak++
             if (fastFrameStreak >= 90 && adaptiveTier > 0) {

@@ -23,6 +23,7 @@ import {showToast} from '../../design-system/components/ToastHost';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
 import {useT} from '../../engine/i18n/i18nStore';
 import {useLibraryStore} from '../../engine/library/libraryStore';
+import {getCachedDiscoveryHome} from '../../engine/home/homePreloadService';
 import {fetchTrendingTop10} from '../../engine/metadata/publicMetadata';
 import {NonIntrusiveBanner} from '../ads/adManager';
 
@@ -38,22 +39,26 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
   const theme = useLumeoTheme();
   const {t} = useT();
   const insets = useSafeAreaInsets();
-  const {
-    saved,
-    collections,
-    history,
-    isWatched,
-    createCollection,
-    togglePinCollection,
-    deleteCollection,
-    clearHistory,
-  } = useLibraryStore();
+  const saved = useLibraryStore(s => s.saved);
+  const collections = useLibraryStore(s => s.collections);
+  const history = useLibraryStore(s => s.history);
+  const isWatched = useLibraryStore(s => s.isWatched);
+  const createCollection = useLibraryStore(s => s.createCollection);
+  const togglePinCollection = useLibraryStore(s => s.togglePinCollection);
+  const deleteCollection = useLibraryStore(s => s.deleteCollection);
+  const clearHistory = useLibraryStore(s => s.clearHistory);
 
   const [tab, setTab] = useState<'all' | 'lists' | 'history'>('all');
   const [showNewCol, setShowNewCol] = useState(false);
   const [colName, setColName] = useState('');
   const [pinHome, setPinHome] = useState(true);
-  const [stackPosters, setStackPosters] = useState<string[]>([]);
+  const [stackPosters, setStackPosters] = useState<string[]>(() => {
+    const cached = getCachedDiscoveryHome();
+    return cached?.top10Movies
+      ?.map(i => i.poster)
+      .filter((u): u is string => Boolean(u))
+      .slice(0, 3) ?? [];
+  });
 
   useEffect(() => {
     if (saved.length > 0 || stackPosters.length >= 3) return;

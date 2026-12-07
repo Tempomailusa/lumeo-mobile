@@ -153,6 +153,8 @@ export const useAutoTranslatedText = (
   return translated || text || '';
 };
 
+const EMPTY_DICT: Record<string, string> = {};
+
 export const useAutoTranslatedMap = (
   texts: string[],
   mode: 'content' | 'title' = 'content',
@@ -161,13 +163,16 @@ export const useAutoTranslatedMap = (
   const enabled = useI18nStore(s =>
     mode === 'title' ? s.autoTranslateTitles : s.autoTranslateContent,
   );
-  const [dict, setDict] = useState<Record<string, string>>({});
+  const [dict, setDict] = useState<Record<string, string>>(EMPTY_DICT);
 
-  const stableKey = texts.filter(Boolean).slice(0, 60).join('|');
+  const stableKey =
+    lang === 'en' || !enabled || texts.length === 0
+      ? ''
+      : texts.filter(Boolean).slice(0, 60).join('|');
 
   useEffect(() => {
-    if (lang === 'en' || !enabled || texts.length === 0) {
-      setDict({});
+    if (lang === 'en' || !enabled || !stableKey) {
+      setDict(prev => (prev === EMPTY_DICT ? prev : EMPTY_DICT));
       return;
     }
     let cancelled = false;

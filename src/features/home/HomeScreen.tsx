@@ -156,10 +156,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const activeProfile = useProfilesStore(s =>
     s.profiles.find(p => p.id === s.activeProfileId) || s.profiles[0],
   );
-  const {activeValue, installed, getActiveProvider} = useProviderStore();
+  const activeValue = useProviderStore(s => s.activeValue);
+  const installed = useProviderStore(s => s.installed);
+  const getActiveProvider = useProviderStore(s => s.getActiveProvider);
   const activeProvider = getActiveProvider();
   const activeProviderValue = activeProvider?.value || '';
-  const {history, saved, collections, watchedLinks, isWatched, isSaved, toggleSaved} = useLibraryStore();
+  const history = useLibraryStore(s => s.history);
+  const saved = useLibraryStore(s => s.saved);
+  const collections = useLibraryStore(s => s.collections);
+  const watchedLinks = useLibraryStore(s => s.watchedLinks);
+  const isWatched = useLibraryStore(s => s.isWatched);
+  const isSaved = useLibraryStore(s => s.isSaved);
+  const toggleSaved = useLibraryStore(s => s.toggleSaved);
 
   const [chip, setChip] = useState<string>('All');
   const [refreshing, setRefreshing] = useState(false);
@@ -201,7 +209,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     provider?: string;
     isDiscovery?: boolean;
   } | null>(null);
-  const [, setPrefsTick] = useState(0);
+  const [, setPrefsSnap] = useState(
+    () =>
+      `${settingsStorage.isShowHeroBookmark() ? 1 : 0}_${settingsStorage.isShowContinueWatching() ? 1 : 0}`,
+  );
 
   const loadedProviderRef = useRef<string>(
     initialCachedHome && Object.keys(initialCachedHome.rows).length > 0 ? activeProviderValue : '',
@@ -318,10 +329,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeProviderValue, activeValue, installed.length]);
 
-  // Auto-load when returning to HomeTab + refresh user appearance toggles
+  // Auto-load when returning to HomeTab + refresh user appearance toggles only when changed
   useFocusEffect(
     useCallback(() => {
-      setPrefsTick(t => t + 1);
+      const nextSnap = `${settingsStorage.isShowHeroBookmark() ? 1 : 0}_${settingsStorage.isShowContinueWatching() ? 1 : 0}`;
+      setPrefsSnap(prev => (prev === nextSnap ? prev : nextSnap));
       if (activeProviderValue && catalogs.length === 0 && !loadingRows) {
         void loadProviderHome(true);
       }
@@ -445,7 +457,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     }
   }, [heroItems]);
 
-  const pinnedCollections = collections.filter(c => c.pinnedToHome && c.itemLinks.length > 0);
+  const pinnedCollections = useMemo(
+    () => collections.filter(c => c.pinnedToHome && c.itemLinks.length > 0),
+    [collections],
+  );
   const showSkeletonRails = Boolean(
     activeProviderValue && loadingRows && Object.keys(rows).length === 0,
   );
@@ -874,9 +889,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               showsHorizontalScrollIndicator={false}
               overScrollMode="never"
               decelerationRate="fast"
-              initialNumToRender={5}
-              maxToRenderPerBatch={6}
-              windowSize={7}
+              initialNumToRender={4}
+              maxToRenderPerBatch={4}
+              windowSize={3}
               style={{marginHorizontal: -18}}
               contentContainerStyle={{paddingHorizontal: 18, gap: 13}}
               renderItem={({item: entry}) => {
@@ -941,7 +956,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         data={homeSections}
         keyExtractor={item => item.key}
         getItemType={item => item.kind}
-        drawDistance={560}
+        drawDistance={420}
         maxItemsInRecyclePool={8}
         overScrollMode="never"
         showsVerticalScrollIndicator={false}
@@ -983,9 +998,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   showsHorizontalScrollIndicator={false}
                   overScrollMode="never"
                   decelerationRate="fast"
-                  initialNumToRender={5}
-                  maxToRenderPerBatch={6}
-                  windowSize={7}
+                  initialNumToRender={4}
+                  maxToRenderPerBatch={4}
+                  windowSize={3}
                   style={{marginHorizontal: -18}}
                   contentContainerStyle={{paddingHorizontal: 18, gap: 13}}
                   renderItem={({item: m}) => (
@@ -1048,9 +1063,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   showsHorizontalScrollIndicator={false}
                   overScrollMode="never"
                   decelerationRate="fast"
-                  initialNumToRender={5}
-                  maxToRenderPerBatch={6}
-                  windowSize={7}
+                  initialNumToRender={4}
+                  maxToRenderPerBatch={4}
+                  windowSize={3}
                   style={{marginHorizontal: -18}}
                   contentContainerStyle={{paddingHorizontal: 18, gap: 13}}
                   ListFooterComponent={
@@ -1240,9 +1255,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       showsHorizontalScrollIndicator={false}
                       overScrollMode="never"
                       decelerationRate="fast"
-                      initialNumToRender={5}
-                      maxToRenderPerBatch={6}
-                      windowSize={7}
+                      initialNumToRender={4}
+                      maxToRenderPerBatch={4}
+                      windowSize={3}
                       style={{marginHorizontal: -18}}
                       contentContainerStyle={{paddingHorizontal: 18, gap: 13}}
                       renderItem={({item: pick}) => (
@@ -1316,9 +1331,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   showsHorizontalScrollIndicator={false}
                   overScrollMode="never"
                   decelerationRate="fast"
-                  initialNumToRender={5}
-                  maxToRenderPerBatch={6}
-                  windowSize={7}
+                  initialNumToRender={4}
+                  maxToRenderPerBatch={4}
+                  windowSize={3}
                   style={{marginHorizontal: -18}}
                   contentContainerStyle={{paddingHorizontal: 18, gap: 10}}
                   ListFooterComponent={
@@ -1435,9 +1450,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   showsHorizontalScrollIndicator={false}
                   overScrollMode="never"
                   decelerationRate="fast"
-                  initialNumToRender={5}
-                  maxToRenderPerBatch={6}
-                  windowSize={7}
+                  initialNumToRender={4}
+                  maxToRenderPerBatch={4}
+                  windowSize={3}
                   style={{marginHorizontal: -18}}
                   contentContainerStyle={{paddingHorizontal: 18, gap: 13}}
                   ListFooterComponent={
@@ -1527,9 +1542,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 showsHorizontalScrollIndicator={false}
                 overScrollMode="never"
                 decelerationRate="fast"
-                initialNumToRender={5}
-                maxToRenderPerBatch={6}
-                windowSize={7}
+                initialNumToRender={4}
+                maxToRenderPerBatch={4}
+                windowSize={3}
                 style={{marginHorizontal: -18}}
                 contentContainerStyle={{paddingHorizontal: 18, gap: 13}}
                 ListFooterComponent={

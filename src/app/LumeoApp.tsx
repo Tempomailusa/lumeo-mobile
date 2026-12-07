@@ -183,6 +183,58 @@ const TabsNavigator: React.FC<TabsNavigatorProps> = React.memo(
       (props: BottomTabBarProps) => (isTV ? null : <FloatingPillNav {...props} />),
       [],
     );
+    const handleOpenGrid = useCallback(
+      (params: {title: string; filter: string; provider: string; posts?: any[]}) =>
+        navRef.navigate('CatalogGrid', params),
+      [],
+    );
+    const handleOpenProviders = useCallback(() => navRef.navigate('ProviderManager'), []);
+    const handleOpenLiveTv = useCallback(() => navRef.navigate('LiveTv'), []);
+    const handlePlayLocal = useCallback(
+      (params: {infoLink: string; episodeLink: string; provider: string; title: string; type: string}) =>
+        navRef.navigate('Player', params),
+      [],
+    );
+    const handleResume = useCallback(
+      (entry: any) =>
+        navRef.navigate('Player', {
+          infoLink: entry.link,
+          episodeLink: entry.episodeLink || entry.link,
+          provider: entry.provider,
+          title: entry.title,
+          episodeTitle: entry.episodeTitle,
+          poster: entry.poster,
+          type: entry.type || 'movie',
+          initialPosition: entry.position,
+        }),
+      [],
+    );
+    const handleBrowseHome = useCallback(
+      () => (navRef as any).navigate('Tabs', {screen: 'HomeTab'}),
+      [],
+    );
+    const handleOpenDownloadSettings = useCallback(() => navRef.navigate('DownloadSettings'), []);
+    const handlePlayOffline = useCallback((item: any) => {
+      const rawUri = item.filePath || '';
+      const localUri =
+        rawUri.startsWith('file://') || rawUri.startsWith('content://')
+          ? rawUri
+          : rawUri
+            ? `file://${rawUri}`
+            : item.link;
+      const epTitle = item.seriesTitle
+        ? item.title.replace(`${item.seriesTitle} - `, '')
+        : undefined;
+      navRef.navigate('Player', {
+        infoLink: item.link,
+        episodeLink: localUri,
+        provider: 'local',
+        title: item.seriesTitle || item.title,
+        episodeTitle: epTitle,
+        poster: item.poster,
+        type: item.kind,
+      });
+    }, []);
 
     return (
       <View style={{flex: 1, flexDirection: isTV ? 'row' : 'column'}}>
@@ -249,25 +301,14 @@ const TabsNavigator: React.FC<TabsNavigatorProps> = React.memo(
               {() => (
                 <HomeScreen
                   onOpenTitle={onOpenTitle}
-                  onOpenGrid={params => navRef.navigate('CatalogGrid', params)}
+                  onOpenGrid={handleOpenGrid}
                   onOpenSources={onOpenSources}
                   onOpenProfiles={onOpenProfiles}
-                  onOpenProviders={() => navRef.navigate('ProviderManager')}
-                  onOpenLiveTv={() => navRef.navigate('LiveTv')}
+                  onOpenProviders={handleOpenProviders}
+                  onOpenLiveTv={handleOpenLiveTv}
                   onSearchTitle={onSearchTitle}
-                  onPlayLocal={params => navRef.navigate('Player', params)}
-                  onResume={entry =>
-                    navRef.navigate('Player', {
-                      infoLink: entry.link,
-                      episodeLink: entry.episodeLink || entry.link,
-                      provider: entry.provider,
-                      title: entry.title,
-                      episodeTitle: entry.episodeTitle,
-                      poster: entry.poster,
-                      type: entry.type || 'movie',
-                      initialPosition: entry.position,
-                    })
-                  }
+                  onPlayLocal={handlePlayLocal}
+                  onResume={handleResume}
                 />
               )}
             </Tab.Screen>
@@ -278,43 +319,23 @@ const TabsNavigator: React.FC<TabsNavigatorProps> = React.memo(
               {() => (
                 <LibraryScreen
                   onOpenTitle={onOpenTitle}
-                  onBrowseHome={() => (navRef as any).navigate('Tabs', {screen: 'HomeTab'})}
+                  onBrowseHome={handleBrowseHome}
                 />
               )}
             </Tab.Screen>
             <Tab.Screen name="DownloadsTab">
               {() => (
                 <DownloadsScreen
-                  onOpenSettings={() => navRef.navigate('DownloadSettings')}
-                  onPlayOffline={item => {
-                    const rawUri = item.filePath || '';
-                    const localUri =
-                      rawUri.startsWith('file://') || rawUri.startsWith('content://')
-                        ? rawUri
-                        : rawUri
-                          ? `file://${rawUri}`
-                          : item.link;
-                    const epTitle = item.seriesTitle
-                      ? item.title.replace(`${item.seriesTitle} - `, '')
-                      : undefined;
-                    navRef.navigate('Player', {
-                      infoLink: item.link,
-                      episodeLink: localUri,
-                      provider: 'local',
-                      title: item.seriesTitle || item.title,
-                      episodeTitle: epTitle,
-                      poster: item.poster,
-                      type: item.kind,
-                    });
-                  }}
+                  onOpenSettings={handleOpenDownloadSettings}
+                  onPlayOffline={handlePlayOffline}
                 />
               )}
             </Tab.Screen>
             <Tab.Screen name="SettingsTab">
               {() => (
                 <SettingsStackNavigator
-                  onOpenProviders={() => navRef.navigate('ProviderManager')}
-                  onOpenDownloadSettings={() => navRef.navigate('DownloadSettings')}
+                  onOpenProviders={handleOpenProviders}
+                  onOpenDownloadSettings={handleOpenDownloadSettings}
                   onOpenProfiles={onOpenProfiles}
                 />
               )}

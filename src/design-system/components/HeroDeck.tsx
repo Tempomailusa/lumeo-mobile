@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {Dimensions, Image, Pressable, Text, View} from 'react-native';
+import {useIsFocused} from '@react-navigation/native';
 import {Gesture, GestureDetector} from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -290,6 +291,7 @@ const DeckCardLayer: React.FC<DeckCardLayerProps> = React.memo(
 export const HeroDeck: React.FC<HeroDeckProps> = React.memo(
   ({items, scrollY, onActiveChange}) => {
     const theme = useLumeoTheme();
+    const isFocused = useIsFocused();
     const deckItems = useMemo(() => items.slice(0, 6), [items]);
     const count = deckItems.length;
 
@@ -344,7 +346,7 @@ export const HeroDeck: React.FC<HeroDeckProps> = React.memo(
 
     // Auto-advance timer & dot bar
     useEffect(() => {
-      if (count <= 1 || isPaused) {
+      if (count <= 1 || isPaused || !isFocused) {
         dotFill.value = 0;
         return;
       }
@@ -354,7 +356,7 @@ export const HeroDeck: React.FC<HeroDeckProps> = React.memo(
         triggerTurn(1);
       }, 5000);
       return () => clearTimeout(timer);
-    }, [safeIdx, count, isPaused, dotFill, triggerTurn]);
+    }, [safeIdx, count, isPaused, isFocused, dotFill, triggerTurn]);
 
     const panGesture = useMemo(
       () =>
@@ -427,21 +429,26 @@ export const HeroDeck: React.FC<HeroDeckProps> = React.memo(
       <View style={{marginTop: 32, alignItems: 'center'}}>
         <GestureDetector gesture={panGesture}>
           <View style={{width: CARD_W, height: CARD_H, position: 'relative'}}>
-            {deckItems.map((item, idx) => (
-              <DeckCardLayer
-                key={item.id}
-                item={item}
-                itemIndex={idx}
-                count={count}
-                activeIdxSV={activeIdxSV}
-                dragX={dragX}
-                isFront={idx === safeIdx}
-                borderColor={theme.border}
-                navActiveBg={theme.navActiveBg}
-                navActiveText={theme.navActiveText}
-                showSave={showSave}
-              />
-            ))}
+            {deckItems.map((item, idx) => {
+              const slot = (idx - safeIdx + count) % count;
+              // Only mount the 3 visible stack layers to avoid 6 parallel decoded posters & 18 Reanimated worklets.
+              if (count > 3 && slot > 2) return null;
+              return (
+                <DeckCardLayer
+                  key={item.id}
+                  item={item}
+                  itemIndex={idx}
+                  count={count}
+                  activeIdxSV={activeIdxSV}
+                  dragX={dragX}
+                  isFront={idx === safeIdx}
+                  borderColor={theme.border}
+                  navActiveBg={theme.navActiveBg}
+                  navActiveText={theme.navActiveText}
+                  showSave={showSave}
+                />
+              );
+            })}
           </View>
         </GestureDetector>
 
