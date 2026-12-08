@@ -45,13 +45,13 @@ export const VegaBottomControlBar: React.FC<{items: BottomBarItem[]; accentColor
           onPress={onPress}
           style={({pressed}) => [
             {
-              height: 34,
+              height: 40,
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: 5,
-              paddingHorizontal: 10,
-              borderRadius: 17,
+              gap: 6,
+              paddingHorizontal: 13,
+              borderRadius: 20,
               backgroundColor: active
                 ? 'rgba(255, 255, 255, 0.22)'
                 : 'transparent',
@@ -60,12 +60,12 @@ export const VegaBottomControlBar: React.FC<{items: BottomBarItem[]; accentColor
             },
             pressed && {backgroundColor: 'rgba(255, 255, 255, 0.24)', transform: [{scale: 0.95}]},
           ]}>
-          <Icon size={15} color={active ? '#FFFFFF' : 'rgba(255,255,255,0.88)'} />
+          <Icon size={18} color={active ? '#FFFFFF' : 'rgba(255,255,255,0.92)'} />
           <Text
             numberOfLines={1}
             style={{
-              color: active ? '#FFFFFF' : 'rgba(255,255,255,0.9)',
-              fontSize: 11.5,
+              color: '#FFFFFF',
+              fontSize: 13,
               fontWeight: active ? '700' : '600',
               fontVariant: ['tabular-nums'],
             }}>

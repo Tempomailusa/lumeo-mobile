@@ -94,6 +94,7 @@ type RootStackParamList = {
   LiveTvSettings: undefined;
   ProviderManager: undefined;
   DownloadSettings: undefined;
+  SettingsSub: {page: SettingsSubPage};
   Player: {
     infoLink: string;
     episodeLink: string;
@@ -109,63 +110,9 @@ type RootStackParamList = {
   };
 };
 
-type SettingsStackParamList = {
-  SettingsRoot: undefined;
-  SettingsSub: {page: SettingsSubPage};
-};
-
 const RootStack = createNativeStackNavigator<RootStackParamList>();
-const SettingsStack = createNativeStackNavigator<SettingsStackParamList>();
 const Tab = createBottomTabNavigator();
 const navRef = createNavigationContainerRef<RootStackParamList>();
-
-const SettingsStackNavigator: React.FC<{
-  onOpenProviders: () => void;
-  onOpenDownloadSettings: () => void;
-  onOpenProfiles: () => void;
-}> = React.memo(({onOpenProviders, onOpenDownloadSettings, onOpenProfiles}) => {
-  const theme = useLumeoTheme();
-
-  return (
-    <SettingsStack.Navigator
-      screenOptions={{
-        headerShown: false,
-        animation: 'ios_from_right',
-        animationDuration: 185,
-        gestureEnabled: true,
-        contentStyle: {backgroundColor: theme.bg},
-      }}>
-      <SettingsStack.Screen name="SettingsRoot">
-        {({navigation}) => (
-          <SettingsScreen
-            subPage="root"
-            onNavigateSub={page => {
-              if (page !== 'root') navigation.navigate('SettingsSub', {page});
-            }}
-            onOpenProviders={onOpenProviders}
-            onOpenDownloadSettings={onOpenDownloadSettings}
-            onOpenProfiles={onOpenProfiles}
-          />
-        )}
-      </SettingsStack.Screen>
-      <SettingsStack.Screen name="SettingsSub">
-        {({route, navigation}) => (
-          <SettingsScreen
-            subPage={route.params.page}
-            onNavigateSub={page => {
-              if (page === 'root') navigation.goBack();
-              else navigation.push('SettingsSub', {page});
-            }}
-            onBack={() => navigation.goBack()}
-            onOpenProviders={onOpenProviders}
-            onOpenDownloadSettings={onOpenDownloadSettings}
-            onOpenProfiles={onOpenProfiles}
-          />
-        )}
-      </SettingsStack.Screen>
-    </SettingsStack.Navigator>
-  );
-});
 
 interface TabsNavigatorProps {
   searchSeed: string;
@@ -214,6 +161,9 @@ const TabsNavigator: React.FC<TabsNavigatorProps> = React.memo(
       [],
     );
     const handleOpenDownloadSettings = useCallback(() => navRef.navigate('DownloadSettings'), []);
+    const handleOpenSettingsSub = useCallback((page: SettingsSubPage) => {
+      if (page !== 'root') navRef.navigate('SettingsSub', {page});
+    }, []);
     const handlePlayOffline = useCallback((item: any) => {
       const rawUri = item.filePath || '';
       const localUri =
@@ -337,7 +287,9 @@ const TabsNavigator: React.FC<TabsNavigatorProps> = React.memo(
             </Tab.Screen>
             <Tab.Screen name="SettingsTab">
               {() => (
-                <SettingsStackNavigator
+                <SettingsScreen
+                  subPage="root"
+                  onNavigateSub={handleOpenSettingsSub}
                   onOpenProviders={handleOpenProviders}
                   onOpenDownloadSettings={handleOpenDownloadSettings}
                   onOpenProfiles={onOpenProfiles}
@@ -573,6 +525,21 @@ const LumeoShell: React.FC = () => {
           <RootStack.Screen name="DownloadSettings">
             {({navigation}) => <DownloadSettingsScreen onBack={() => navigation.goBack()} />}
           </RootStack.Screen>
+          <RootStack.Screen name="SettingsSub">
+            {({route, navigation}) => (
+              <SettingsScreen
+                subPage={route.params.page}
+                onNavigateSub={page => {
+                  if (page === 'root') navigation.goBack();
+                  else navigation.push('SettingsSub', {page});
+                }}
+                onBack={() => navigation.goBack()}
+                onOpenProviders={() => navigation.navigate('ProviderManager')}
+                onOpenDownloadSettings={() => navigation.navigate('DownloadSettings')}
+                onOpenProfiles={openProfiles}
+              />
+            )}
+          </RootStack.Screen>
           <RootStack.Screen
             name="Player"
             options={{
@@ -652,6 +619,7 @@ export default function LumeoApp() {
       setTimeout(() => {
         try {
           require('../features/details/TitleDetailScreen');
+          require('../features/player/PlayerScreen');
           require('../features/livetv/LiveTvScreen');
         } catch {}
       }, 240),

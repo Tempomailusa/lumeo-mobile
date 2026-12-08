@@ -501,6 +501,15 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
           return false;
         }
 
+        if (
+          !isManualRefresh &&
+          initialWarmStreams.length > 0 &&
+          finalStreams.length === initialWarmStreams.length &&
+          finalStreams[0]?.link === initialWarmStreams[0]?.link
+        ) {
+          // Warm stream is already mounted & buffering on <Video>; skip re-setting state mid-buffer
+          return true;
+        }
         failedServersRef.current = new Set();
         setFailedServers(new Set());
         setPlaybackError(null);
@@ -907,13 +916,33 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
     [activeStream?.link, activeStream?.server, decoderMode, isLive, loadStreamsFromSource, nextEpisode, onSwitchEpisode, provider, selectedSrv, streams],
   );
 
-  const forwardBufferMB = useMemo(() => {
+  const bufferTiming = useMemo(() => {
     const p = settingsStorage.getBufferPreset();
-    return p === 'fast' ? 24 : p === 'large' ? 128 : 64;
-  }, []);
-  const backBufferMB = useMemo(() => {
-    const p = settingsStorage.getBufferPreset();
-    return p === 'fast' ? 8 : p === 'large' ? 48 : 16;
+    if (p === 'fast') {
+      return {
+        forwardMB: 24,
+        backMB: 8,
+        minBufferMs: 2500,
+        bufferForPlaybackMs: 350,
+        bufferForPlaybackAfterRebufferMs: 900,
+      };
+    }
+    if (p === 'large') {
+      return {
+        forwardMB: 128,
+        backMB: 48,
+        minBufferMs: 8000,
+        bufferForPlaybackMs: 1500,
+        bufferForPlaybackAfterRebufferMs: 3000,
+      };
+    }
+    return {
+      forwardMB: 64,
+      backMB: 16,
+      minBufferMs: 4000,
+      bufferForPlaybackMs: 600,
+      bufferForPlaybackAfterRebufferMs: 1200,
+    };
   }, []);
 
   const profileVolumeMult =
@@ -1062,13 +1091,13 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                   ...(validTextTracks.length > 0 ? {textTracks: validTextTracks} : {}),
                   shouldCache: !(activeStream as any)?.drm,
                   bufferConfig: {
-                    minBufferMs: 8000,
+                    minBufferMs: bufferTiming.minBufferMs,
                     maxBufferMs: 10 * 60 * 1000,
-                    bufferForPlaybackMs: 1500,
-                    bufferForPlaybackAfterRebufferMs: 3000,
-                    backBufferDurationMs: backBufferMB > 0 ? 10 * 60 * 1000 : 0,
-                    forwardBufferMB,
-                    backBufferMB,
+                    bufferForPlaybackMs: bufferTiming.bufferForPlaybackMs,
+                    bufferForPlaybackAfterRebufferMs: bufferTiming.bufferForPlaybackAfterRebufferMs,
+                    backBufferDurationMs: bufferTiming.backMB > 0 ? 10 * 60 * 1000 : 0,
+                    forwardBufferMB: bufferTiming.forwardMB,
+                    backBufferMB: bufferTiming.backMB,
                     maxHeapAllocationPercent: 0.18,
                     minBufferMemoryReservePercent: 0.2,
                     minBackBufferMemoryReservePercent: 0.25,
@@ -1315,9 +1344,9 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             hitSlop={16}
             style={({pressed}) => [
               {
-                width: 62,
-                height: 62,
-                borderRadius: 31,
+                width: 84,
+                height: 84,
+                borderRadius: 42,
                 backgroundColor: 'rgba(255,255,255,0.16)',
                 borderWidth: 1,
                 borderColor: 'rgba(255,255,255,0.34)',
@@ -1327,11 +1356,11 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
               pressed && {transform: [{scale: 0.91}], backgroundColor: 'rgba(255,255,255,0.26)'},
             ]}>
             {buffering ? (
-              <LumeoStreamLoader size={38} accentColor="#FFFFFF" />
+              <LumeoStreamLoader size={52} accentColor="#FFFFFF" />
             ) : paused ? (
-              <Play size={28} color="#FFFFFF" fill="#FFFFFF" />
+              <Play size={36} color="#FFFFFF" fill="#FFFFFF" />
             ) : (
-              <Pause size={28} color="#FFFFFF" fill="#FFFFFF" />
+              <Pause size={36} color="#FFFFFF" fill="#FFFFFF" />
             )}
           </Pressable>
         </View>
@@ -1348,7 +1377,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             justifyContent: 'center',
             zIndex: 29,
           }}>
-          <LumeoStreamLoader size={48} accentColor={theme.amberEnd} />
+          <LumeoStreamLoader size={56} accentColor={theme.amberEnd} />
         </View>
       ) : null}
 
@@ -1364,18 +1393,18 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: 10,
+            gap: 12,
             zIndex: 32,
           }}>
-          <View style={{flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8}}>
+          <View style={{flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10}}>
             <Pressable
               onPress={onBack}
               hitSlop={10}
               style={({pressed}) => [
                 {
-                  width: 38,
-                  height: 38,
-                  borderRadius: 19,
+                  width: 44,
+                  height: 44,
+                  borderRadius: 22,
                   backgroundColor: 'rgba(255,255,255,0.14)',
                   borderWidth: 1,
                   borderColor: 'rgba(255,255,255,0.28)',
@@ -1384,22 +1413,22 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                 },
                 pressed && {transform: [{scale: 0.92}], backgroundColor: 'rgba(255,255,255,0.24)'},
               ]}>
-              <ArrowLeft size={18} color="#FFF" />
+              <ArrowLeft size={20} color="#FFF" />
             </Pressable>
             <View
               style={{
                 flexShrink: 1,
-                borderRadius: 19,
+                borderRadius: 22,
                 backgroundColor: 'rgba(255,255,255,0.14)',
                 borderWidth: 1,
                 borderColor: 'rgba(255,255,255,0.28)',
-                paddingHorizontal: 14,
-                paddingVertical: 6,
+                paddingHorizontal: 18,
+                paddingVertical: 8,
               }}>
-              <Text numberOfLines={1} style={{color: '#FFF', fontSize: 13.5, fontWeight: '700', letterSpacing: -0.2}}>
+              <Text numberOfLines={1} style={{color: '#FFF', fontSize: 16, fontWeight: '700', letterSpacing: -0.25}}>
                 {title}
               </Text>
-              <Text numberOfLines={1} style={{color: 'rgba(255,255,255,0.68)', fontSize: 11, fontWeight: '500'}}>
+              <Text numberOfLines={1} style={{color: 'rgba(255,255,255,0.68)', fontSize: 12, fontWeight: '500'}}>
                 {[episodeTitle, activeResolutionLabel, activeStream?.server].filter(Boolean).join(' · ') || 'Playing'}
               </Text>
             </View>
@@ -1407,15 +1436,15 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
 
           <View
             style={{
-              height: 38,
-              borderRadius: 19,
+              height: 44,
+              borderRadius: 22,
               backgroundColor: 'rgba(255,255,255,0.14)',
               borderWidth: 1,
               borderColor: 'rgba(255,255,255,0.28)',
               flexDirection: 'row',
               alignItems: 'center',
-              paddingHorizontal: 4,
-              gap: 3,
+              paddingHorizontal: 5,
+              gap: 4,
             }}>
             {showCtrl('sleep') ? (
               <Pressable
@@ -1423,9 +1452,9 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                 hitSlop={6}
                 style={({pressed}) => [
                   {
-                    width: 30,
-                    height: 30,
-                    borderRadius: 15,
+                    width: 36,
+                    height: 36,
+                    borderRadius: 18,
                     backgroundColor:
                       sleepMinutes > 0 || sleepEndOfEpisode || activeSheet === 'sleep'
                         ? 'rgba(255,255,255,0.24)'
@@ -1435,7 +1464,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                   },
                   pressed && {backgroundColor: 'rgba(255,255,255,0.22)'},
                 ]}>
-                <Moon size={16} color="#FFFFFF" />
+                <Moon size={18} color="#FFFFFF" />
               </Pressable>
             ) : null}
             {showCtrl('lock') ? (
@@ -1448,15 +1477,15 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                 hitSlop={6}
                 style={({pressed}) => [
                   {
-                    width: 30,
-                    height: 30,
-                    borderRadius: 15,
+                    width: 36,
+                    height: 36,
+                    borderRadius: 18,
                     alignItems: 'center',
                     justifyContent: 'center',
                   },
                   pressed && {backgroundColor: 'rgba(255,255,255,0.22)'},
                 ]}>
-                <Lock size={16} color="#FFFFFF" />
+                <Lock size={18} color="#FFFFFF" />
               </Pressable>
             ) : null}
             {showCtrl('rotate') ? (
@@ -1469,15 +1498,15 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                 hitSlop={6}
                 style={({pressed}) => [
                   {
-                    width: 30,
-                    height: 30,
-                    borderRadius: 15,
+                    width: 36,
+                    height: 36,
+                    borderRadius: 18,
                     alignItems: 'center',
                     justifyContent: 'center',
                   },
                   pressed && {backgroundColor: 'rgba(255,255,255,0.22)'},
                 ]}>
-                <RotateCw size={16} color="#FFFFFF" />
+                <RotateCw size={18} color="#FFFFFF" />
               </Pressable>
             ) : null}
             {showCtrl('cast') ? (
@@ -1495,15 +1524,15 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                 hitSlop={6}
                 style={({pressed}) => [
                   {
-                    width: 30,
-                    height: 30,
-                    borderRadius: 15,
+                    width: 36,
+                    height: 36,
+                    borderRadius: 18,
                     alignItems: 'center',
                     justifyContent: 'center',
                   },
                   pressed && {backgroundColor: 'rgba(255,255,255,0.22)'},
                 ]}>
-                <Cast size={16} color="#FFFFFF" />
+                <Cast size={18} color="#FFFFFF" />
               </Pressable>
             ) : null}
             {showCtrl('decoder') ? (
@@ -1512,10 +1541,10 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                 hitSlop={6}
                 style={({pressed}) => [
                   {
-                    minWidth: 30,
-                    height: 30,
-                    paddingHorizontal: 6,
-                    borderRadius: 15,
+                    minWidth: 36,
+                    height: 36,
+                    paddingHorizontal: 8,
+                    borderRadius: 18,
                     backgroundColor:
                       decoderMode === 'software' ? 'rgba(255,255,255,0.24)' : 'transparent',
                     alignItems: 'center',
@@ -1523,7 +1552,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                   },
                   pressed && {backgroundColor: 'rgba(255,255,255,0.22)'},
                 ]}>
-                <Text style={{color: '#FFFFFF', fontSize: 10.5, fontWeight: '800'}}>
+                <Text style={{color: '#FFFFFF', fontSize: 12, fontWeight: '800'}}>
                   {decoderMode === 'software' ? 'SW' : 'HW'}
                 </Text>
               </Pressable>
@@ -1533,16 +1562,16 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
               hitSlop={6}
               style={({pressed}) => [
                 {
-                  width: 30,
-                  height: 30,
-                  borderRadius: 15,
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
                   backgroundColor: activeSheet === 'more' ? 'rgba(255,255,255,0.24)' : 'transparent',
                   alignItems: 'center',
                   justifyContent: 'center',
                 },
                 pressed && {backgroundColor: 'rgba(255,255,255,0.22)'},
               ]}>
-              <Sparkles size={15} color="#FFFFFF" />
+              <Sparkles size={17} color="#FFFFFF" />
             </Pressable>
           </View>
         </View>
@@ -1561,14 +1590,14 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
           }}>
           <View
             style={{
-              borderRadius: 24,
+              borderRadius: 28,
               backgroundColor: 'rgba(255,255,255,0.14)',
               borderWidth: 1,
               borderColor: 'rgba(255,255,255,0.28)',
-              paddingHorizontal: 14,
-              paddingTop: 8,
-              paddingBottom: 7,
-              gap: 4,
+              paddingHorizontal: 18,
+              paddingTop: 11,
+              paddingBottom: 9,
+              gap: 6,
               overflow: 'hidden',
             }}>
             <LinearGradient

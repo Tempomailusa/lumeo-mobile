@@ -113,15 +113,15 @@ export const VegaSeekbar: React.FC<VegaSeekbarProps> = ({
   const delta = scrubSec !== null ? Math.round(scrubSec - scrubStartRef.current) : 0;
 
   return (
-    <View style={{flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4}}>
+    <View style={{flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 4}}>
       <Text
         allowFontScaling={false}
         style={{
-          color: 'rgba(255,255,255,0.72)',
-          fontSize: 11.5,
+          color: 'rgba(255,255,255,0.78)',
+          fontSize: 12.5,
           fontWeight: '600',
           fontVariant: ['tabular-nums'],
-          minWidth: 42,
+          minWidth: 46,
         }}>
         {fmtSec(displayPos)}
       </Text>
@@ -175,12 +175,12 @@ export const VegaSeekbar: React.FC<VegaSeekbarProps> = ({
                 onScrubEnd(sec);
               }
             }}
-            style={{height: 28, justifyContent: 'center'}}>
+            style={{height: 32, justifyContent: 'center'}}>
             <View
               pointerEvents="none"
               style={{
-                height: scrubSec !== null ? 6 : 4,
-                borderRadius: 3,
+                height: scrubSec !== null ? 10 : 7,
+                borderRadius: 5,
                 backgroundColor: 'rgba(255,255,255,0.22)',
                 overflow: 'hidden',
               }}>
@@ -237,10 +237,10 @@ export const VegaSeekbar: React.FC<VegaSeekbarProps> = ({
               style={{
                 position: 'absolute',
                 left: thumbX,
-                marginLeft: scrubSec !== null ? -8 : -6,
-                width: scrubSec !== null ? 16 : 12,
-                height: scrubSec !== null ? 16 : 12,
-                borderRadius: 8,
+                marginLeft: scrubSec !== null ? -10 : -8,
+                width: scrubSec !== null ? 20 : 16,
+                height: scrubSec !== null ? 20 : 16,
+                borderRadius: 10,
                 backgroundColor: '#FFFFFF',
                 shadowColor: '#000',
                 shadowOpacity: 0.4,
@@ -255,11 +255,11 @@ export const VegaSeekbar: React.FC<VegaSeekbarProps> = ({
         <Text
           allowFontScaling={false}
           style={{
-            color: 'rgba(255,255,255,0.72)',
-            fontSize: 11.5,
+            color: 'rgba(255,255,255,0.78)',
+            fontSize: 12.5,
             fontWeight: '600',
             fontVariant: ['tabular-nums'],
-            minWidth: 44,
+            minWidth: 48,
             textAlign: 'right',
           }}>
           {showRemaining ? `-${fmtSec(Math.max(0, duration - displayPos))}` : fmtSec(duration)}

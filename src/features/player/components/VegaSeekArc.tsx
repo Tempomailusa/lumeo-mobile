@@ -166,8 +166,8 @@ const VegaSeekButton: React.FC<{
         hitSlop={14}
         style={({pressed}) => [
           {
-            width: Math.max(48, size + 16),
-            height: Math.max(48, size + 16),
+            width: Math.max(60, size + 20),
+            height: Math.max(60, size + 20),
             borderRadius: 999,
             backgroundColor: 'rgba(255,255,255,0.14)',
             borderWidth: 1,
@@ -199,7 +199,7 @@ const VegaSeekButton: React.FC<{
               numberOfLines={1}
               style={{
                 color,
-                fontSize: Math.max(10.5, size * 0.29),
+                fontSize: Math.max(13, size * 0.34),
                 fontWeight: '700',
                 fontVariant: ['tabular-nums'],
                 includeFontPadding: false,
@@ -231,7 +231,7 @@ export const VegaSeekControls: React.FC<{
   showControls,
   skipFeedbackLeft,
   skipFeedbackRight,
-  size = 34,
+  size = 40,
 }) => (
   <View
     pointerEvents={showControls ? 'box-none' : 'none'}
@@ -244,7 +244,7 @@ export const VegaSeekControls: React.FC<{
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 44,
+      gap: 48,
       zIndex: 28,
     }}>
     <VegaSeekButton
@@ -256,8 +256,8 @@ export const VegaSeekControls: React.FC<{
       skipTime={skipFeedbackLeft}
       visible={showControls || skipFeedbackLeft > 0}
     />
-    {/* Spacer matching compact 62px Liquid Glass Play/Pause center disc */}
-    <View style={{width: 66}} pointerEvents="none" />
+    {/* Spacer matching 84px Liquid Glass Play/Pause center disc */}
+    <View style={{width: 90}} pointerEvents="none" />
     <VegaSeekButton
       direction="forward"
       seekSeconds={seekSeconds}

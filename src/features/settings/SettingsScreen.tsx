@@ -1,6 +1,7 @@
 import React, {useState} from 'react';
 import {
   ActivityIndicator,
+  FlatList,
   Image,
   KeyboardAvoidingView,
   Linking,
@@ -58,7 +59,6 @@ import {AnimatedPressable} from '../../design-system/components/AnimatedPressabl
 import {GlassSheet} from '../../design-system/components/GlassSheet';
 import {GlassSurface} from '../../design-system/components/GlassSurface';
 import {GlassToggle} from '../../design-system/components/GlassToggle';
-import {HowItWorksGuideCard} from '../../design-system/components/HowItWorksGuideCard';
 import {RadioPickerSheet} from '../../design-system/components/RadioPickerSheet';
 import {showToast} from '../../design-system/components/ToastHost';
 import {useThemeStore, useLumeoTheme} from '../../design-system/ThemeProvider';
@@ -467,32 +467,38 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   {t('contentProvider')}
                 </Text>
                 {visibleProviders.length > 0 ? (
-                  <ScrollView
+                  <FlatList
                     horizontal
+                    data={visibleProviders}
+                    keyExtractor={p => p.value}
+                    initialNumToRender={4}
+                    maxToRenderPerBatch={4}
+                    windowSize={3}
                     showsHorizontalScrollIndicator={false}
                     style={{marginHorizontal: -18, marginBottom: 12}}
-                    contentContainerStyle={{paddingHorizontal: 18, gap: 10}}>
-                    {visibleProviders.map(p => {
+                    contentContainerStyle={{paddingHorizontal: 18, gap: 10}}
+                    renderItem={({item: p}) => {
                       const on = p.value === activeValue;
                       return (
-                        <AnimatedPressable
-                          key={p.value}
-                          scaleTo={0.95}
+                        <Pressable
                           onPress={() => {
                             setActive(p.value);
                             showToast(`Source: ${p.display_name}`);
                           }}
-                          style={{
-                            width: 98,
-                            height: 76,
-                            borderRadius: 20,
-                            backgroundColor: on ? theme.accentSoft : theme.glass,
-                            borderWidth: on ? 1.5 : 1,
-                            borderColor: on ? theme.amberEnd : theme.border,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: 6,
-                          }}>
+                          style={({pressed}) => [
+                            {
+                              width: 98,
+                              height: 76,
+                              borderRadius: 20,
+                              backgroundColor: on ? theme.accentSoft : theme.glass,
+                              borderWidth: on ? 1.5 : 1,
+                              borderColor: on ? theme.amberEnd : theme.border,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: 6,
+                            },
+                            pressed && {transform: [{scale: 0.95}], opacity: 0.9},
+                          ]}>
                           {p.icon ? (
                             <Image source={{uri: p.icon}} style={{width: 28, height: 28, borderRadius: 8}} />
                           ) : (
@@ -503,10 +509,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                           <Text numberOfLines={1} style={{color: theme.text, fontSize: 12, fontWeight: '700', paddingHorizontal: 4}}>
                             {p.display_name}
                           </Text>
-                        </AnimatedPressable>
+                        </Pressable>
                       );
-                    })}
-                  </ScrollView>
+                    }}
+                  />
                 ) : null}
 
                 <GlassSurface radius={26} style={{overflow: 'hidden'}}>
@@ -2578,36 +2584,39 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </Modal>
       ) : null}
 
-      {showGuideModal ? (
-        <Modal
-          visible
-          transparent
-          animationType="fade"
-          onRequestClose={() => setShowGuideModal(false)}>
-          <Pressable
-            onPress={() => setShowGuideModal(false)}
-            style={{
-              flex: 1,
-              backgroundColor: 'rgba(0,0,0,0.68)',
-              justifyContent: 'center',
-              padding: 18,
-            }}>
-            <Pressable onPress={e => e.stopPropagation()}>
-              <GlassSurface radius={28} style={{padding: 18, gap: 12}}>
-                <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'}}>
-                  <Text style={{color: theme.text, fontSize: 18, fontWeight: '800'}}>
-                    How Lumeo Works
-                  </Text>
-                  <Pressable onPress={() => setShowGuideModal(false)} hitSlop={8}>
-                    <X size={20} color={theme.text} />
-                  </Pressable>
-                </View>
-                <HowItWorksGuideCard />
-              </GlassSurface>
+      {showGuideModal ? (() => {
+        const {HowItWorksGuideCard} = require('../../design-system/components/HowItWorksGuideCard');
+        return (
+          <Modal
+            visible
+            transparent
+            animationType="fade"
+            onRequestClose={() => setShowGuideModal(false)}>
+            <Pressable
+              onPress={() => setShowGuideModal(false)}
+              style={{
+                flex: 1,
+                backgroundColor: 'rgba(0,0,0,0.68)',
+                justifyContent: 'center',
+                padding: 18,
+              }}>
+              <Pressable onPress={e => e.stopPropagation()}>
+                <GlassSurface radius={28} style={{padding: 18, gap: 12}}>
+                  <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'}}>
+                    <Text style={{color: theme.text, fontSize: 18, fontWeight: '800'}}>
+                      How Lumeo Works
+                    </Text>
+                    <Pressable onPress={() => setShowGuideModal(false)} hitSlop={8}>
+                      <X size={20} color={theme.text} />
+                    </Pressable>
+                  </View>
+                  <HowItWorksGuideCard />
+                </GlassSurface>
+              </Pressable>
             </Pressable>
-          </Pressable>
-        </Modal>
-      ) : null}
+          </Modal>
+        );
+      })() : null}
     </AmbientCanvas>
   );
 };
