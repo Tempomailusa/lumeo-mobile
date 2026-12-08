@@ -23,60 +23,57 @@ export interface BottomBarItem {
 
 export const VegaBottomControlBar: React.FC<{items: BottomBarItem[]; accentColor: string}> = ({
   items,
-  accentColor,
 }) => {
   const visible = items.filter(i => i.visible);
   if (visible.length === 0) return null;
   return (
-    <View
-      style={{
-        width: '100%',
-        borderRadius: 24,
-        backgroundColor: 'rgba(14, 15, 22, 0.74)',
-        borderWidth: 1,
-        borderColor: 'rgba(255, 255, 255, 0.14)',
-        overflow: 'hidden',
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      bounces={false}
+      contentContainerStyle={{
+        flexGrow: 1,
+        minWidth: '100%',
+        alignItems: 'center',
+        justifyContent: visible.length <= 1 ? 'center' : 'space-between',
+        paddingTop: 2,
+        gap: 4,
       }}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        bounces={false}
-        contentContainerStyle={{
-          flexGrow: 1,
-          minWidth: '100%',
-          alignItems: 'center',
-          justifyContent: visible.length <= 1 ? 'center' : 'space-evenly',
-          paddingHorizontal: 10,
-          gap: 8,
-        }}>
-        {visible.map(({id, label, active, onPress, Icon}) => (
-          <Pressable
-            key={id}
-            onPress={onPress}
-            style={{
-              minHeight: 44,
+      {visible.map(({id, label, active, onPress, Icon}) => (
+        <Pressable
+          key={id}
+          onPress={onPress}
+          style={({pressed}) => [
+            {
+              height: 34,
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: 6,
+              gap: 5,
               paddingHorizontal: 10,
-              borderRadius: 16,
-              backgroundColor: active ? 'rgba(255, 181, 46, 0.14)' : 'transparent',
+              borderRadius: 17,
+              backgroundColor: active
+                ? 'rgba(255, 255, 255, 0.22)'
+                : 'transparent',
+              borderWidth: active ? 1 : 0,
+              borderColor: 'rgba(255, 255, 255, 0.34)',
+            },
+            pressed && {backgroundColor: 'rgba(255, 255, 255, 0.24)', transform: [{scale: 0.95}]},
+          ]}>
+          <Icon size={15} color={active ? '#FFFFFF' : 'rgba(255,255,255,0.88)'} />
+          <Text
+            numberOfLines={1}
+            style={{
+              color: active ? '#FFFFFF' : 'rgba(255,255,255,0.9)',
+              fontSize: 11.5,
+              fontWeight: active ? '700' : '600',
+              fontVariant: ['tabular-nums'],
             }}>
-            <Icon size={18} color={active ? accentColor : 'rgba(255,255,255,0.82)'} />
-            <Text
-              numberOfLines={1}
-              style={{
-                color: active ? accentColor : 'rgba(255,255,255,0.86)',
-                fontSize: 12,
-                fontWeight: active ? '800' : '600',
-              }}>
-              {label}
-            </Text>
-          </Pressable>
-        ))}
-      </ScrollView>
-    </View>
+            {label}
+          </Text>
+        </Pressable>
+      ))}
+    </ScrollView>
   );
 };
 

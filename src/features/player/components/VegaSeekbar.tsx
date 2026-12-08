@@ -113,10 +113,16 @@ export const VegaSeekbar: React.FC<VegaSeekbarProps> = ({
   const delta = scrubSec !== null ? Math.round(scrubSec - scrubStartRef.current) : 0;
 
   return (
-    <View style={{flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10}}>
+    <View style={{flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4}}>
       <Text
         allowFontScaling={false}
-        style={{color: 'hsl(0, 0%, 78%)', fontSize: 12, fontWeight: '500', minWidth: 46}}>
+        style={{
+          color: 'rgba(255,255,255,0.72)',
+          fontSize: 11.5,
+          fontWeight: '600',
+          fontVariant: ['tabular-nums'],
+          minWidth: 42,
+        }}>
         {fmtSec(displayPos)}
       </Text>
 
@@ -130,29 +136,29 @@ export const VegaSeekbar: React.FC<VegaSeekbarProps> = ({
               left: previewLeft,
               width: PREVIEW_W,
               height: PREVIEW_H,
-              borderRadius: 8,
+              borderRadius: 12,
               borderWidth: 1,
-              borderColor: 'rgba(255,255,255,0.35)',
-              backgroundColor: 'rgba(12,12,14,0.96)',
+              borderColor: 'rgba(255,255,255,0.34)',
+              backgroundColor: 'rgba(18,20,26,0.92)',
               overflow: 'hidden',
               zIndex: 40,
             }}>
             {thumbUri ? (
               <Image source={{uri: thumbUri}} style={{width: '100%', height: '100%'}} resizeMode="cover" />
             ) : (
-              <View style={{width: '100%', height: '100%', backgroundColor: 'rgba(28,28,32,0.95)'}} />
+              <View style={{width: '100%', height: '100%', backgroundColor: 'rgba(28,30,38,0.95)'}} />
             )}
             <View
               style={{
                 position: 'absolute',
                 right: 6,
                 bottom: 5,
-                paddingHorizontal: 6,
-                paddingVertical: 2,
-                borderRadius: 4,
+                paddingHorizontal: 7,
+                paddingVertical: 3,
+                borderRadius: 8,
                 backgroundColor: 'rgba(0,0,0,0.78)',
               }}>
-              <Text style={{color: '#FFFFFF', fontSize: 11, fontWeight: '700'}}>
+              <Text style={{color: '#FFFFFF', fontSize: 11, fontWeight: '700', fontVariant: ['tabular-nums']}}>
                 {fmtSec(scrubSec)}
                 {Math.abs(delta) >= 1 ? ` (${delta > 0 ? '+' : '-'}${fmtSec(Math.abs(delta))})` : ''}
               </Text>
@@ -173,9 +179,9 @@ export const VegaSeekbar: React.FC<VegaSeekbarProps> = ({
             <View
               pointerEvents="none"
               style={{
-                height: 3,
-                borderRadius: 2,
-                backgroundColor: 'rgba(255,255,255,0.26)',
+                height: scrubSec !== null ? 6 : 4,
+                borderRadius: 3,
+                backgroundColor: 'rgba(255,255,255,0.22)',
                 overflow: 'hidden',
               }}>
               <View
@@ -185,15 +191,14 @@ export const VegaSeekbar: React.FC<VegaSeekbarProps> = ({
                   top: 0,
                   bottom: 0,
                   width: `${bufferedRatio * 100}%`,
-                  backgroundColor: '#dedede',
-                  opacity: 0.45,
+                  backgroundColor: 'rgba(255,255,255,0.28)',
                 }}
               />
               <View
                 style={{
                   width: `${ratio * 100}%`,
                   height: '100%',
-                  backgroundColor: accentColor || '#FFFFFF',
+                  backgroundColor: '#FFFFFF',
                 }}
               />
               {duration > 0 && trackWidth > 0 && skips?.length
@@ -206,8 +211,8 @@ export const VegaSeekbar: React.FC<VegaSeekbarProps> = ({
                             left: (s.from / duration) * trackWidth - 1.5,
                             top: 0,
                             width: 3,
-                            height: 3,
-                            backgroundColor: '#000000',
+                            height: 4,
+                            backgroundColor: accentColor || '#FFB454',
                           }}
                         />
                       ) : null}
@@ -218,8 +223,8 @@ export const VegaSeekbar: React.FC<VegaSeekbarProps> = ({
                             left: (s.to / duration) * trackWidth - 1.5,
                             top: 0,
                             width: 3,
-                            height: 3,
-                            backgroundColor: '#000000',
+                            height: 4,
+                            backgroundColor: accentColor || '#FFB454',
                           }}
                         />
                       ) : null}
@@ -232,13 +237,14 @@ export const VegaSeekbar: React.FC<VegaSeekbarProps> = ({
               style={{
                 position: 'absolute',
                 left: thumbX,
-                marginLeft: -7,
-                width: 14,
-                height: 14,
-                borderRadius: 7,
-                backgroundColor: accentColor || '#FFFFFF',
-                borderWidth: 2,
-                borderColor: '#FFFFFF',
+                marginLeft: scrubSec !== null ? -8 : -6,
+                width: scrubSec !== null ? 16 : 12,
+                height: scrubSec !== null ? 16 : 12,
+                borderRadius: 8,
+                backgroundColor: '#FFFFFF',
+                shadowColor: '#000',
+                shadowOpacity: 0.4,
+                shadowRadius: 4,
               }}
             />
           </Pressable>
@@ -249,10 +255,11 @@ export const VegaSeekbar: React.FC<VegaSeekbarProps> = ({
         <Text
           allowFontScaling={false}
           style={{
-            color: 'hsl(0, 0%, 78%)',
-            fontSize: 12,
-            fontWeight: '500',
-            minWidth: 50,
+            color: 'rgba(255,255,255,0.72)',
+            fontSize: 11.5,
+            fontWeight: '600',
+            fontVariant: ['tabular-nums'],
+            minWidth: 44,
             textAlign: 'right',
           }}>
           {showRemaining ? `-${fmtSec(Math.max(0, duration - displayPos))}` : fmtSec(duration)}

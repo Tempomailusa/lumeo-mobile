@@ -45,7 +45,7 @@ import kotlin.math.sin
 
 internal object AnimatedSplashHandoff {
     private const val DRAW_DURATION_MS = 1280L
-    private const val ENTER_ANIMATION_FALLBACK_MS = 160L
+    private const val ENTER_ANIMATION_FALLBACK_MS = 50L
     private const val ANIMATION_END_BUFFER_MS = 120L
     private const val FADE_OUT_DURATION_MS = 260L
     private const val HARD_CAP_MS = 3400L

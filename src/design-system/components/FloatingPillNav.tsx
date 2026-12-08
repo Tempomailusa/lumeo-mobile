@@ -334,13 +334,11 @@ export const FloatingPillNav: React.FC<BottomTabBarProps> = React.memo(
                   });
                   if (!event.defaultPrevented) {
                     setOptimisticKey(route.key);
-                    requestAnimationFrame(() => {
-                      if (route.name === 'SettingsTab') {
-                        navigation.navigate('SettingsTab', {screen: 'SettingsRoot'});
-                      } else if (!isRealFocused) {
-                        navigation.navigate(route.name);
-                      }
-                    });
+                    if (route.name === 'SettingsTab') {
+                      navigation.navigate('SettingsTab', {screen: 'SettingsRoot'});
+                    } else if (!isRealFocused) {
+                      navigation.navigate(route.name);
+                    }
                   }
                 }}
               />

@@ -226,26 +226,26 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 }) => {
   const theme = useLumeoTheme();
   const insets = useSafeAreaInsets();
-  const {mode, accentName, setMode, setAccentName, bumpUiRevision} = useThemeStore();
-  const {
-    installed,
-    disabledValues,
-    activeValue,
-    setActive,
-    toggleDisabled,
-    enableAll,
-    getVisibleProviders,
-  } = useProviderStore();
+  const mode = useThemeStore(s => s.mode);
+  const accentName = useThemeStore(s => s.accentName);
+  const setMode = useThemeStore(s => s.setMode);
+  const setAccentName = useThemeStore(s => s.setAccentName);
+  const bumpUiRevision = useThemeStore(s => s.bumpUiRevision);
+  const installed = useProviderStore(s => s.installed);
+  const disabledValues = useProviderStore(s => s.disabledValues);
+  const activeValue = useProviderStore(s => s.activeValue);
+  const setActive = useProviderStore(s => s.setActive);
+  const toggleDisabled = useProviderStore(s => s.toggleDisabled);
+  const enableAll = useProviderStore(s => s.enableAll);
+  const getVisibleProviders = useProviderStore(s => s.getVisibleProviders);
   const {t} = useT();
-  const {
-    lang,
-    autoTranslateContent,
-    autoTranslateTitles,
-    translatingUi,
-    setLang,
-    setAutoTranslateContent,
-    setAutoTranslateTitles,
-  } = useI18nStore();
+  const lang = useI18nStore(s => s.lang);
+  const autoTranslateContent = useI18nStore(s => s.autoTranslateContent);
+  const autoTranslateTitles = useI18nStore(s => s.autoTranslateTitles);
+  const translatingUi = useI18nStore(s => s.translatingUi);
+  const setLang = useI18nStore(s => s.setLang);
+  const setAutoTranslateContent = useI18nStore(s => s.setAutoTranslateContent);
+  const setAutoTranslateTitles = useI18nStore(s => s.setAutoTranslateTitles);
   const activeLangMeta = getLanguageMeta(lang);
   const [showLangPicker, setShowLangPicker] = useState(false);
   const [showGuideModal, setShowGuideModal] = useState(false);
@@ -253,8 +253,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const activeProfile = useProfilesStore(s =>
     s.profiles.find(p => p.id === s.activeProfileId) || s.profiles[0],
   );
-  const {followed, toggleFollow, clearFollowedBadge, restoreBackup, clearHistory} =
-    useLibraryStore();
+  const followed = useLibraryStore(s => s.followed);
+  const toggleFollow = useLibraryStore(s => s.toggleFollow);
+  const clearFollowedBadge = useLibraryStore(s => s.clearFollowedBadge);
+  const restoreBackup = useLibraryStore(s => s.restoreBackup);
+  const clearHistory = useLibraryStore(s => s.clearHistory);
   const visibleProviders = getVisibleProviders();
   const unseenFollowCount = followed.filter(f => f.hasNewEpisode).length;
   const enabledProvidersCount = Math.max(0, installed.length - disabledValues.length);
@@ -280,16 +283,19 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [doh, setDoh] = useState<DohPreset>(() => settingsStorage.getDohPreset());
 
   React.useEffect(() => {
-    void getWarpStatus()
-      .then(s => {
-        if (s.running && s.port) setWarpStatusLabel(`Connected · Port ${s.port}`);
-      })
-      .catch(() => {});
-    void getByeDpiStatus()
-      .then(s => {
-        if (s.running && s.port) setByeDpiStatusLabel(`Connected · Port ${s.port}`);
-      })
-      .catch(() => {});
+    const timer = setTimeout(() => {
+      void getWarpStatus()
+        .then(s => {
+          if (s.running && s.port) setWarpStatusLabel(`Connected · Port ${s.port}`);
+        })
+        .catch(() => {});
+      void getByeDpiStatus()
+        .then(s => {
+          if (s.running && s.port) setByeDpiStatusLabel(`Connected · Port ${s.port}`);
+        })
+        .catch(() => {});
+    }, 240);
+    return () => clearTimeout(timer);
   }, []);
 
   // Appearance & UI prefs
@@ -456,7 +462,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
             {/* Content Provider */}
             {!q ? (
-              <Animated.View entering={FadeInDown.duration(260)}>
+              <View>
                 <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginBottom: 10, marginLeft: 4}}>
                   {t('contentProvider')}
                 </Text>
@@ -534,12 +540,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     <ChevronRight size={18} color={theme.muted} />
                   </AnimatedPressable>
                 </GlassSurface>
-              </Animated.View>
+              </View>
             ) : null}
 
             {/* Network */}
             {(matches(`${t('warpMode')} WARP Mode`) || matches(`${t('antiDpiMode')} AntiDPI Mode`) || matches(`${t('dnsOverHttps')} DNS over HTTPS`)) ? (
-              <Animated.View entering={FadeInDown.delay(30).duration(260)}>
+              <View>
                 <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginTop: 24, marginBottom: 10, marginLeft: 4}}>
                   {t('network')}
                 </Text>
@@ -654,11 +660,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     </>
                   ) : null}
                 </GlassSurface>
-              </Animated.View>
+              </View>
             ) : null}
 
             {/* Options Hub matching movie app.html */}
-            <Animated.View entering={FadeInDown.delay(60).duration(260)}>
+            <View>
               <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginTop: 24, marginBottom: 10, marginLeft: 4}}>
                 {t('options')}
               </Text>
@@ -694,11 +700,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     </React.Fragment>
                   ))}
               </GlassSurface>
-            </Animated.View>
+            </View>
 
             {/* Quick Audio / Subtitle Access right here too (opens popup radio sheets, never blind cycling) */}
             {(matches(`${t('prefAudioLang')} Preferred Audio Language`) || matches(`${t('prefSubLang')} Preferred Subtitle Language`)) ? (
-              <Animated.View entering={FadeInDown.delay(90).duration(260)}>
+              <View>
                 <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginTop: 24, marginBottom: 10, marginLeft: 4}}>
                   {t('languageDefaults')}
                 </Text>
@@ -733,7 +739,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     </>
                   ) : null}
                 </GlassSurface>
-              </Animated.View>
+              </View>
             ) : null}
           </>
         ) : subPage === 'appearance' ? (
@@ -2151,423 +2157,457 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         )}
       </ScrollView>
 
-      {/* Frosted Glass Radio Picker Modals */}
-      <RadioPickerSheet
-        visible={picker === 'audio'}
-        title={t('prefAudioLang')}
-        options={AUDIO_OPTIONS}
-        selectedValue={audioLang}
-        onSelect={v => {
-          setAudioLang(String(v));
-          settingsStorage.setPreferredAudioLang(String(v));
-        }}
-        onClose={() => setPicker(null)}
-      />
+      {/* Frosted Glass Radio Picker Modals (mounted only when active so Settings mounts instantaneously) */}
+      {picker === 'audio' ? (
+        <RadioPickerSheet
+          visible
+          title={t('prefAudioLang')}
+          options={AUDIO_OPTIONS}
+          selectedValue={audioLang}
+          onSelect={v => {
+            setAudioLang(String(v));
+            settingsStorage.setPreferredAudioLang(String(v));
+          }}
+          onClose={() => setPicker(null)}
+        />
+      ) : null}
 
-      <RadioPickerSheet
-        visible={picker === 'sub'}
-        title={t('prefSubLang')}
-        options={SUB_OPTIONS}
-        selectedValue={subLang}
-        onSelect={v => {
-          setSubLang(String(v));
-          settingsStorage.setPreferredSubLang(String(v));
-        }}
-        onClose={() => setPicker(null)}
-      />
+      {picker === 'sub' ? (
+        <RadioPickerSheet
+          visible
+          title={t('prefSubLang')}
+          options={SUB_OPTIONS}
+          selectedValue={subLang}
+          onSelect={v => {
+            setSubLang(String(v));
+            settingsStorage.setPreferredSubLang(String(v));
+          }}
+          onClose={() => setPicker(null)}
+        />
+      ) : null}
 
-      <RadioPickerSheet
-        visible={picker === 'doh'}
-        title={t('dnsOverHttps')}
-        options={DOH_OPTIONS}
-        selectedValue={doh}
-        onSelect={v => {
-          setDoh(v as DohPreset);
-          void setDohPreset(v as DohPreset);
-          showToast(`DNS: ${DOH_PRESETS[v as DohPreset].label}`);
-        }}
-        onClose={() => setPicker(null)}
-      />
+      {picker === 'doh' ? (
+        <RadioPickerSheet
+          visible
+          title={t('dnsOverHttps')}
+          options={DOH_OPTIONS}
+          selectedValue={doh}
+          onSelect={v => {
+            setDoh(v as DohPreset);
+            void setDohPreset(v as DohPreset);
+            showToast(`DNS: ${DOH_PRESETS[v as DohPreset].label}`);
+          }}
+          onClose={() => setPicker(null)}
+        />
+      ) : null}
 
-      <RadioPickerSheet
-        visible={picker === 'fit'}
-        title={t('defaultVideoFit')}
-        options={FIT_OPTIONS}
-        selectedValue={defaultFit}
-        onSelect={v => {
-          setDefaultFit(v as 'contain' | 'cover' | 'stretch');
-          settingsStorage.setDefaultFitMode(v as 'contain' | 'cover' | 'stretch');
-        }}
-        onClose={() => setPicker(null)}
-      />
+      {picker === 'fit' ? (
+        <RadioPickerSheet
+          visible
+          title={t('defaultVideoFit')}
+          options={FIT_OPTIONS}
+          selectedValue={defaultFit}
+          onSelect={v => {
+            setDefaultFit(v as 'contain' | 'cover' | 'stretch');
+            settingsStorage.setDefaultFitMode(v as 'contain' | 'cover' | 'stretch');
+          }}
+          onClose={() => setPicker(null)}
+        />
+      ) : null}
 
-      <RadioPickerSheet
-        visible={picker === 'speed'}
-        title={t('defaultPlaybackSpeed')}
-        options={SPEED_OPTIONS}
-        selectedValue={playbackSpeed}
-        onSelect={v => {
-          const val = Number(v);
-          setPlaybackSpeed(val);
-          settingsStorage.setPlaybackSpeed(val);
-        }}
-        onClose={() => setPicker(null)}
-      />
+      {picker === 'speed' ? (
+        <RadioPickerSheet
+          visible
+          title={t('defaultPlaybackSpeed')}
+          options={SPEED_OPTIONS}
+          selectedValue={playbackSpeed}
+          onSelect={v => {
+            const val = Number(v);
+            setPlaybackSpeed(val);
+            settingsStorage.setPlaybackSpeed(val);
+          }}
+          onClose={() => setPicker(null)}
+        />
+      ) : null}
 
-      <RadioPickerSheet
-        visible={picker === 'follow'}
-        title={t('followIntervalSetting')}
-        options={FOLLOW_INTERVAL_OPTIONS}
-        selectedValue={followInterval}
-        onSelect={v => {
-          const val = v as 'manual' | '6h' | '12h' | '24h';
-          setFollowInterval(val);
-          settingsStorage.setFollowedCheckInterval(val);
-        }}
-        onClose={() => setPicker(null)}
-      />
+      {picker === 'follow' ? (
+        <RadioPickerSheet
+          visible
+          title={t('followIntervalSetting')}
+          options={FOLLOW_INTERVAL_OPTIONS}
+          selectedValue={followInterval}
+          onSelect={v => {
+            const val = v as 'manual' | '6h' | '12h' | '24h';
+            setFollowInterval(val);
+            settingsStorage.setFollowedCheckInterval(val);
+          }}
+          onClose={() => setPicker(null)}
+        />
+      ) : null}
 
-      <RadioPickerSheet
-        visible={picker === 'seek'}
-        title={t('seekInterval')}
-        options={SEEK_OPTIONS}
-        selectedValue={seekInt}
-        onSelect={v => {
-          setSeekInt(Number(v));
-          settingsStorage.setSeekInterval(Number(v));
-        }}
-        onClose={() => setPicker(null)}
-      />
+      {picker === 'seek' ? (
+        <RadioPickerSheet
+          visible
+          title={t('seekInterval')}
+          options={SEEK_OPTIONS}
+          selectedValue={seekInt}
+          onSelect={v => {
+            setSeekInt(Number(v));
+            settingsStorage.setSeekInterval(Number(v));
+          }}
+          onClose={() => setPicker(null)}
+        />
+      ) : null}
 
-      <RadioPickerSheet
-        visible={picker === 'edge'}
-        title={t('edgeEffect')}
-        options={[
-          {label: 'Outline', value: 'Outline'},
-          {label: 'Shadow', value: 'Shadow'},
-          {label: 'Raised', value: 'Raised'},
-          {label: 'None', value: 'None'},
-        ]}
-        selectedValue={subStyle.edgeType}
-        onSelect={v => {
-          const next = {...subStyle, edgeType: v as SubtitleStyleConfig['edgeType']};
-          setSubStyle(next);
-          settingsStorage.setSubtitleStyle(next);
-        }}
-        onClose={() => setPicker(null)}
-      />
+      {picker === 'edge' ? (
+        <RadioPickerSheet
+          visible
+          title={t('edgeEffect')}
+          options={[
+            {label: 'Outline', value: 'Outline'},
+            {label: 'Shadow', value: 'Shadow'},
+            {label: 'Raised', value: 'Raised'},
+            {label: 'None', value: 'None'},
+          ]}
+          selectedValue={subStyle.edgeType}
+          onSelect={v => {
+            const next = {...subStyle, edgeType: v as SubtitleStyleConfig['edgeType']};
+            setSubStyle(next);
+            settingsStorage.setSubtitleStyle(next);
+          }}
+          onClose={() => setPicker(null)}
+        />
+      ) : null}
 
-      <RadioPickerSheet
-        visible={picker === 'buffer'}
-        title={t('bufferPreset')}
-        options={BUFFER_OPTIONS}
-        selectedValue={bufferPreset}
-        onSelect={v => {
-          const val = v as BufferPreset;
-          setBufferPreset(val);
-          settingsStorage.setBufferPreset(val);
-        }}
-        onClose={() => setPicker(null)}
-      />
+      {picker === 'buffer' ? (
+        <RadioPickerSheet
+          visible
+          title={t('bufferPreset')}
+          options={BUFFER_OPTIONS}
+          selectedValue={bufferPreset}
+          onSelect={v => {
+            const val = v as BufferPreset;
+            setBufferPreset(val);
+            settingsStorage.setBufferPreset(val);
+          }}
+          onClose={() => setPicker(null)}
+        />
+      ) : null}
 
-      <RadioPickerSheet
-        visible={picker === 'live_country'}
-        title="Default Live TV Region"
-        options={LIVE_TV_COUNTRIES}
-        selectedValue={liveCountry}
-        onSelect={v => {
-          const val = String(v);
-          setLiveCountry(val);
-          settingsStorage.setLiveTvCountry(val);
-        }}
-        onClose={() => setPicker(null)}
-      />
+      {picker === 'live_country' ? (
+        <RadioPickerSheet
+          visible
+          title="Default Live TV Region"
+          options={LIVE_TV_COUNTRIES}
+          selectedValue={liveCountry}
+          onSelect={v => {
+            const val = String(v);
+            setLiveCountry(val);
+            settingsStorage.setLiveTvCountry(val);
+          }}
+          onClose={() => setPicker(null)}
+        />
+      ) : null}
 
-      <RadioPickerSheet
-        visible={picker === 'live_category'}
-        title="Default Live TV Category"
-        options={LIVE_TV_CATEGORIES}
-        selectedValue={liveCategory}
-        onSelect={v => {
-          const val = String(v);
-          setLiveCategory(val);
-          settingsStorage.setLiveTvCategory(val);
-        }}
-        onClose={() => setPicker(null)}
-      />
+      {picker === 'live_category' ? (
+        <RadioPickerSheet
+          visible
+          title="Default Live TV Category"
+          options={LIVE_TV_CATEGORIES}
+          selectedValue={liveCategory}
+          onSelect={v => {
+            const val = String(v);
+            setLiveCategory(val);
+            settingsStorage.setLiveTvCategory(val);
+          }}
+          onClose={() => setPicker(null)}
+        />
+      ) : null}
 
-      <RadioPickerSheet
-        visible={picker === 'subfont'}
-        title={t('fontFamily')}
-        options={SUB_FONT_OPTIONS}
-        selectedValue={(subStyle.fontFamily || 'default') as SubFontFamily}
-        onSelect={v => {
-          const next = {...subStyle, fontFamily: v as SubFontFamily};
-          setSubStyle(next);
-          settingsStorage.setSubtitleStyle(next);
-        }}
-        onClose={() => setPicker(null)}
-      />
+      {picker === 'subfont' ? (
+        <RadioPickerSheet
+          visible
+          title={t('fontFamily')}
+          options={SUB_FONT_OPTIONS}
+          selectedValue={(subStyle.fontFamily || 'default') as SubFontFamily}
+          onSelect={v => {
+            const next = {...subStyle, fontFamily: v as SubFontFamily};
+            setSubStyle(next);
+            settingsStorage.setSubtitleStyle(next);
+          }}
+          onClose={() => setPicker(null)}
+        />
+      ) : null}
 
       {/* 35-Language Searchable Selector Sheet */}
-      <GlassSheet
-        visible={showLangPicker}
-        onClose={() => setShowLangPicker(false)}
-        title={t('appLanguage')}
-        subtitle={`${SUPPORTED_LANGUAGES.length} ${t('languagesAvailable')}`}>
-        <GlassSurface
-          radius={18}
-          style={{
-            height: 44,
-            paddingHorizontal: 12,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 8,
-            marginBottom: 12,
-          }}>
-          <Search size={16} color={theme.muted} />
-          <TextInput
-            value={langSearch}
-            onChangeText={setLangSearch}
-            placeholder={t('searchLanguagePlaceholder')}
-            placeholderTextColor={theme.muted}
-            style={{flex: 1, color: theme.text, fontSize: 15, fontWeight: '600'}}
-          />
-          {langSearch ? (
-            <Pressable onPress={() => setLangSearch('')}>
-              <X size={16} color={theme.muted} />
-            </Pressable>
-          ) : null}
-        </GlassSurface>
-        <ScrollView style={{maxHeight: 380}} showsVerticalScrollIndicator={false}>
-          <GlassSurface radius={22} style={{overflow: 'hidden'}}>
-            {SUPPORTED_LANGUAGES.filter(l => {
-              const ql = langSearch.trim().toLowerCase();
-              return (
-                !ql ||
-                l.name.toLowerCase().includes(ql) ||
-                l.nativeName.toLowerCase().includes(ql) ||
-                l.code.toLowerCase().includes(ql)
-              );
-            }).map((item, idx) => {
-              const selected = item.code === lang;
-              return (
-                <React.Fragment key={item.code}>
-                  {idx > 0 ? <View style={{height: 1, backgroundColor: theme.border, marginLeft: 50}} /> : null}
-                  <AnimatedPressable
-                    scaleTo={0.98}
-                    onPress={() => {
-                      setLang(item.code);
-                      setShowLangPicker(false);
-                      showToast(`Language: ${item.nativeName} (${item.name})`);
-                    }}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      paddingHorizontal: 16,
-                      paddingVertical: 13,
-                      gap: 14,
-                    }}>
-                    <View
+      {showLangPicker ? (
+        <GlassSheet
+          visible
+          onClose={() => setShowLangPicker(false)}
+          title={t('appLanguage')}
+          subtitle={`${SUPPORTED_LANGUAGES.length} ${t('languagesAvailable')}`}>
+          <GlassSurface
+            radius={18}
+            style={{
+              height: 44,
+              paddingHorizontal: 12,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              marginBottom: 12,
+            }}>
+            <Search size={16} color={theme.muted} />
+            <TextInput
+              value={langSearch}
+              onChangeText={setLangSearch}
+              placeholder={t('searchLanguagePlaceholder')}
+              placeholderTextColor={theme.muted}
+              style={{flex: 1, color: theme.text, fontSize: 15, fontWeight: '600'}}
+            />
+            {langSearch ? (
+              <Pressable onPress={() => setLangSearch('')}>
+                <X size={16} color={theme.muted} />
+              </Pressable>
+            ) : null}
+          </GlassSurface>
+          <ScrollView style={{maxHeight: 380}} showsVerticalScrollIndicator={false}>
+            <GlassSurface radius={22} style={{overflow: 'hidden'}}>
+              {SUPPORTED_LANGUAGES.filter(l => {
+                const ql = langSearch.trim().toLowerCase();
+                return (
+                  !ql ||
+                  l.name.toLowerCase().includes(ql) ||
+                  l.nativeName.toLowerCase().includes(ql) ||
+                  l.code.toLowerCase().includes(ql)
+                );
+              }).map((item, idx) => {
+                const selected = item.code === lang;
+                return (
+                  <React.Fragment key={item.code}>
+                    {idx > 0 ? <View style={{height: 1, backgroundColor: theme.border, marginLeft: 50}} /> : null}
+                    <AnimatedPressable
+                      scaleTo={0.98}
+                      onPress={() => {
+                        setLang(item.code);
+                        setShowLangPicker(false);
+                        showToast(`Language: ${item.nativeName} (${item.name})`);
+                      }}
                       style={{
-                        width: 20,
-                        height: 20,
-                        borderRadius: 10,
-                        borderWidth: selected ? 6 : 2,
-                        borderColor: selected ? theme.amberEnd : theme.muted,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        paddingHorizontal: 16,
+                        paddingVertical: 13,
+                        gap: 14,
+                      }}>
+                      <View
+                        style={{
+                          width: 20,
+                          height: 20,
+                          borderRadius: 10,
+                          borderWidth: selected ? 6 : 2,
+                          borderColor: selected ? theme.amberEnd : theme.muted,
+                        }}
+                      />
+                      <View style={{flex: 1}}>
+                        <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>
+                          {item.nativeName}
+                        </Text>
+                        <Text style={{color: theme.muted, fontSize: 12}}>
+                          {item.name} · {item.code.toUpperCase()}
+                        </Text>
+                      </View>
+                    </AnimatedPressable>
+                  </React.Fragment>
+                );
+              })}
+            </GlassSurface>
+          </ScrollView>
+        </GlassSheet>
+      ) : null}
+
+      {/* Excluded Qualities Sheet */}
+      {showExcludedSheet ? (
+        <GlassSheet visible onClose={() => setShowExcludedSheet(false)} title="Excluded Qualities" subtitle="Hide servers matching these resolutions">
+          <GlassSurface radius={22} style={{overflow: 'hidden'}}>
+            {['360p', '480p', '720p', '1080p', '2160p'].map((qVal, idx) => {
+              const on = excluded.includes(qVal);
+              return (
+                <React.Fragment key={qVal}>
+                  {idx > 0 ? <View style={{height: 1, backgroundColor: theme.border, marginLeft: 16}} /> : null}
+                  <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 14}}>
+                    <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>{qVal}</Text>
+                    <GlassToggle
+                      value={on}
+                      onValueChange={checked => {
+                        const next = checked ? [...excluded, qVal] : excluded.filter(x => x !== qVal);
+                        setExcluded(next);
+                        settingsStorage.setExcludedQualities(next);
                       }}
                     />
-                    <View style={{flex: 1}}>
-                      <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>
-                        {item.nativeName}
-                      </Text>
-                      <Text style={{color: theme.muted, fontSize: 12}}>
-                        {item.name} · {item.code.toUpperCase()}
-                      </Text>
-                    </View>
-                  </AnimatedPressable>
+                  </View>
                 </React.Fragment>
               );
             })}
           </GlassSurface>
-        </ScrollView>
-      </GlassSheet>
-
-      {/* Excluded Qualities Sheet */}
-      <GlassSheet visible={showExcludedSheet} onClose={() => setShowExcludedSheet(false)} title="Excluded Qualities" subtitle="Hide servers matching these resolutions">
-        <GlassSurface radius={22} style={{overflow: 'hidden'}}>
-          {['360p', '480p', '720p', '1080p', '2160p'].map((qVal, idx) => {
-            const on = excluded.includes(qVal);
-            return (
-              <React.Fragment key={qVal}>
-                {idx > 0 ? <View style={{height: 1, backgroundColor: theme.border, marginLeft: 16}} /> : null}
-                <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 14}}>
-                  <Text style={{color: theme.text, fontWeight: '700', fontSize: 15}}>{qVal}</Text>
-                  <GlassToggle
-                    value={on}
-                    onValueChange={checked => {
-                      const next = checked ? [...excluded, qVal] : excluded.filter(x => x !== qVal);
-                      setExcluded(next);
-                      settingsStorage.setExcludedQualities(next);
-                    }}
-                  />
-                </View>
-              </React.Fragment>
-            );
-          })}
-        </GlassSurface>
-      </GlassSheet>
+        </GlassSheet>
+      ) : null}
 
       {/* TMDB API Key Modal */}
-      <Modal visible={showTmdbModal} transparent animationType="none" statusBarTranslucent onRequestClose={() => setShowTmdbModal(false)}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{flex: 1}}>
-          <Animated.View entering={FadeIn.duration(180)} style={{flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', padding: 22}}>
-            <Animated.View entering={FadeIn.duration(180).easing(Easing.bezier(0.32, 0.72, 0, 1))}>
-              <GlassSurface strong radius={26} style={{backgroundColor: theme.sheet, padding: 20, gap: 14}}>
-                <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                  <Text style={{color: theme.text, fontSize: 19, fontWeight: '800'}}>TMDB API Key</Text>
-                  <Pressable onPress={() => setShowTmdbModal(false)}>
-                    <X size={20} color={theme.text} />
-                  </Pressable>
-                </View>
-                <TextInput
-                  value={tmdbInput}
-                  onChangeText={setTmdbInput}
-                  autoCapitalize="none"
-                  placeholder="Enter TMDB v3 API key"
-                  placeholderTextColor={theme.muted}
-                  style={{
-                    height: 48,
-                    borderRadius: 16,
-                    paddingHorizontal: 14,
-                    backgroundColor: theme.glass,
-                    borderWidth: 1,
-                    borderColor: theme.border,
-                    color: theme.text,
-                    fontSize: 16,
-                  }}
-                />
-                <AmberButton
-                  label="Save"
-                  onPress={() => {
-                    settingsStorage.setTmdbApiKey(tmdbInput.trim());
-                    setShowTmdbModal(false);
-                    showToast('TMDB key updated');
-                  }}
-                />
-              </GlassSurface>
+      {showTmdbModal ? (
+        <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={() => setShowTmdbModal(false)}>
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{flex: 1}}>
+            <Animated.View entering={FadeIn.duration(180)} style={{flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', padding: 22}}>
+              <Animated.View entering={FadeIn.duration(180).easing(Easing.bezier(0.32, 0.72, 0, 1))}>
+                <GlassSurface strong radius={26} style={{backgroundColor: theme.sheet, padding: 20, gap: 14}}>
+                  <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
+                    <Text style={{color: theme.text, fontSize: 19, fontWeight: '800'}}>TMDB API Key</Text>
+                    <Pressable onPress={() => setShowTmdbModal(false)}>
+                      <X size={20} color={theme.text} />
+                    </Pressable>
+                  </View>
+                  <TextInput
+                    value={tmdbInput}
+                    onChangeText={setTmdbInput}
+                    autoCapitalize="none"
+                    placeholder="Enter TMDB v3 API key"
+                    placeholderTextColor={theme.muted}
+                    style={{
+                      height: 48,
+                      borderRadius: 16,
+                      paddingHorizontal: 14,
+                      backgroundColor: theme.glass,
+                      borderWidth: 1,
+                      borderColor: theme.border,
+                      color: theme.text,
+                      fontSize: 16,
+                    }}
+                  />
+                  <AmberButton
+                    label="Save"
+                    onPress={() => {
+                      settingsStorage.setTmdbApiKey(tmdbInput.trim());
+                      setShowTmdbModal(false);
+                      showToast('TMDB key updated');
+                    }}
+                  />
+                </GlassSurface>
+              </Animated.View>
             </Animated.View>
-          </Animated.View>
-        </KeyboardAvoidingView>
-      </Modal>
+          </KeyboardAvoidingView>
+        </Modal>
+      ) : null}
 
       {/* AntiDPI Custom Args Modal */}
-      <Modal visible={showDpiArgsModal} transparent animationType="none" statusBarTranslucent onRequestClose={() => setShowDpiArgsModal(false)}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{flex: 1}}>
-          <Animated.View entering={FadeIn.duration(180)} style={{flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', padding: 22}}>
-            <Animated.View entering={FadeIn.duration(180).easing(Easing.bezier(0.32, 0.72, 0, 1))}>
-              <GlassSurface strong radius={26} style={{backgroundColor: theme.sheet, padding: 20, gap: 14}}>
-                <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                  <Text style={{color: theme.text, fontSize: 19, fontWeight: '800'}}>AntiDPI Arguments</Text>
-                  <Pressable onPress={() => setShowDpiArgsModal(false)}>
+      {showDpiArgsModal ? (
+        <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={() => setShowDpiArgsModal(false)}>
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{flex: 1}}>
+            <Animated.View entering={FadeIn.duration(180)} style={{flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', padding: 22}}>
+              <Animated.View entering={FadeIn.duration(180).easing(Easing.bezier(0.32, 0.72, 0, 1))}>
+                <GlassSurface strong radius={26} style={{backgroundColor: theme.sheet, padding: 20, gap: 14}}>
+                  <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
+                    <Text style={{color: theme.text, fontSize: 19, fontWeight: '800'}}>AntiDPI Arguments</Text>
+                    <Pressable onPress={() => setShowDpiArgsModal(false)}>
+                      <X size={20} color={theme.text} />
+                    </Pressable>
+                  </View>
+                  <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8}}>
+                    {BYEDPI_PRESETS.map(p => {
+                      const active = (dpiArgsInput.trim() || DEFAULT_BYEDPI_ARGS) === p.args;
+                      return (
+                        <Pressable
+                          key={p.id}
+                          onPress={() => setDpiArgsInput(p.args)}
+                          style={{
+                            paddingHorizontal: 12,
+                            paddingVertical: 7,
+                            borderRadius: 12,
+                            backgroundColor: active ? theme.amberEnd : theme.glass,
+                            borderWidth: 1,
+                            borderColor: active ? 'transparent' : theme.border,
+                          }}>
+                          <Text style={{color: active ? theme.amberInk : theme.text, fontSize: 12, fontWeight: '700'}}>
+                            {p.name}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  <TextInput
+                    value={dpiArgsInput}
+                    onChangeText={setDpiArgsInput}
+                    autoCapitalize="none"
+                    placeholder={DEFAULT_BYEDPI_ARGS}
+                    placeholderTextColor={theme.muted}
+                    style={{
+                      height: 48,
+                      borderRadius: 16,
+                      paddingHorizontal: 14,
+                      backgroundColor: theme.glass,
+                      borderWidth: 1,
+                      borderColor: theme.border,
+                      color: theme.text,
+                      fontSize: 16,
+                    }}
+                  />
+                  <AmberButton
+                    label="Apply Arguments"
+                    onPress={async () => {
+                      const val = dpiArgsInput.trim() || DEFAULT_BYEDPI_ARGS;
+                      setDpiArgsInput(val);
+                      settingsStorage.setByeDpiArgs(val);
+                      setShowDpiArgsModal(false);
+                      if (byedpi) {
+                        try {
+                          const res = await restartByeDpi(val);
+                          if (res.running && res.port) {
+                            setByeDpiStatusLabel(`Active · Port ${res.port}`);
+                          }
+                          showToast('ByeDPI restarted with updated arguments');
+                        } catch (e: any) {
+                          showToast(e?.message || 'Failed to restart ByeDPI');
+                        }
+                      } else {
+                        showToast('AntiDPI arguments saved');
+                      }
+                    }}
+                  />
+                </GlassSurface>
+              </Animated.View>
+            </Animated.View>
+          </KeyboardAvoidingView>
+        </Modal>
+      ) : null}
+
+      {showGuideModal ? (
+        <Modal
+          visible
+          transparent
+          animationType="fade"
+          onRequestClose={() => setShowGuideModal(false)}>
+          <Pressable
+            onPress={() => setShowGuideModal(false)}
+            style={{
+              flex: 1,
+              backgroundColor: 'rgba(0,0,0,0.68)',
+              justifyContent: 'center',
+              padding: 18,
+            }}>
+            <Pressable onPress={e => e.stopPropagation()}>
+              <GlassSurface radius={28} style={{padding: 18, gap: 12}}>
+                <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'}}>
+                  <Text style={{color: theme.text, fontSize: 18, fontWeight: '800'}}>
+                    How Lumeo Works
+                  </Text>
+                  <Pressable onPress={() => setShowGuideModal(false)} hitSlop={8}>
                     <X size={20} color={theme.text} />
                   </Pressable>
                 </View>
-                <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8}}>
-                  {BYEDPI_PRESETS.map(p => {
-                    const active = (dpiArgsInput.trim() || DEFAULT_BYEDPI_ARGS) === p.args;
-                    return (
-                      <Pressable
-                        key={p.id}
-                        onPress={() => setDpiArgsInput(p.args)}
-                        style={{
-                          paddingHorizontal: 12,
-                          paddingVertical: 7,
-                          borderRadius: 12,
-                          backgroundColor: active ? theme.amberEnd : theme.glass,
-                          borderWidth: 1,
-                          borderColor: active ? 'transparent' : theme.border,
-                        }}>
-                        <Text style={{color: active ? theme.amberInk : theme.text, fontSize: 12, fontWeight: '700'}}>
-                          {p.name}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                <TextInput
-                  value={dpiArgsInput}
-                  onChangeText={setDpiArgsInput}
-                  autoCapitalize="none"
-                  placeholder={DEFAULT_BYEDPI_ARGS}
-                  placeholderTextColor={theme.muted}
-                  style={{
-                    height: 48,
-                    borderRadius: 16,
-                    paddingHorizontal: 14,
-                    backgroundColor: theme.glass,
-                    borderWidth: 1,
-                    borderColor: theme.border,
-                    color: theme.text,
-                    fontSize: 16,
-                  }}
-                />
-                <AmberButton
-                  label="Apply Arguments"
-                  onPress={async () => {
-                    const val = dpiArgsInput.trim() || DEFAULT_BYEDPI_ARGS;
-                    setDpiArgsInput(val);
-                    settingsStorage.setByeDpiArgs(val);
-                    setShowDpiArgsModal(false);
-                    if (byedpi) {
-                      try {
-                        const res = await restartByeDpi(val);
-                        if (res.running && res.port) {
-                          setByeDpiStatusLabel(`Active · Port ${res.port}`);
-                        }
-                        showToast('ByeDPI restarted with updated arguments');
-                      } catch (e: any) {
-                        showToast(e?.message || 'Failed to restart ByeDPI');
-                      }
-                    } else {
-                      showToast('AntiDPI arguments saved');
-                    }
-                  }}
-                />
+                <HowItWorksGuideCard />
               </GlassSurface>
-            </Animated.View>
-          </Animated.View>
-        </KeyboardAvoidingView>
-      </Modal>
-
-      <Modal
-        visible={showGuideModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowGuideModal(false)}>
-        <Pressable
-          onPress={() => setShowGuideModal(false)}
-          style={{
-            flex: 1,
-            backgroundColor: 'rgba(0,0,0,0.68)',
-            justifyContent: 'center',
-            padding: 18,
-          }}>
-          <Pressable onPress={e => e.stopPropagation()}>
-            <GlassSurface radius={28} style={{padding: 18, gap: 12}}>
-              <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'}}>
-                <Text style={{color: theme.text, fontSize: 18, fontWeight: '800'}}>
-                  How Lumeo Works
-                </Text>
-                <Pressable onPress={() => setShowGuideModal(false)} hitSlop={8}>
-                  <X size={20} color={theme.text} />
-                </Pressable>
-              </View>
-              <HowItWorksGuideCard />
-            </GlassSurface>
+            </Pressable>
           </Pressable>
-        </Pressable>
-      </Modal>
+        </Modal>
+      ) : null}
     </AmbientCanvas>
   );
 };

@@ -1,7 +1,7 @@
 import React from 'react';
 import {Modal, Pressable, StyleSheet, Text, View, type ViewStyle} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
-import Animated, {Easing, FadeIn, SlideInDown} from 'react-native-reanimated';
+import Animated, {Easing, FadeIn, SlideInDown, ZoomIn} from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useLumeoTheme} from '../ThemeProvider';
 
@@ -10,6 +10,7 @@ interface GlassSheetProps {
   onClose: () => void;
   title?: string;
   subtitle?: string;
+  variant?: 'sheet' | 'popup';
   children: React.ReactNode;
   contentStyle?: ViewStyle;
 }
@@ -19,38 +20,50 @@ export const GlassSheet: React.FC<GlassSheetProps> = ({
   onClose,
   title,
   subtitle,
+  variant = 'sheet',
   children,
   contentStyle,
 }) => {
   const theme = useLumeoTheme();
   const insets = useSafeAreaInsets();
   const isDark = theme.mode === 'dark';
+  const isPopup = variant === 'popup';
 
   return (
     <Modal
       visible={visible}
       transparent
+      presentationStyle="overFullScreen"
       animationType="none"
       statusBarTranslucent
       navigationBarTranslucent
       hardwareAccelerated
       onRequestClose={onClose}>
-      <View style={styles.rootWrap} pointerEvents="box-none">
+      <View
+        style={[
+          styles.rootWrap,
+          isPopup ? styles.rootPopup : styles.rootSheet,
+        ]}
+        pointerEvents="box-none">
         <Animated.View
-          entering={FadeIn.duration(180)}
+          entering={FadeIn.duration(170)}
           style={styles.scrim}>
           <Pressable onPress={onClose} style={styles.flexOne} />
         </Animated.View>
 
         <Animated.View
-          entering={SlideInDown.duration(250).easing(Easing.bezier(0.22, 1.08, 0.36, 1))}
+          entering={
+            isPopup
+              ? ZoomIn.duration(210).easing(Easing.bezier(0.22, 1.08, 0.36, 1))
+              : SlideInDown.duration(240).easing(Easing.bezier(0.22, 1.08, 0.36, 1))
+          }
           style={[
-            styles.sheetContainer,
+            isPopup ? styles.popupContainer : styles.sheetContainer,
             {
               backgroundColor: theme.sheet,
-              borderColor: isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(17, 19, 25, 0.10)',
+              borderColor: isDark ? 'rgba(255, 255, 255, 0.18)' : 'rgba(17, 19, 25, 0.12)',
               borderTopColor: theme.topHighlight,
-              paddingBottom: Math.max(12, insets.bottom),
+              paddingBottom: isPopup ? 18 : Math.max(20, insets.bottom + 10),
             },
             contentStyle,
           ]}>
@@ -67,13 +80,17 @@ export const GlassSheet: React.FC<GlassSheetProps> = ({
             style={styles.specularOverlay}
           />
 
-          <View style={[styles.grabber, {backgroundColor: theme.border}]} />
+          {!isPopup ? <View style={[styles.grabber, {backgroundColor: theme.border}]} /> : null}
 
           {title ? (
-            <Text style={[styles.title, {color: theme.text}]}>{title}</Text>
+            <Text style={[styles.title, isPopup && styles.popupTitle, {color: theme.text}]}>
+              {title}
+            </Text>
           ) : null}
           {subtitle ? (
-            <Text style={[styles.subtitle, {color: theme.muted}]}>{subtitle}</Text>
+            <Text style={[styles.subtitle, isPopup && styles.popupSubtitle, {color: theme.muted}]}>
+              {subtitle}
+            </Text>
           ) : null}
 
           {children}
@@ -85,9 +102,16 @@ export const GlassSheet: React.FC<GlassSheetProps> = ({
 
 const styles = StyleSheet.create({
   rootWrap: {
-    flex: 1,
-    justifyContent: 'flex-end',
+    ...StyleSheet.absoluteFill,
     margin: 0,
+  },
+  rootSheet: {
+    justifyContent: 'flex-end',
+  },
+  rootPopup: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 20,
   },
   flexOne: {
     flex: 1,
@@ -109,6 +133,17 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     elevation: 24,
   },
+  popupContainer: {
+    width: '100%',
+    maxWidth: 420,
+    maxHeight: '78%',
+    borderRadius: 28,
+    borderWidth: 1.25,
+    paddingHorizontal: 18,
+    paddingTop: 18,
+    overflow: 'hidden',
+    elevation: 26,
+  },
   specularOverlay: {
     position: 'absolute',
     top: 0,
@@ -129,8 +164,15 @@ const styles = StyleSheet.create({
     letterSpacing: -0.4,
     marginBottom: 4,
   },
+  popupTitle: {
+    textAlign: 'center',
+    fontSize: 19,
+  },
   subtitle: {
     fontSize: 13,
     marginBottom: 12,
+  },
+  popupSubtitle: {
+    textAlign: 'center',
   },
 });

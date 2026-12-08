@@ -1,6 +1,5 @@
 import React, {Component, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
-  ActivityIndicator,
   BackHandler,
   findNodeHandle,
   Image,
@@ -17,10 +16,11 @@ import {
   View,
 } from 'react-native';
 import Animated, {
+  Easing,
   FadeIn,
   FadeOut,
-  SlideInDown,
   SlideInRight,
+  ZoomIn,
   useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
@@ -814,6 +814,23 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
     onMinimize,
   ]);
 
+  const switchToServer = useCallback((idx: number) => {
+    if (positionRef.current > 2) resumePosRef.current = positionRef.current;
+    playbackRetryRef.current = NO_PLAYBACK_RETRY;
+    linkRefreshStreamRef.current = null;
+    if (failedServersRef.current.has(idx)) {
+      const next = new Set(failedServersRef.current);
+      next.delete(idx);
+      failedServersRef.current = next;
+      setFailedServers(next);
+    }
+    setPlaybackError(null);
+    setVideoCrashFallback(false);
+    setSelectedVideoIdx('auto');
+    setSelectedAudioIdx(undefined);
+    setSelectedSrv(idx);
+  }, []);
+
   const handleVideoError = useCallback(
     (event: any) => {
       setBuffering(false);
@@ -821,7 +838,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
         resumePosRef.current = positionRef.current;
       }
 
-      // 1. Vega retry policy: reload once at exact timestamp if stream loaded earlier & error is transient
+      // 1. Vega retry policy: reload once at exact timestamp only if stream loaded earlier & error is transient
       const decision = decidePlaybackError(
         playbackRetryRef.current,
         activeStream?.link,
@@ -835,9 +852,29 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
         return;
       }
 
-      // 1b. If retry already ran and link likely expired, refresh provider links once before leaving server
+      // 2. Mark current server failed and immediately advance to the next untouched working server
+      const updatedFailed = new Set(failedServersRef.current);
+      updatedFailed.add(selectedSrv);
+      failedServersRef.current = updatedFailed;
+      setFailedServers(updatedFailed);
+
+      const nextIdx = streams.findIndex((_, idx) => idx !== selectedSrv && !updatedFailed.has(idx));
+      if (nextIdx >= 0) {
+        const nextName = streams[nextIdx]?.server || `Server ${nextIdx + 1}`;
+        playbackRetryRef.current = NO_PLAYBACK_RETRY;
+        linkRefreshStreamRef.current = null;
+        setPlaybackError(null);
+        setVideoCrashFallback(false);
+        setSelectedVideoIdx('auto');
+        setSelectedAudioIdx(undefined);
+        setSelectedSrv(nextIdx);
+        showToast(`Switching to ${nextName}`);
+        return;
+      }
+
+      // 3. Only if EVERY server failed and we haven't refreshed links yet, fetch fresh links once
       if (
-        decision.state.retried &&
+        !refreshedLinksRef.current &&
         activeStream?.link &&
         linkRefreshStreamRef.current !== activeStream.link &&
         provider !== 'local' &&
@@ -845,58 +882,19 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
       ) {
         linkRefreshStreamRef.current = activeStream.link;
         refreshedLinksRef.current = true;
-        showToast('Getting a new link...');
-        void loadStreamsFromSource(true).then(ok => {
-          if (ok) return;
-          const nextFallback = streams.findIndex((_, idx) => idx !== selectedSrv && !failedServersRef.current.has(idx));
-          if (nextFallback >= 0) {
-            setSelectedSrv(nextFallback);
-          } else {
-            setPlaybackError(
-              formatPlaybackErrorDetails(event, {
-                decoderMode,
-                streamTitle: activeStream?.server,
-                exhaustedServers: true,
-              }),
-            );
-            setControlsVisible(true);
-          }
-        });
+        showToast('Refreshing stream links...');
+        void loadStreamsFromSource(true);
         return;
       }
 
-      // 2. Mark current server failed and advance to next working server
-      const updatedFailed = new Set(failedServersRef.current);
-      updatedFailed.add(selectedSrv);
-      failedServersRef.current = updatedFailed;
-      setFailedServers(updatedFailed);
-
-      const nextIdx = streams.findIndex((_, idx) => !updatedFailed.has(idx));
-      if (nextIdx >= 0) {
-        const nextName = streams[nextIdx]?.server || `Server ${nextIdx + 1}`;
-        showToast(`Switching to ${nextName}`);
-        setPlaybackError(null);
-        setVideoCrashFallback(false);
-        setSelectedSrv(nextIdx);
-        return;
-      }
-
-      // 3. If Live TV channel failed & auto-fallback is enabled, advance to next live channel
+      // 4. If Live TV channel failed & auto-fallback is enabled, advance to next live channel
       if (isLive && settingsStorage.isLiveTvAutoFallback() && nextEpisode) {
         showToast(`Channel offline — switching to ${nextEpisode.title}`);
         onSwitchEpisode(nextEpisode);
         return;
       }
 
-      // 4. If network error & links haven't been refreshed yet, refresh once from provider
-      if (isNetworkPlaybackError(event) && !refreshedLinksRef.current && provider !== 'local' && !isLive) {
-        refreshedLinksRef.current = true;
-        showToast('Refreshing stream links...');
-        void loadStreamsFromSource(true);
-        return;
-      }
-
-      // 4. Exhausted all servers -> render clean Vega diagnostic overlay with recovery buttons
+      // 5. Exhausted all servers -> render diagnostic overlay with recovery buttons
       setPlaybackError(
         formatPlaybackErrorDetails(event, {
           decoderMode,
@@ -951,16 +949,8 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
 
   const bottomItems: BottomBarItem[] = [
     {
-      id: 'server',
-      label: activeResolutionLabel,
-      Icon: Server,
-      active: activeSheet === 'server',
-      visible: showCtrl('server') || showCtrl('quality'),
-      onPress: () => setActiveSheet('server'),
-    },
-    {
       id: 'audio',
-      label: activeAudioShortLabel ? `${t('audio')} · ${activeAudioShortLabel}` : t('audio'),
+      label: activeAudioShortLabel || t('audio'),
       Icon: Headphones,
       active: activeSheet === 'audio',
       visible: showCtrl('audio'),
@@ -968,7 +958,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
     },
     {
       id: 'subtitle',
-      label: t('subtitles'),
+      label: subDisabled ? 'Subs Off' : t('subtitles'),
       Icon: Subtitles,
       active: activeSheet === 'subtitles',
       visible: showCtrl('subtitles'),
@@ -976,11 +966,33 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
     },
     {
       id: 'speed',
-      label: `${speed}x`,
+      label: `${speed.toFixed(1)}x`,
       Icon: SlidersHorizontal,
       active: activeSheet === 'speed' || speed !== 1,
       visible: showCtrl('speed'),
       onPress: () => setActiveSheet('speed'),
+    },
+    {
+      id: 'pip',
+      label: 'PIP',
+      Icon: PictureInPicture2,
+      active: false,
+      visible: showCtrl('pip'),
+      onPress: () => {
+        try {
+          (videoRef.current as any)?.enterPictureInPicture?.();
+        } catch {
+          handleMinimize();
+        }
+      },
+    },
+    {
+      id: 'server',
+      label: activeResolutionLabel,
+      Icon: Server,
+      active: activeSheet === 'server',
+      visible: showCtrl('server') || showCtrl('quality'),
+      onPress: () => setActiveSheet('server'),
     },
     {
       id: 'resize',
@@ -1281,7 +1293,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
         />
       ) : null}
 
-      {/* 5. Center Play / Pause Button (Vega clean translucent styling) */}
+      {/* 5. Center Play / Pause Button (Liquid Glass circular disc + Lumeo stream loader) */}
       {!loading && controlsVisible && !locked && !streamFetchError && !playbackError ? (
         <View
           pointerEvents="box-none"
@@ -1300,27 +1312,47 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
               setPaused(p => !p);
               setControlTimeout();
             }}
-            hitSlop={18}
-            style={{
-              width: 78,
-              height: 78,
-              borderRadius: 39,
-              backgroundColor: 'rgba(0,0,0,0.42)',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
+            hitSlop={16}
+            style={({pressed}) => [
+              {
+                width: 62,
+                height: 62,
+                borderRadius: 31,
+                backgroundColor: 'rgba(255,255,255,0.16)',
+                borderWidth: 1,
+                borderColor: 'rgba(255,255,255,0.34)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              },
+              pressed && {transform: [{scale: 0.91}], backgroundColor: 'rgba(255,255,255,0.26)'},
+            ]}>
             {buffering ? (
-              <ActivityIndicator size="large" color={theme.amberEnd} />
+              <LumeoStreamLoader size={38} accentColor="#FFFFFF" />
             ) : paused ? (
-              <Play size={40} color="rgba(255,255,255,0.95)" fill="rgba(255,255,255,0.95)" />
+              <Play size={28} color="#FFFFFF" fill="#FFFFFF" />
             ) : (
-              <Pause size={40} color="rgba(255,255,255,0.95)" fill="rgba(255,255,255,0.95)" />
+              <Pause size={28} color="#FFFFFF" fill="#FFFFFF" />
             )}
           </Pressable>
         </View>
+      ) : !loading && buffering && !streamFetchError && !playbackError ? (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            top: 0,
+            bottom: 0,
+            left: 0,
+            right: 0,
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 29,
+          }}>
+          <LumeoStreamLoader size={48} accentColor={theme.amberEnd} />
+        </View>
       ) : null}
 
-      {/* 6. Top Controls Row (Title Left + Vega Pill Toolbar Right) */}
+      {/* 6. Top Controls Row (Liquid Glass Back Circle + Title Pill Left, Grouped Tools Pill Right) */}
       {!loading && controlsVisible && !locked && !streamFetchError ? (
         <View
           pointerEvents="box-none"
@@ -1332,28 +1364,42 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: 12,
+            gap: 10,
             zIndex: 32,
           }}>
-          <View style={{flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10}}>
+          <View style={{flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8}}>
             <Pressable
               onPress={onBack}
               hitSlop={10}
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: 20,
-                backgroundColor: 'rgba(0,0,0,0.45)',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              <ArrowLeft size={20} color="#FFF" />
+              style={({pressed}) => [
+                {
+                  width: 38,
+                  height: 38,
+                  borderRadius: 19,
+                  backgroundColor: 'rgba(255,255,255,0.14)',
+                  borderWidth: 1,
+                  borderColor: 'rgba(255,255,255,0.28)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                },
+                pressed && {transform: [{scale: 0.92}], backgroundColor: 'rgba(255,255,255,0.24)'},
+              ]}>
+              <ArrowLeft size={18} color="#FFF" />
             </Pressable>
-            <View style={{flex: 1}}>
-              <Text numberOfLines={1} style={{color: '#FFF', fontSize: 17, fontWeight: '800'}}>
+            <View
+              style={{
+                flexShrink: 1,
+                borderRadius: 19,
+                backgroundColor: 'rgba(255,255,255,0.14)',
+                borderWidth: 1,
+                borderColor: 'rgba(255,255,255,0.28)',
+                paddingHorizontal: 14,
+                paddingVertical: 6,
+              }}>
+              <Text numberOfLines={1} style={{color: '#FFF', fontSize: 13.5, fontWeight: '700', letterSpacing: -0.2}}>
                 {title}
               </Text>
-              <Text numberOfLines={1} style={{color: 'hsl(0, 0%, 72%)', fontSize: 12, fontWeight: '500'}}>
+              <Text numberOfLines={1} style={{color: 'rgba(255,255,255,0.68)', fontSize: 11, fontWeight: '500'}}>
                 {[episodeTitle, activeResolutionLabel, activeStream?.server].filter(Boolean).join(' · ') || 'Playing'}
               </Text>
             </View>
@@ -1361,62 +1407,35 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
 
           <View
             style={{
-              height: 42,
-              borderRadius: 21,
-              backgroundColor: 'rgba(14, 15, 22, 0.74)',
+              height: 38,
+              borderRadius: 19,
+              backgroundColor: 'rgba(255,255,255,0.14)',
               borderWidth: 1,
-              borderColor: 'rgba(255,255,255,0.14)',
+              borderColor: 'rgba(255,255,255,0.28)',
               flexDirection: 'row',
               alignItems: 'center',
-              paddingHorizontal: 12,
-              gap: 13,
+              paddingHorizontal: 4,
+              gap: 3,
             }}>
-            {showCtrl('decoder') ? (
-              <Pressable onPress={() => void handleToggleDecoder()} hitSlop={8}>
-                <View
-                  style={{
-                    paddingHorizontal: 7,
-                    paddingVertical: 3,
-                    borderRadius: 6,
-                    backgroundColor:
-                      decoderMode === 'software' ? theme.amberEnd : 'rgba(255,255,255,0.78)',
-                  }}>
-                  <Text style={{color: '#000', fontSize: 10.5, fontWeight: '900'}}>
-                    {decoderMode === 'software' ? 'SW' : 'HW'}
-                  </Text>
-                </View>
-              </Pressable>
-            ) : null}
             {showCtrl('sleep') ? (
-              <Pressable onPress={() => setActiveSheet('sleep')} hitSlop={8}>
-                <Moon
-                  size={19}
-                  color={sleepMinutes > 0 || sleepEndOfEpisode ? theme.amberEnd : 'rgba(255,255,255,0.82)'}
-                />
-              </Pressable>
-            ) : null}
-            {showCtrl('pip') ? (
               <Pressable
-                onPress={() => {
-                  try {
-                    (videoRef.current as any)?.enterPictureInPicture?.();
-                  } catch {
-                    handleMinimize();
-                  }
-                }}
-                hitSlop={8}>
-                <PictureInPicture2 size={19} color="rgba(255,255,255,0.82)" />
-              </Pressable>
-            ) : null}
-            {showCtrl('rotate') ? (
-              <Pressable
-                onPress={() => {
-                  const next = !landscape;
-                  setLandscape(next);
-                  saveTitlePlayerPrefs(infoLink, {orientation: next ? 'landscape' : 'portrait'});
-                }}
-                hitSlop={8}>
-                <RotateCw size={19} color="rgba(255,255,255,0.82)" />
+                onPress={() => setActiveSheet('sleep')}
+                hitSlop={6}
+                style={({pressed}) => [
+                  {
+                    width: 30,
+                    height: 30,
+                    borderRadius: 15,
+                    backgroundColor:
+                      sleepMinutes > 0 || sleepEndOfEpisode || activeSheet === 'sleep'
+                        ? 'rgba(255,255,255,0.24)'
+                        : 'transparent',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  },
+                  pressed && {backgroundColor: 'rgba(255,255,255,0.22)'},
+                ]}>
+                <Moon size={16} color="#FFFFFF" />
               </Pressable>
             ) : null}
             {showCtrl('lock') ? (
@@ -1426,8 +1445,39 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                   setControlsVisible(false);
                   setShowUnlockBtn(true);
                 }}
-                hitSlop={8}>
-                <Lock size={19} color="rgba(255,255,255,0.82)" />
+                hitSlop={6}
+                style={({pressed}) => [
+                  {
+                    width: 30,
+                    height: 30,
+                    borderRadius: 15,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  },
+                  pressed && {backgroundColor: 'rgba(255,255,255,0.22)'},
+                ]}>
+                <Lock size={16} color="#FFFFFF" />
+              </Pressable>
+            ) : null}
+            {showCtrl('rotate') ? (
+              <Pressable
+                onPress={() => {
+                  const next = !landscape;
+                  setLandscape(next);
+                  saveTitlePlayerPrefs(infoLink, {orientation: next ? 'landscape' : 'portrait'});
+                }}
+                hitSlop={6}
+                style={({pressed}) => [
+                  {
+                    width: 30,
+                    height: 30,
+                    borderRadius: 15,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  },
+                  pressed && {backgroundColor: 'rgba(255,255,255,0.22)'},
+                ]}>
+                <RotateCw size={16} color="#FFFFFF" />
               </Pressable>
             ) : null}
             {showCtrl('cast') ? (
@@ -1442,33 +1492,63 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                   }
                   setControlTimeout();
                 }}
-                hitSlop={8}>
-                <Cast size={19} color="rgba(255,255,255,0.82)" />
+                hitSlop={6}
+                style={({pressed}) => [
+                  {
+                    width: 30,
+                    height: 30,
+                    borderRadius: 15,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  },
+                  pressed && {backgroundColor: 'rgba(255,255,255,0.22)'},
+                ]}>
+                <Cast size={16} color="#FFFFFF" />
               </Pressable>
             ) : null}
-            {/* Always-visible Settings trigger so users never need to scroll for player settings */}
+            {showCtrl('decoder') ? (
+              <Pressable
+                onPress={() => void handleToggleDecoder()}
+                hitSlop={6}
+                style={({pressed}) => [
+                  {
+                    minWidth: 30,
+                    height: 30,
+                    paddingHorizontal: 6,
+                    borderRadius: 15,
+                    backgroundColor:
+                      decoderMode === 'software' ? 'rgba(255,255,255,0.24)' : 'transparent',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  },
+                  pressed && {backgroundColor: 'rgba(255,255,255,0.22)'},
+                ]}>
+                <Text style={{color: '#FFFFFF', fontSize: 10.5, fontWeight: '800'}}>
+                  {decoderMode === 'software' ? 'SW' : 'HW'}
+                </Text>
+              </Pressable>
+            ) : null}
             <Pressable
               onPress={() => setActiveSheet('more')}
-              hitSlop={8}
-              style={{
-                width: 28,
-                height: 28,
-                borderRadius: 14,
-                backgroundColor:
-                  activeSheet === 'more' ? theme.amberEnd : 'rgba(255,255,255,0.12)',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              <Sparkles
-                size={15}
-                color={activeSheet === 'more' ? '#111' : theme.amberEnd}
-              />
+              hitSlop={6}
+              style={({pressed}) => [
+                {
+                  width: 30,
+                  height: 30,
+                  borderRadius: 15,
+                  backgroundColor: activeSheet === 'more' ? 'rgba(255,255,255,0.24)' : 'transparent',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                },
+                pressed && {backgroundColor: 'rgba(255,255,255,0.22)'},
+              ]}>
+              <Sparkles size={15} color="#FFFFFF" />
             </Pressable>
           </View>
         </View>
       ) : null}
 
-      {/* 7. Bottom Controls (Vega Seekbar + Split/Spread Bottom Control Bar) */}
+      {/* 7. Bottom Unified Liquid Glass Dock (.bottom: Seekbar + Translucent Chips) */}
       {!loading && controlsVisible && !locked && !streamFetchError && !playbackError ? (
         <View
           pointerEvents="box-none"
@@ -1477,33 +1557,52 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             left: horizPad,
             right: horizPad,
             bottom: botPad,
-            gap: 8,
             zIndex: 32,
           }}>
-          <VegaSeekbar
-            position={position}
-            buffered={bufferedPos}
-            duration={duration}
-            showRemaining={showRemaining}
-            onToggleRemaining={() => {
-              const next = !showRemaining;
-              setShowRemaining(next);
-              settingsStorage.setShowRemainingTime(next);
-              setControlTimeout();
-            }}
-            onScrubMove={sec => {
-              clearControlTimeout();
-              requestStoryboardThumb(sec);
-            }}
-            onScrubEnd={sec => {
-              handleSeek(sec);
-              setControlTimeout();
-            }}
-            accentColor={theme.amberEnd}
-            thumbUri={storyboardUri}
-            skips={activeStream?.skip}
-          />
-          <VegaBottomControlBar items={bottomItems} accentColor={theme.amberEnd} />
+          <View
+            style={{
+              borderRadius: 24,
+              backgroundColor: 'rgba(255,255,255,0.14)',
+              borderWidth: 1,
+              borderColor: 'rgba(255,255,255,0.28)',
+              paddingHorizontal: 14,
+              paddingTop: 8,
+              paddingBottom: 7,
+              gap: 4,
+              overflow: 'hidden',
+            }}>
+            <LinearGradient
+              pointerEvents="none"
+              colors={['rgba(255,255,255,0.22)', 'rgba(255,255,255,0.03)', 'rgba(255,255,255,0.10)']}
+              start={{x: 0.08, y: 0}}
+              end={{x: 0.92, y: 1}}
+              style={StyleSheet.absoluteFill}
+            />
+            <VegaSeekbar
+              position={position}
+              buffered={bufferedPos}
+              duration={duration}
+              showRemaining={showRemaining}
+              onToggleRemaining={() => {
+                const next = !showRemaining;
+                setShowRemaining(next);
+                settingsStorage.setShowRemainingTime(next);
+                setControlTimeout();
+              }}
+              onScrubMove={sec => {
+                clearControlTimeout();
+                requestStoryboardThumb(sec);
+              }}
+              onScrubEnd={sec => {
+                handleSeek(sec);
+                setControlTimeout();
+              }}
+              accentColor={theme.amberEnd}
+              thumbUri={storyboardUri}
+              skips={activeStream?.skip}
+            />
+            <VegaBottomControlBar items={bottomItems} accentColor={theme.amberEnd} />
+          </View>
         </View>
       ) : null}
 
@@ -1527,7 +1626,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
         </Pressable>
       ) : null}
 
-      {/* 8. Screen Locked Overlay (tap screen to briefly reveal unlock pill like Vega) */}
+      {/* 8. Screen Locked Overlay (bottom-center Liquid Glass Tap-to-Unlock pill) */}
       {locked ? (
         <Pressable
           onPress={handleLockedTap}
@@ -1539,6 +1638,8 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             bottom: 0,
             zIndex: 50,
             backgroundColor: 'transparent',
+            alignItems: 'center',
+            justifyContent: 'flex-end',
           }}>
           {showUnlockBtn ? (
             <Pressable
@@ -1548,21 +1649,19 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                 setControlsVisible(true);
               }}
               style={{
-                position: 'absolute',
-                top: topPad + 4,
-                right: horizPad,
-                paddingHorizontal: 16,
-                paddingVertical: 9,
-                borderRadius: 22,
-                backgroundColor: 'rgba(0,0,0,0.75)',
+                marginBottom: Math.max(24, botPad + 16),
+                paddingHorizontal: 18,
+                paddingVertical: 10,
+                borderRadius: 24,
+                backgroundColor: 'rgba(255,255,255,0.16)',
                 borderWidth: 1,
-                borderColor: 'rgba(255,255,255,0.22)',
+                borderColor: 'rgba(255,255,255,0.32)',
                 flexDirection: 'row',
                 alignItems: 'center',
-                gap: 7,
+                gap: 8,
               }}>
               <Unlock size={16} color="#FFF" />
-              <Text style={{color: '#FFF', fontWeight: '800', fontSize: 13}}>{t('unlockScreen')}</Text>
+              <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13}}>{t('unlockScreen')}</Text>
             </Pressable>
           ) : null}
         </Pressable>
@@ -1649,9 +1748,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
           }}
           onNextServer={() => {
             if (streams.length <= 1) return;
-            setPlaybackError(null);
-            setVideoCrashFallback(false);
-            setSelectedSrv(s => (s + 1) % streams.length);
+            switchToServer((selectedSrv + 1) % streams.length);
           }}
           onRefreshLinks={() => void loadStreamsFromSource(true)}
           onSwitchDecoder={() => void handleToggleDecoder()}
@@ -1661,7 +1758,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
         />
       ) : null}
 
-      {/* 11. Lumeo Glassmorphic Bottom Sheet (Server+Quality / Audio / Subtitles / Speed / Sleep / Settings) */}
+      {/* 11. Centered Liquid Glass Popup Sheet (.sheet matching Liquid Glass Player) */}
       {activeSheet ? (
         <View
           style={{
@@ -1670,9 +1767,11 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: 'rgba(0,0,0,0.58)',
-            justifyContent: 'flex-end',
+            backgroundColor: 'rgba(0,0,0,0.48)',
+            justifyContent: 'center',
             alignItems: 'center',
+            paddingHorizontal: 18,
+            paddingVertical: 14,
             zIndex: 70,
           }}>
           <Pressable
@@ -1680,32 +1779,38 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             style={StyleSheet.absoluteFill}
           />
           <Animated.View
-            entering={SlideInDown.duration(220)}
+            entering={ZoomIn.duration(210).easing(Easing.bezier(0.22, 1.08, 0.36, 1))}
             style={{
               width: Math.min(
-                activeSheet === 'speed' || activeSheet === 'sleep' ? 500 : winW > winH ? 720 : 640,
-                winW * 0.94,
+                activeSheet === 'server' || activeSheet === 'more' ? 580 : 380,
+                winW * 0.9,
               ),
               height:
                 activeSheet === 'speed' || activeSheet === 'sleep'
-                  ? Math.min(250, Math.round(winH * 0.84))
+                  ? Math.min(230, Math.round(winH * 0.78))
                   : winH < 500
-                    ? Math.min(340, Math.round(winH * 0.91))
-                    : Math.min(520, Math.round(winH * 0.82)),
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
-              backgroundColor: 'rgba(13,14,20,0.97)',
+                    ? Math.min(320, Math.round(winH * 0.86))
+                    : Math.min(460, Math.round(winH * 0.76)),
+              borderRadius: 28,
+              backgroundColor: 'rgba(20,22,30,0.90)',
               borderWidth: 1,
-              borderBottomWidth: 0,
-              borderColor: 'rgba(255,255,255,0.14)',
-              paddingHorizontal: 16,
+              borderColor: 'rgba(255,255,255,0.26)',
+              paddingHorizontal: 18,
               paddingTop: 14,
-              paddingBottom: Math.max(12, insets.bottom + 8),
+              paddingBottom: 14,
+              overflow: 'hidden',
             }}>
+            <LinearGradient
+              pointerEvents="none"
+              colors={['rgba(255,255,255,0.16)', 'rgba(255,255,255,0.02)', 'rgba(255,255,255,0.06)']}
+              start={{x: 0.1, y: 0}}
+              end={{x: 0.9, y: 1}}
+              style={StyleSheet.absoluteFill}
+            />
             <View style={{flex: 1}}>
               {activeSheet !== 'server' ? (
                 <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10}}>
-                  <Text style={{color: '#FFF', fontSize: 17, fontWeight: '800', textTransform: 'capitalize'}}>
+                  <Text style={{color: '#FFF', fontSize: 16.5, fontWeight: '700', textTransform: 'capitalize'}}>
                     {activeSheet === 'audio'
                       ? t('audio')
                       : activeSheet === 'subtitles'
@@ -1717,7 +1822,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                             : 'Sleep timer'}
                   </Text>
                   <Pressable onPress={() => setActiveSheet(null)} hitSlop={10}>
-                    <X size={20} color="#FFF" />
+                    <X size={19} color="#FFF" />
                   </Pressable>
                 </View>
               ) : null}
@@ -1731,11 +1836,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                   selectedVideoIdx={selectedVideoIdx}
                   accentColor={theme.amberEnd}
                   onSelectServer={idx => {
-                    if (positionRef.current > 2) resumePosRef.current = positionRef.current;
-                    setPlaybackError(null);
-                    setVideoCrashFallback(false);
-                    setSelectedVideoIdx('auto');
-                    setSelectedSrv(idx);
+                    switchToServer(idx);
                     setActiveSheet(null);
                   }}
                   onSelectVideoTrack={idx => {
@@ -1872,10 +1973,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                               <Pressable
                                 key={`lang_srv_${opt.streamIndex}`}
                                 onPress={() => {
-                                  if (positionRef.current > 2) resumePosRef.current = positionRef.current;
-                                  setPlaybackError(null);
-                                  setSelectedAudioIdx(undefined);
-                                  setSelectedSrv(opt.streamIndex);
+                                  switchToServer(opt.streamIndex);
                                   setActiveSheet(null);
                                   showToast(`Switched feed: ${opt.shortLabel}`);
                                 }}
@@ -2286,7 +2384,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
         </View>
       ) : null}
 
-      {/* 12. Vega Right Slide-Over Episodes Sidebar Drawer */}
+      {/* 12. Liquid Glass Right Slide-Over Episodes Drawer (.eps) */}
       {showEpisodesDrawer ? (
         <View
           style={{
@@ -2295,23 +2393,33 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: 'rgba(0,0,0,0.55)',
+            backgroundColor: 'rgba(0,0,0,0.45)',
             flexDirection: 'row',
             justifyContent: 'flex-end',
+            paddingVertical: Math.max(12, topPad),
+            paddingRight: horizPad,
             zIndex: 75,
           }}>
           <Pressable style={{flex: 1}} onPress={() => setShowEpisodesDrawer(false)} />
           <Animated.View
             entering={SlideInRight.duration(220)}
             style={{
-              width: Math.min(360, winW * 0.8),
-              height: winH,
-              backgroundColor: 'rgba(14,15,20,0.97)',
-              borderLeftWidth: 1,
-              borderColor: 'rgba(255,255,255,0.14)',
+              width: Math.min(340, winW * 0.78),
+              flexShrink: 0,
+              borderRadius: 24,
+              backgroundColor: 'rgba(20,22,30,0.90)',
+              borderWidth: 1,
+              borderColor: 'rgba(255,255,255,0.26)',
               padding: 16,
-              paddingTop: topPad,
+              overflow: 'hidden',
             }}>
+            <LinearGradient
+              pointerEvents="none"
+              colors={['rgba(255,255,255,0.14)', 'rgba(255,255,255,0.02)', 'rgba(255,255,255,0.06)']}
+              start={{x: 0.1, y: 0}}
+              end={{x: 0.9, y: 1}}
+              style={StyleSheet.absoluteFill}
+            />
             <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10}}>
               <Text style={{color: '#FFF', fontSize: 17, fontWeight: '800'}}>
                 {t('episodes')} ({allEpisodes.length})

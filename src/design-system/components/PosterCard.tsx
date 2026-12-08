@@ -113,17 +113,19 @@ export const PosterCard: React.FC<PosterCardProps> = React.memo(
     return (
       <Pressable
         hitSlop={4}
-        android_ripple={{color: 'rgba(255,255,255,0.14)', foreground: true}}
         onPress={onPress}
         onLongPress={onLongPress}
         onPressOut={onPressOut}
-        style={{
-          width,
-          minWidth: width,
-          maxWidth: width,
-          flexShrink: 0,
-          flexGrow: 0,
-        }}>
+        style={({pressed}) => [
+          {
+            width,
+            minWidth: width,
+            maxWidth: width,
+            flexShrink: 0,
+            flexGrow: 0,
+          },
+          pressed && {opacity: 0.84},
+        ]}>
         <View
           style={[
             styles.card,

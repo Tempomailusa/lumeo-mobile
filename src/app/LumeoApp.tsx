@@ -292,9 +292,13 @@ const TabsNavigator: React.FC<TabsNavigatorProps> = React.memo(
             tabBar={renderTabBar}
             screenOptions={{
               headerShown: false,
-              lazy: true,
+              lazy: false,
               freezeOnBlur: true,
-              animation: 'none',
+              animation: 'shift',
+              transitionSpec: {
+                animation: 'timing',
+                config: {duration: 185},
+              },
               sceneStyle: {backgroundColor: theme.bg},
             }}>
             <Tab.Screen name="HomeTab">
@@ -635,26 +639,22 @@ export default function LumeoApp() {
     // Initialize DoH + WARP/ByeDPI immediately so cold-start preloads never leak via ISP DNS
     const networkReady = initializeNetworkStack();
     void import('../engine/home/homePreloadService').then(m => m.startInitialHomePreload());
-    // Stagger warm module require after first paint so tab/detail transitions respond instantaneously
+    // Warm all tab screens early while the splash logo animation plays so tab switching is instant
     const warmTimers = [
       setTimeout(() => {
         try {
           require('../features/search/SearchScreen');
           require('../features/library/LibraryScreen');
+          require('../features/downloads/DownloadsScreen');
+          require('../features/settings/SettingsScreen');
         } catch {}
-      }, 320),
+      }, 40),
       setTimeout(() => {
         try {
           require('../features/details/TitleDetailScreen');
-          require('../features/settings/SettingsScreen');
-        } catch {}
-      }, 520),
-      setTimeout(() => {
-        try {
-          require('../features/downloads/DownloadsScreen');
           require('../features/livetv/LiveTvScreen');
         } catch {}
-      }, 720),
+      }, 240),
     ];
     void networkReady.finally(() => {
       extensionManager.startAutoUpdateLoop();

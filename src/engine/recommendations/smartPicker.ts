@@ -254,7 +254,11 @@ export function buildSmartPicks(params: {
     }
   }
 
-  for (const item of [...top10Movies, ...animeTrending]) {
+  const hasProviderItems = Object.values(providerRows).some(list => list.length > 0);
+  const discoveryCandidates =
+    hasProviderItems && activeProvider ? [] : [...top10Movies, ...animeTrending];
+
+  for (const item of discoveryCandidates) {
     if (!item.title || !item.poster) continue;
     const clean = cleanMediaTitle(item.title);
     const normKey = clean.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -323,13 +327,13 @@ export function buildSmartPicks(params: {
         score += numRating >= 7.5 ? 2.8 : numRating >= 6.5 ? 1.4 : 0.4;
       }
 
-      // Subtle preference to open direct provider links when quality is comparable
+      // Strongly prioritize the active provider's own catalog items so Bollywood/Hollywood/Anime sources stay authentic
       if (!item.isDiscovery) {
-        score += 1.6;
+        score += 10.0;
       }
 
-      // Mild deterministic daily rotation so Movie of the Day refreshes daily without chaos
-      const dailyJitter = stableDailyHash(item.title) * 2.2;
+      // Deterministic daily rotation seeded per provider so each provider has its own Movie of the Day
+      const dailyJitter = stableDailyHash(`${activeProvider || 'global'}::${item.title}`) * 2.2;
       score += dailyJitter;
 
       let reason = 'Critically praised pick';
@@ -364,13 +368,18 @@ export function buildSmartPicks(params: {
 
   scored.sort((a, b) => b.score - a.score);
 
-  // Pick Movie of the Day: prefer a movie-type card (or highest-scoring visual poster)
+  // Pick Movie of the Day strictly from active provider when available (never mix Hollywood into Bollywood)
+  const providerPool = hasProviderItems ? scored.filter(c => !c.isDiscovery) : scored;
   const movieSpot =
+    providerPool.find(c => c.mediaType === 'movie' && c.poster) ||
+    providerPool.find(c => Boolean(c.poster)) ||
     scored.find(c => c.mediaType === 'movie' && c.poster) ||
     scored.find(c => Boolean(c.poster)) ||
     null;
 
-  const railPicks = scored.filter(c => c.id !== movieSpot?.id).slice(0, 12);
+  const railPicks = (providerPool.length >= 6 ? providerPool : scored)
+    .filter(c => c.id !== movieSpot?.id)
+    .slice(0, 12);
 
   return {
     movieOfTheDay: movieSpot,

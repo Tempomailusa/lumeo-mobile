@@ -262,9 +262,9 @@ private class Api33LiquidGlassRenderer : GlassBackdropRenderer {
     ) {
         if (!canvas.isHardwareAccelerated) return
 
-        // Downsample backdrop capture/filter to 0.5x so Blur + AGSL lens process 75% fewer pixels,
-        // while the crisp rim highlight and View tint still render at native 1.0x resolution.
-        val captureScale = if (adaptiveTier >= 2) 0.35f else 0.5f
+        // Downsample backdrop to 0.35x during active scroll (88% fewer shader pixels than 1x)
+        // and settle cleanly at 0.5x + crisp 1.0x highlight rim when idle.
+        val captureScale = if (activeScroll || adaptiveTier >= 2) 0.35f else 0.5f
         val captureW = max(1, (width * captureScale).toInt())
         val captureH = max(1, (height * captureScale).toInt())
         val sizeChanged = width != lastW || height != lastH || captureW != lastCaptureW || captureH != lastCaptureH
@@ -293,9 +293,10 @@ private class Api33LiquidGlassRenderer : GlassBackdropRenderer {
             else -> 0f
         }
         val effectiveBlur = rawBlur * scaleX
-        // Keep 7-tap chromatic dispersion for settled frames; use 1-tap refraction while moving.
+        // Keep 7-tap chromatic dispersion and AGSL lens refraction for settled / slow frames;
+        // use hardware blur only during high-speed scroll so 60/120fps fling never stalls RenderThread.
         val useDispersion = dispersion && adaptiveTier == 0 && !activeScroll
-        val useRefraction = adaptiveTier <= 1
+        val useRefraction = !activeScroll && adaptiveTier <= 1
 
         val paramsChanged =
             sizeChanged ||
@@ -698,7 +699,6 @@ class KyantLiquidGlassView(context: Context) : FrameLayout(context) {
         val vto = source.viewTreeObserver
         if (vto.isAlive) {
             vto.addOnScrollChangedListener(scrollChangedListener)
-            vto.addOnGlobalLayoutListener(globalLayoutListener)
             listenersAttached = true
         }
     }
@@ -708,7 +708,6 @@ class KyantLiquidGlassView(context: Context) : FrameLayout(context) {
         val vto = cachedSourceView?.viewTreeObserver ?: viewTreeObserver
         if (vto.isAlive) {
             vto.removeOnScrollChangedListener(scrollChangedListener)
-            vto.removeOnGlobalLayoutListener(globalLayoutListener)
         }
         listenersAttached = false
     }
@@ -773,8 +772,7 @@ class KyantLiquidGlassView(context: Context) : FrameLayout(context) {
             val activeScroll = (nowMs - lastScrollAtMs) < 110L
             frameCounter++
             val minCaptureGapMs = when {
-                adaptiveTier >= 2 -> 34L
-                activeScroll -> 22L
+                adaptiveTier >= 2 || activeScroll -> 33L
                 else -> 0L
             }
             val shouldRecapture =

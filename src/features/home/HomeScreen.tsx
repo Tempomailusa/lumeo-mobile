@@ -217,6 +217,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const loadedProviderRef = useRef<string>(
     initialCachedHome && Object.keys(initialCachedHome.rows).length > 0 ? activeProviderValue : '',
   );
+  const currentProviderRef = useRef<string>(activeProviderValue);
+  currentProviderRef.current = activeProviderValue;
   const checkForAppUpdates = useAppUpdateStore(s => s.checkForUpdates);
 
   useEffect(() => {
@@ -244,27 +246,33 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   const loadProviderHome = useCallback(
     async (forceReload = false) => {
-      if (!activeProviderValue) {
+      const targetProvider = activeProviderValue;
+      if (!targetProvider) {
         loadedProviderRef.current = '';
         setCatalogs([]);
         setRows({});
         setLoadingRows(false);
         return;
       }
-      const cached = getCachedProviderHome(activeProviderValue);
+      const providerSwitched = loadedProviderRef.current !== targetProvider;
+      const cached = getCachedProviderHome(targetProvider);
       if (cached && cached.catalogs.length > 0 && Object.keys(cached.rows).length > 0) {
-        setCatalogs(prev => (prev.length > 0 ? prev : cached.catalogs));
-        setRows(prev => (Object.keys(prev).length > 0 ? prev : cached.rows));
+        setCatalogs(prev => (providerSwitched || prev.length === 0 ? cached.catalogs : prev));
+        setRows(prev => (providerSwitched || Object.keys(prev).length === 0 ? cached.rows : prev));
         if (!forceReload && Date.now() - cached.updatedAt < 45 * 1000) {
-          loadedProviderRef.current = activeProviderValue;
+          loadedProviderRef.current = targetProvider;
           setLoadingRows(false);
           return;
         }
+      } else if (providerSwitched) {
+        setCatalogs([]);
+        setRows({});
       }
-      if (!forceReload && loadedProviderRef.current === activeProviderValue && catalogs.length > 0) {
+
+      if (!forceReload && !providerSwitched && loadedProviderRef.current === targetProvider && catalogs.length > 0) {
         return;
       }
-      loadedProviderRef.current = activeProviderValue;
+      loadedProviderRef.current = targetProvider;
       const hasAnyRows = Boolean(cached && Object.keys(cached.rows).length > 0);
       if (!hasAnyRows) {
         setLoadingRows(true);
@@ -274,41 +282,49 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         let flushTimer: ReturnType<typeof setTimeout> | null = null;
         const flushBatch = () => {
           flushTimer = null;
+          if (currentProviderRef.current !== targetProvider) return;
           const entries = Object.entries(pendingBatch);
           if (entries.length === 0) return;
           for (const [k] of entries) delete pendingBatch[k];
           setRows(prev => {
+            if (currentProviderRef.current !== targetProvider) return prev;
             const next = {...prev};
             for (const [k, v] of entries) next[k] = v;
             return next;
           });
         };
 
-        const res = await prefetchProviderHome(activeProviderValue, {
+        const res = await prefetchProviderHome(targetProvider, {
           force: forceReload,
           onCatalogLoaded: nextCat => {
-            setCatalogs(nextCat);
+            if (currentProviderRef.current === targetProvider) {
+              setCatalogs(nextCat);
+            }
           },
           onRowLoaded: (filterKey, posts) => {
+            if (currentProviderRef.current !== targetProvider) return;
             pendingBatch[filterKey] = posts;
             if (!flushTimer) {
-              flushTimer = setTimeout(flushBatch, 75);
+              flushTimer = setTimeout(flushBatch, 35);
             }
           },
         });
         if (flushTimer) clearTimeout(flushTimer);
+        if (currentProviderRef.current !== targetProvider) return;
         flushBatch();
         if (res && res.catalogs.length > 0) {
           setCatalogs(res.catalogs);
-          setRows(prev => ({...prev, ...res.rows}));
+          setRows(prev => (providerSwitched ? res.rows : {...prev, ...res.rows}));
         }
       } catch {
-        if (!hasAnyRows) {
+        if (!hasAnyRows && currentProviderRef.current === targetProvider) {
           loadedProviderRef.current = '';
           setCatalogs([]);
         }
       } finally {
-        setLoadingRows(false);
+        if (currentProviderRef.current === targetProvider) {
+          setLoadingRows(false);
+        }
       }
     },
     [activeProviderValue, catalogs.length],
@@ -318,12 +334,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     void loadDiscovery();
   }, [loadDiscovery]);
 
-  // Reload whenever activeProvider changes OR installed count changes
+  // Reload cleanly whenever activeProvider changes OR installed count changes
   useEffect(() => {
+    setChip('All');
+    useHomeBackdropStore.getState().setHeroUri(undefined);
     if (activeProviderValue && loadedProviderRef.current !== activeProviderValue) {
       const cached = getCachedProviderHome(activeProviderValue);
       setCatalogs(cached?.catalogs || []);
       setRows(cached?.rows || {});
+      if (!cached || Object.keys(cached.rows).length === 0) {
+        setLoadingRows(true);
+      }
     }
     void loadProviderHome(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps

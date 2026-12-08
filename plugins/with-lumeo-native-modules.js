@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const {
   withDangerousMod,
+  withMainActivity,
   withMainApplication,
   withAppBuildGradle,
   withAndroidManifest,
@@ -117,6 +118,25 @@ function withCustomNativeModules(config) {
     }
 
     cfg.modResults.contents = currentContents;
+    return cfg;
+  });
+
+  // 2b. Preserve native AnimatedSplashHandoff hook inside MainActivity on prebuild
+  config = withMainActivity(config, cfg => {
+    let contents = cfg.modResults.contents;
+    if (contents.includes('RNBootSplash.init') && !contents.includes('AnimatedSplashHandoff.install')) {
+      contents = contents.replace(
+        /RNBootSplash\.init\(this,\s*R\.style\.BootTheme\)/,
+        'if (!AnimatedSplashHandoff.install(this, R.style.BootTheme)) {\n      RNBootSplash.init(this, R.style.BootTheme)\n    }',
+      );
+    }
+    if (!contents.includes('AnimatedSplashHandoff.onEnterAnimationComplete')) {
+      contents = contents.replace(
+        /override fun getMainComponentName\(\)/,
+        'override fun onEnterAnimationComplete() {\n    super.onEnterAnimationComplete()\n    AnimatedSplashHandoff.onEnterAnimationComplete(this)\n  }\n\n  override fun getMainComponentName()',
+      );
+    }
+    cfg.modResults.contents = contents;
     return cfg;
   });
 

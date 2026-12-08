@@ -275,6 +275,8 @@ export const VegaGestures: React.FC<VegaGesturesProps> = ({
 
   const screenWidth = useMemo(() => Dimensions.get('window').width, []);
   const gestureWidth = useSharedValue(0);
+  const gestureHeight = useSharedValue(0);
+  const panStartSafe = useSharedValue(true);
 
   // Sync SharedValues populated once on mount — zero async race inside Pan handlers
   const volumeValue = useSharedValue(0.5);
@@ -330,13 +332,15 @@ export const VegaGestures: React.FC<VegaGesturesProps> = ({
   const handleTouchDown = useCallback(
     (x: number, y: number) => {
       if (disableAll || !enable2xHold || showControls) return;
+      const h = gestureHeight.value;
+      if (y < 56 || (h > 0 && y > h - 48)) return;
       cancel2x();
       touchStartPosRef.current = {x, y};
       longPressTimeoutRef.current = setTimeout(() => {
         start2x();
       }, 420);
     },
-    [disableAll, enable2xHold, showControls, cancel2x, start2x],
+    [disableAll, enable2xHold, showControls, gestureHeight, cancel2x, start2x],
   );
 
   const handleTouchMove = useCallback(
@@ -561,7 +565,16 @@ export const VegaGestures: React.FC<VegaGesturesProps> = ({
           isPanActive.value = false;
           is2xActiveShared.value = false;
           if (event.allTouches && event.allTouches.length > 0) {
-            runOnJS(handleTouchDown)(event.allTouches[0].x, event.allTouches[0].y);
+            const tx = event.allTouches[0].x;
+            const ty = event.allTouches[0].y;
+            const gh = gestureHeight.value;
+            // Deadzone around top status bar pull-down & bottom system gesture bar
+            panStartSafe.value = !(ty < 56 || (gh > 0 && ty > gh - 48));
+            if (panStartSafe.value) {
+              runOnJS(handleTouchDown)(tx, ty);
+            }
+          } else {
+            panStartSafe.value = true;
           }
         })
         .onTouchesMove(event => {
@@ -580,7 +593,12 @@ export const VegaGestures: React.FC<VegaGesturesProps> = ({
         })
         .onStart(event => {
           'worklet';
-          if (disableSwipe || is2xActiveShared.value) {
+          const gh = gestureHeight.value;
+          const outOfSafeZone =
+            !panStartSafe.value ||
+            event.y < 56 ||
+            (gh > 0 && event.y > gh - 48);
+          if (disableSwipe || is2xActiveShared.value || outOfSafeZone) {
             activeSwipeSide.value = 'none';
             return;
           }
@@ -620,13 +638,15 @@ export const VegaGestures: React.FC<VegaGesturesProps> = ({
           runOnJS(cancel2x)();
           runOnJS(hideSideOverlays)();
         }),
-    [
-      disableAll,
-      disableSwipe,
-      screenWidth,
-      gestureWidth,
-      isPanActive,
-      is2xActiveShared,
+      [
+        disableAll,
+        disableSwipe,
+        screenWidth,
+        gestureWidth,
+        gestureHeight,
+        panStartSafe,
+        isPanActive,
+        is2xActiveShared,
       activeSwipeSide,
       startBrightness,
       brightnessValue,
@@ -689,8 +709,9 @@ export const VegaGestures: React.FC<VegaGesturesProps> = ({
   const handleLayout = useCallback(
     (e: LayoutChangeEvent) => {
       gestureWidth.value = e.nativeEvent.layout.width;
+      gestureHeight.value = e.nativeEvent.layout.height;
     },
-    [gestureWidth],
+    [gestureWidth, gestureHeight],
   );
 
   return (

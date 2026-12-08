@@ -34,7 +34,7 @@ export function RadioPickerSheet<T extends string | number>({
   const theme = useLumeoTheme();
 
   return (
-    <GlassSheet visible={visible} onClose={onClose} title={title} subtitle={subtitle}>
+    <GlassSheet visible={visible} onClose={onClose} title={title} subtitle={subtitle} variant="popup">
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}

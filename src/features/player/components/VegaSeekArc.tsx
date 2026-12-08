@@ -163,8 +163,20 @@ const VegaSeekButton: React.FC<{
       <Pressable
         disabled={!visible}
         onPress={handlePress}
-        hitSlop={16}
-        style={{padding: 12, alignItems: 'center', justifyContent: 'center'}}>
+        hitSlop={14}
+        style={({pressed}) => [
+          {
+            width: Math.max(48, size + 16),
+            height: Math.max(48, size + 16),
+            borderRadius: 999,
+            backgroundColor: 'rgba(255,255,255,0.14)',
+            borderWidth: 1,
+            borderColor: 'rgba(255,255,255,0.28)',
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          pressed && {transform: [{scale: 0.91}], backgroundColor: 'rgba(255,255,255,0.24)'},
+        ]}>
         <View style={{width: size, height, alignItems: 'center', justifyContent: 'center'}}>
           <Animated.View style={iconStyle}>
             <SeekArcIcon size={size} color={color} isForward={isForward} />
@@ -187,8 +199,9 @@ const VegaSeekButton: React.FC<{
               numberOfLines={1}
               style={{
                 color,
-                fontSize: size * 0.29,
-                fontWeight: '600',
+                fontSize: Math.max(10.5, size * 0.29),
+                fontWeight: '700',
+                fontVariant: ['tabular-nums'],
                 includeFontPadding: false,
                 textAlign: 'center',
               }}>
@@ -218,7 +231,7 @@ export const VegaSeekControls: React.FC<{
   showControls,
   skipFeedbackLeft,
   skipFeedbackRight,
-  size = 54,
+  size = 34,
 }) => (
   <View
     pointerEvents={showControls ? 'box-none' : 'none'}
@@ -230,8 +243,8 @@ export const VegaSeekControls: React.FC<{
       right: 0,
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-evenly',
-      paddingHorizontal: 36,
+      justifyContent: 'center',
+      gap: 44,
       zIndex: 28,
     }}>
     <VegaSeekButton
@@ -243,8 +256,8 @@ export const VegaSeekControls: React.FC<{
       skipTime={skipFeedbackLeft}
       visible={showControls || skipFeedbackLeft > 0}
     />
-    {/* Spacer matching center PlayPause hit area so seek arcs sit balanced like Vega */}
-    <View style={{width: 112}} pointerEvents="none" />
+    {/* Spacer matching compact 62px Liquid Glass Play/Pause center disc */}
+    <View style={{width: 66}} pointerEvents="none" />
     <VegaSeekButton
       direction="forward"
       seekSeconds={seekSeconds}
