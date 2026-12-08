@@ -1,5 +1,6 @@
 import React from 'react';
-import {Pressable, ScrollView, Text, View} from 'react-native';
+import {Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle} from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import {
   AlertTriangle,
   Check,
@@ -11,6 +12,116 @@ import {
 } from 'lucide-react-native';
 import type {PlaybackErrorDetails} from '../../../engine/player/playbackErrorRetry';
 import type {Stream} from '../../../engine/providers/types';
+
+/**
+ * Translucent Apple Liquid Glass surface tuned for video overlays:
+ * multi-stop diagonal specular sheen + top edge highlight + crisp border at 60fps.
+ */
+export const PlayerGlassSurface: React.FC<{
+  children?: React.ReactNode;
+  radius: number;
+  baseBg?: string;
+  borderColor?: string;
+  style?: StyleProp<ViewStyle>;
+}> = ({
+  children,
+  radius,
+  baseBg = 'rgba(20, 22, 28, 0.36)',
+  borderColor = 'rgba(255, 255, 255, 0.32)',
+  style,
+}) => (
+  <View
+    style={[
+      {
+        borderRadius: radius,
+        backgroundColor: baseBg,
+        borderWidth: 1,
+        borderColor,
+        overflow: 'hidden',
+        shadowColor: '#000',
+        shadowOffset: {width: 0, height: 6},
+        shadowOpacity: 0.36,
+        shadowRadius: 14,
+      },
+      style,
+    ]}>
+    <LinearGradient
+      pointerEvents="none"
+      colors={['rgba(255,255,255,0.28)', 'rgba(255,255,255,0.06)', 'rgba(255,255,255,0.14)']}
+      locations={[0, 0.42, 1]}
+      start={{x: 0.05, y: 0}}
+      end={{x: 0.92, y: 1}}
+      style={StyleSheet.absoluteFill}
+    />
+    <View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        top: 0,
+        left: radius * 0.35,
+        right: radius * 0.35,
+        height: 1,
+        backgroundColor: 'rgba(255,255,255,0.48)',
+      }}
+    />
+    {children}
+  </View>
+);
+
+export const PlayerSheetRow: React.FC<{
+  title: string;
+  subtitle?: string;
+  selected?: boolean;
+  failed?: boolean;
+  onPress: () => void;
+}> = ({title, subtitle, selected = false, failed = false, onPress}) => (
+  <Pressable
+    onPress={onPress}
+    style={({pressed}) => [
+      {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 14,
+        paddingVertical: 11,
+        borderRadius: 18,
+        backgroundColor: selected ? 'rgba(255,255,255,0.20)' : 'rgba(255,255,255,0.08)',
+        borderWidth: 1,
+        borderColor: selected ? 'rgba(255,255,255,0.75)' : 'transparent',
+        gap: 10,
+      },
+      pressed && {transform: [{scale: 0.97}], backgroundColor: 'rgba(255,255,255,0.22)'},
+    ]}>
+    <View style={{flex: 1}}>
+      <Text numberOfLines={1} style={{color: '#FFFFFF', fontSize: 14, fontWeight: '600'}}>
+        {title}
+      </Text>
+      {subtitle ? (
+        <Text
+          numberOfLines={1}
+          style={{
+            color: failed ? '#F87171' : 'rgba(255,255,255,0.66)',
+            fontSize: 11.5,
+            marginTop: 1,
+          }}>
+          {subtitle}
+        </Text>
+      ) : null}
+    </View>
+    {selected ? (
+      <View
+        style={{
+          width: 22,
+          height: 22,
+          borderRadius: 11,
+          backgroundColor: '#FFFFFF',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}>
+        <Check size={13} strokeWidth={3} color="#111111" />
+      </View>
+    ) : null}
+  </Pressable>
+);
 
 export interface BottomBarItem {
   id: string;
@@ -36,7 +147,7 @@ export const VegaBottomControlBar: React.FC<{items: BottomBarItem[]; accentColor
         minWidth: '100%',
         alignItems: 'center',
         justifyContent: visible.length <= 1 ? 'center' : 'space-between',
-        paddingTop: 2,
+        paddingTop: 1,
         gap: 4,
       }}>
       {visible.map(({id, label, active, onPress, Icon}) => (
@@ -45,28 +156,24 @@ export const VegaBottomControlBar: React.FC<{items: BottomBarItem[]; accentColor
           onPress={onPress}
           style={({pressed}) => [
             {
-              height: 40,
+              height: 36,
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: 6,
-              paddingHorizontal: 13,
-              borderRadius: 20,
-              backgroundColor: active
-                ? 'rgba(255, 255, 255, 0.22)'
-                : 'transparent',
-              borderWidth: active ? 1 : 0,
-              borderColor: 'rgba(255, 255, 255, 0.34)',
+              gap: 7,
+              paddingHorizontal: 12,
+              borderRadius: 18,
+              backgroundColor: active ? 'rgba(255, 255, 255, 0.20)' : 'transparent',
             },
-            pressed && {backgroundColor: 'rgba(255, 255, 255, 0.24)', transform: [{scale: 0.95}]},
+            pressed && {backgroundColor: 'rgba(255, 255, 255, 0.24)', transform: [{scale: 0.94}]},
           ]}>
-          <Icon size={18} color={active ? '#FFFFFF' : 'rgba(255,255,255,0.92)'} />
+          <Icon size={18} color="#FFFFFF" />
           <Text
             numberOfLines={1}
             style={{
               color: '#FFFFFF',
               fontSize: 13,
-              fontWeight: active ? '700' : '600',
+              fontWeight: active ? '600' : '500',
               fontVariant: ['tabular-nums'],
             }}>
             {label}
@@ -270,7 +377,6 @@ export const VegaSourceColumns: React.FC<{
   failedServers,
   videoTracks,
   selectedVideoIdx,
-  accentColor,
   onSelectServer,
   onSelectVideoTrack,
   onPickLocalFile,
@@ -278,10 +384,10 @@ export const VegaSourceColumns: React.FC<{
   <View style={{flexDirection: 'row', gap: 12, flex: 1}}>
     {/* Left column: Servers */}
     <View style={{flex: 1}}>
-      <Text style={{color: '#FFF', fontSize: 15, fontWeight: '800', textAlign: 'center', marginBottom: 8}}>
-        Servers ({streams.length})
+      <Text style={{color: '#FFF', fontSize: 14.5, fontWeight: '700', textAlign: 'center', marginBottom: 8}}>
+        Server ({streams.length})
       </Text>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{gap: 8, paddingBottom: 14}}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{gap: 7, paddingBottom: 14}}>
         {streams.length === 0 ? (
           <Text style={{color: 'rgba(255,255,255,0.55)', fontSize: 12.5, textAlign: 'center', paddingVertical: 16}}>
             No servers available
@@ -290,107 +396,72 @@ export const VegaSourceColumns: React.FC<{
           streams.map((s, idx) => {
             const active = idx === selectedSrv;
             const failed = failedServers.has(idx);
+            const subtitle = [s.quality, s.type?.toUpperCase(), failed ? 'Failed' : '']
+              .filter(Boolean)
+              .join(' · ') || 'Auto';
             return (
-              <Pressable
+              <PlayerSheetRow
                 key={`${s.server}_${idx}`}
+                title={s.server || `Server ${idx + 1}`}
+                subtitle={subtitle}
+                selected={active}
+                failed={failed}
                 onPress={() => onSelectServer(idx)}
-                style={{
-                  padding: 12,
-                  borderRadius: 14,
-                  backgroundColor: active ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)',
-                  borderWidth: 1,
-                  borderColor: active ? accentColor : 'rgba(255,255,255,0.1)',
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                }}>
-                <View style={{flex: 1, paddingRight: 8}}>
-                  <Text numberOfLines={1} style={{color: '#FFF', fontWeight: '700', fontSize: 13.5}}>
-                    {s.server || `Server ${idx + 1}`}
-                  </Text>
-                  <Text numberOfLines={1} style={{color: failed ? '#F87171' : 'rgba(255,255,255,0.6)', fontSize: 11.5}}>
-                    {[s.quality, s.type?.toUpperCase(), failed ? 'Failed' : '']
-                      .filter(Boolean)
-                      .join(' · ') || 'Auto'}
-                  </Text>
-                </View>
-                {active ? <Check size={16} color={accentColor} /> : null}
-              </Pressable>
+              />
             );
           })
         )}
         <Pressable
           onPress={onPickLocalFile}
-          style={{
-            padding: 12,
-            borderRadius: 14,
-            backgroundColor: 'rgba(255,255,255,0.08)',
-            borderWidth: 1,
-            borderColor: 'rgba(255,255,255,0.14)',
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 8,
-          }}>
+          style={({pressed}) => [
+            {
+              paddingHorizontal: 14,
+              paddingVertical: 11,
+              borderRadius: 18,
+              backgroundColor: 'rgba(255,255,255,0.08)',
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 9,
+            },
+            pressed && {transform: [{scale: 0.97}], backgroundColor: 'rgba(255,255,255,0.20)'},
+          ]}>
           <ListVideo size={16} color="#FFF" />
-          <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13}}>Play local video file...</Text>
+          <View style={{flex: 1}}>
+            <Text numberOfLines={1} style={{color: '#FFF', fontWeight: '600', fontSize: 13.5}}>
+              Local video
+            </Text>
+            <Text numberOfLines={1} style={{color: 'rgba(255,255,255,0.62)', fontSize: 11.5}}>
+              Choose a file from this device
+            </Text>
+          </View>
         </Pressable>
       </ScrollView>
     </View>
 
     {/* Right column: Adaptive Video Quality */}
     <View style={{flex: 1}}>
-      <Text style={{color: '#FFF', fontSize: 15, fontWeight: '800', textAlign: 'center', marginBottom: 8}}>
+      <Text style={{color: '#FFF', fontSize: 14.5, fontWeight: '700', textAlign: 'center', marginBottom: 8}}>
         Quality
       </Text>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{gap: 8, paddingBottom: 14}}>
-        <Pressable
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{gap: 7, paddingBottom: 14}}>
+        <PlayerSheetRow
+          title="Auto (Adaptive)"
+          subtitle="Adjusts to network speed"
+          selected={selectedVideoIdx === 'auto'}
           onPress={() => onSelectVideoTrack('auto')}
-          style={{
-            padding: 12,
-            borderRadius: 14,
-            backgroundColor: selectedVideoIdx === 'auto' ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)',
-            borderWidth: 1,
-            borderColor: selectedVideoIdx === 'auto' ? accentColor : 'rgba(255,255,255,0.1)',
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}>
-          <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13.5}}>Auto (Adaptive)</Text>
-          {selectedVideoIdx === 'auto' ? <Check size={16} color={accentColor} /> : null}
-        </Pressable>
+        />
         {videoTracks
           .map((v, idx) => ({v, idx}))
           .sort((a, b) => (b.v.height || 0) - (a.v.height || 0))
-          .map(({v, idx}) => {
-            const active = selectedVideoIdx === idx;
-            return (
-              <Pressable
-                key={`${v.width}_${v.height}_${idx}`}
-                onPress={() => onSelectVideoTrack(idx)}
-                style={{
-                  padding: 12,
-                  borderRadius: 14,
-                  backgroundColor: active ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)',
-                  borderWidth: 1,
-                  borderColor: active ? accentColor : 'rgba(255,255,255,0.1)',
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                }}>
-                <View>
-                  <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13.5}}>
-                    {v.height ? `${v.height}p` : `Track ${idx + 1}`}
-                  </Text>
-                  {v.bitrate ? (
-                    <Text style={{color: 'rgba(255,255,255,0.58)', fontSize: 11}}>
-                      {(v.bitrate / 1000000).toFixed(1)} Mbps
-                    </Text>
-                  ) : null}
-                </View>
-                {active ? <Check size={16} color={accentColor} /> : null}
-              </Pressable>
-            );
-          })}
+          .map(({v, idx}) => (
+            <PlayerSheetRow
+              key={`${v.width}_${v.height}_${idx}`}
+              title={v.height ? `${v.height}p` : `Track ${idx + 1}`}
+              subtitle={v.bitrate ? `${(v.bitrate / 1000000).toFixed(1)} Mbps` : undefined}
+              selected={selectedVideoIdx === idx}
+              onPress={() => onSelectVideoTrack(idx)}
+            />
+          ))}
       </ScrollView>
     </View>
   </View>

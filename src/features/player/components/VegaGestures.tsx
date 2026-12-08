@@ -70,7 +70,7 @@ const Ripple = React.memo(
               right: isLeft ? undefined : '-48%',
               width: '90%',
               height: '140%',
-              backgroundColor: '#000000',
+              backgroundColor: 'rgba(255, 255, 255, 0.24)',
               borderRadius: 9999,
             },
             rippleStyle,

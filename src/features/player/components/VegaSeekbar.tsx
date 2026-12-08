@@ -53,6 +53,8 @@ export const VegaSeekbar: React.FC<VegaSeekbarProps> = ({
   const bufferedRatio = duration > 0 ? Math.max(0, Math.min(1, buffered / duration)) : 0;
   const thumbX = trackWidth > 0 ? ratio * trackWidth : 0;
   const previewLeft = Math.max(0, Math.min(Math.max(0, trackWidth - PREVIEW_W), thumbX - PREVIEW_W / 2));
+  const pillWidth = 84;
+  const pillLeft = Math.max(0, Math.min(Math.max(0, trackWidth - pillWidth), thumbX - pillWidth / 2));
 
   const beginScrub = (x: number) => {
     const w = Math.max(1, trackWidthRef.current);
@@ -113,11 +115,11 @@ export const VegaSeekbar: React.FC<VegaSeekbarProps> = ({
   const delta = scrubSec !== null ? Math.round(scrubSec - scrubStartRef.current) : 0;
 
   return (
-    <View style={{flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 4}}>
+    <View style={{flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 2}}>
       <Text
         allowFontScaling={false}
         style={{
-          color: 'rgba(255,255,255,0.78)',
+          color: 'rgba(255,255,255,0.68)',
           fontSize: 12.5,
           fontWeight: '600',
           fontVariant: ['tabular-nums'],
@@ -128,42 +130,62 @@ export const VegaSeekbar: React.FC<VegaSeekbarProps> = ({
 
       <View style={{flex: 1, position: 'relative'}} onLayout={handleTrackLayout}>
         {scrubSec !== null && trackWidth > 0 ? (
-          <View
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              bottom: 30,
-              left: previewLeft,
-              width: PREVIEW_W,
-              height: PREVIEW_H,
-              borderRadius: 12,
-              borderWidth: 1,
-              borderColor: 'rgba(255,255,255,0.34)',
-              backgroundColor: 'rgba(18,20,26,0.92)',
-              overflow: 'hidden',
-              zIndex: 40,
-            }}>
-            {thumbUri ? (
-              <Image source={{uri: thumbUri}} style={{width: '100%', height: '100%'}} resizeMode="cover" />
-            ) : (
-              <View style={{width: '100%', height: '100%', backgroundColor: 'rgba(28,30,38,0.95)'}} />
-            )}
+          thumbUri ? (
             <View
+              pointerEvents="none"
               style={{
                 position: 'absolute',
-                right: 6,
-                bottom: 5,
-                paddingHorizontal: 7,
-                paddingVertical: 3,
-                borderRadius: 8,
-                backgroundColor: 'rgba(0,0,0,0.78)',
+                bottom: 30,
+                left: previewLeft,
+                width: PREVIEW_W,
+                height: PREVIEW_H,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: 'rgba(255,255,255,0.34)',
+                backgroundColor: 'rgba(18,20,26,0.92)',
+                overflow: 'hidden',
+                zIndex: 40,
               }}>
-              <Text style={{color: '#FFFFFF', fontSize: 11, fontWeight: '700', fontVariant: ['tabular-nums']}}>
+              <Image source={{uri: thumbUri}} style={{width: '100%', height: '100%'}} resizeMode="cover" />
+              <View
+                style={{
+                  position: 'absolute',
+                  right: 6,
+                  bottom: 5,
+                  paddingHorizontal: 7,
+                  paddingVertical: 3,
+                  borderRadius: 8,
+                  backgroundColor: 'rgba(0,0,0,0.78)',
+                }}>
+                <Text style={{color: '#FFFFFF', fontSize: 11, fontWeight: '700', fontVariant: ['tabular-nums']}}>
+                  {fmtSec(scrubSec)}
+                  {Math.abs(delta) >= 1 ? ` (${delta > 0 ? '+' : '-'}${fmtSec(Math.abs(delta))})` : ''}
+                </Text>
+              </View>
+            </View>
+          ) : (
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                bottom: 30,
+                left: pillLeft,
+                minWidth: pillWidth,
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: 'rgba(255,255,255,0.34)',
+                backgroundColor: 'rgba(24,26,34,0.86)',
+                alignItems: 'center',
+                zIndex: 40,
+              }}>
+              <Text style={{color: '#FFFFFF', fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums']}}>
                 {fmtSec(scrubSec)}
                 {Math.abs(delta) >= 1 ? ` (${delta > 0 ? '+' : '-'}${fmtSec(Math.abs(delta))})` : ''}
               </Text>
             </View>
-          </View>
+          )
         ) : null}
 
         <GestureDetector gesture={pan}>
@@ -175,11 +197,11 @@ export const VegaSeekbar: React.FC<VegaSeekbarProps> = ({
                 onScrubEnd(sec);
               }
             }}
-            style={{height: 32, justifyContent: 'center'}}>
+            style={{height: 28, justifyContent: 'center'}}>
             <View
               pointerEvents="none"
               style={{
-                height: scrubSec !== null ? 10 : 7,
+                height: scrubSec !== null ? 9 : 6,
                 borderRadius: 5,
                 backgroundColor: 'rgba(255,255,255,0.22)',
                 overflow: 'hidden',
@@ -191,7 +213,7 @@ export const VegaSeekbar: React.FC<VegaSeekbarProps> = ({
                   top: 0,
                   bottom: 0,
                   width: `${bufferedRatio * 100}%`,
-                  backgroundColor: 'rgba(255,255,255,0.28)',
+                  backgroundColor: 'rgba(255,255,255,0.30)',
                 }}
               />
               <View
@@ -237,14 +259,14 @@ export const VegaSeekbar: React.FC<VegaSeekbarProps> = ({
               style={{
                 position: 'absolute',
                 left: thumbX,
-                marginLeft: scrubSec !== null ? -10 : -8,
-                width: scrubSec !== null ? 20 : 16,
-                height: scrubSec !== null ? 20 : 16,
+                marginLeft: scrubSec !== null ? -10 : -7.5,
+                width: scrubSec !== null ? 20 : 15,
+                height: scrubSec !== null ? 20 : 15,
                 borderRadius: 10,
                 backgroundColor: '#FFFFFF',
                 shadowColor: '#000',
-                shadowOpacity: 0.4,
-                shadowRadius: 4,
+                shadowOpacity: 0.45,
+                shadowRadius: 5,
               }}
             />
           </Pressable>
@@ -255,7 +277,7 @@ export const VegaSeekbar: React.FC<VegaSeekbarProps> = ({
         <Text
           allowFontScaling={false}
           style={{
-            color: 'rgba(255,255,255,0.78)',
+            color: 'rgba(255,255,255,0.68)',
             fontSize: 12.5,
             fontWeight: '600',
             fontVariant: ['tabular-nums'],

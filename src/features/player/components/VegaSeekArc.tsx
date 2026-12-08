@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {Pressable, Text, View} from 'react-native';
+import {Pressable, StyleSheet, Text, View} from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -166,17 +167,30 @@ const VegaSeekButton: React.FC<{
         hitSlop={14}
         style={({pressed}) => [
           {
-            width: Math.max(60, size + 20),
-            height: Math.max(60, size + 20),
-            borderRadius: 999,
-            backgroundColor: 'rgba(255,255,255,0.14)',
+            width: 62,
+            height: 62,
+            borderRadius: 31,
+            backgroundColor: 'rgba(20, 22, 28, 0.36)',
             borderWidth: 1,
-            borderColor: 'rgba(255,255,255,0.28)',
+            borderColor: 'rgba(255,255,255,0.32)',
             alignItems: 'center',
             justifyContent: 'center',
+            overflow: 'hidden',
+            shadowColor: '#000',
+            shadowOffset: {width: 0, height: 6},
+            shadowOpacity: 0.36,
+            shadowRadius: 14,
           },
-          pressed && {transform: [{scale: 0.91}], backgroundColor: 'rgba(255,255,255,0.24)'},
+          pressed && {transform: [{scale: 0.92}], backgroundColor: 'rgba(255,255,255,0.22)'},
         ]}>
+        <LinearGradient
+          pointerEvents="none"
+          colors={['rgba(255,255,255,0.28)', 'rgba(255,255,255,0.06)', 'rgba(255,255,255,0.14)']}
+          locations={[0, 0.42, 1]}
+          start={{x: 0.05, y: 0}}
+          end={{x: 0.92, y: 1}}
+          style={StyleSheet.absoluteFill}
+        />
         <View style={{width: size, height, alignItems: 'center', justifyContent: 'center'}}>
           <Animated.View style={iconStyle}>
             <SeekArcIcon size={size} color={color} isForward={isForward} />
@@ -199,7 +213,7 @@ const VegaSeekButton: React.FC<{
               numberOfLines={1}
               style={{
                 color,
-                fontSize: Math.max(13, size * 0.34),
+                fontSize: Math.max(13, size * 0.36),
                 fontWeight: '700',
                 fontVariant: ['tabular-nums'],
                 includeFontPadding: false,
@@ -231,7 +245,7 @@ export const VegaSeekControls: React.FC<{
   showControls,
   skipFeedbackLeft,
   skipFeedbackRight,
-  size = 40,
+  size = 36,
 }) => (
   <View
     pointerEvents={showControls ? 'box-none' : 'none'}
@@ -241,6 +255,7 @@ export const VegaSeekControls: React.FC<{
       bottom: 0,
       left: 0,
       right: 0,
+      paddingBottom: 24,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
