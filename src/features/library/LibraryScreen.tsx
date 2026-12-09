@@ -1,6 +1,5 @@
 import React, {useEffect, useState} from 'react';
 import {
-  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -10,6 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import {Image} from 'expo-image';
 import Animated, {Easing, FadeIn, FadeInDown} from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Bookmark, Clock, Pin, Plus, Trash2, X} from 'lucide-react-native';
@@ -169,7 +169,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                     opacity: 0.72,
                   }}>
                   {stackPosters[1] ? (
-                    <Image source={{uri: stackPosters[1]}} style={{width: '100%', height: '100%', opacity: 0.72}} resizeMode="cover" />
+                    <Image source={{uri: stackPosters[1]}} contentFit="cover" cachePolicy="memory-disk" style={{width: '100%', height: '100%', opacity: 0.72}} />
                   ) : null}
                 </View>
                 <View
@@ -188,7 +188,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                     opacity: 0.72,
                   }}>
                   {stackPosters[2] ? (
-                    <Image source={{uri: stackPosters[2]}} style={{width: '100%', height: '100%', opacity: 0.72}} resizeMode="cover" />
+                    <Image source={{uri: stackPosters[2]}} contentFit="cover" cachePolicy="memory-disk" style={{width: '100%', height: '100%', opacity: 0.72}} />
                   ) : null}
                 </View>
                 <View
@@ -205,7 +205,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                     zIndex: 2,
                   }}>
                   {stackPosters[0] ? (
-                    <Image source={{uri: stackPosters[0]}} style={{width: '100%', height: '100%', opacity: 0.88}} resizeMode="cover" />
+                    <Image source={{uri: stackPosters[0]}} contentFit="cover" cachePolicy="memory-disk" style={{width: '100%', height: '100%', opacity: 0.88}} />
                   ) : null}
                 </View>
                 <View
@@ -334,7 +334,14 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
                     }>
                     <GlassSurface radius={20} style={{flexDirection: 'row', alignItems: 'center', padding: 10, gap: 12}}>
                       {h.poster ? (
-                        <Image source={{uri: h.poster}} resizeMethod="resize" fadeDuration={0} style={{width: 48, height: 68, borderRadius: 12}} />
+                        <Image
+                          source={{uri: h.poster}}
+                          recyclingKey={h.poster}
+                          contentFit="cover"
+                          cachePolicy="memory-disk"
+                          transition={0}
+                          style={{width: 48, height: 68, borderRadius: 12}}
+                        />
                       ) : null}
                       <View style={{flex: 1}}>
                         <Text numberOfLines={1} style={{color: theme.text, fontSize: 15, fontWeight: '700'}}>

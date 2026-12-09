@@ -57,23 +57,12 @@ const VegaSeekButton: React.FC<{
   const rotation = useSharedValue(0);
   const iconScale = useSharedValue(1);
   const labelScale = useSharedValue(1);
-  const labelTravel = useSharedValue(0);
   const opacity = useSharedValue(visible ? 1 : 0);
-  const travelDistance = size * 0.85 * (isForward ? 1 : -1);
-
-  const returnHome = useCallback(() => {
-    cancelAnimation(labelTravel);
-    labelTravel.value = withTiming(0, {
-      duration: RETURN_DURATION,
-      easing: Easing.inOut(Easing.cubic),
-    });
-  }, [labelTravel]);
 
   const kick = useCallback(() => {
     cancelAnimation(rotation);
     cancelAnimation(iconScale);
     cancelAnimation(labelScale);
-    cancelAnimation(labelTravel);
 
     rotation.value = withSequence(
       withTiming(isForward ? 32 : -32, {duration: 110, easing: Easing.out(Easing.quad)}),
@@ -84,14 +73,10 @@ const VegaSeekButton: React.FC<{
       withSpring(1, {damping: 10, stiffness: 260}),
     );
     labelScale.value = withSequence(
-      withTiming(1.24, {duration: 90}),
+      withTiming(1.18, {duration: 90}),
       withSpring(1, {damping: 11, stiffness: 220}),
     );
-    labelTravel.value = withTiming(travelDistance, {
-      duration: 150,
-      easing: Easing.out(Easing.cubic),
-    });
-  }, [iconScale, isForward, labelScale, labelTravel, rotation, travelDistance]);
+  }, [iconScale, isForward, labelScale, rotation]);
 
   useEffect(() => {
     if (settleTimeoutRef.current) {
@@ -102,11 +87,10 @@ const VegaSeekButton: React.FC<{
       setDisplaySkip(activeSkip);
       if (activeSkip !== prevSkipRef.current) kick();
     } else if (prevSkipRef.current > 0) {
-      returnHome();
       settleTimeoutRef.current = setTimeout(() => setDisplaySkip(0), RETURN_DURATION);
     }
     prevSkipRef.current = activeSkip;
-  }, [activeSkip, kick, returnHome]);
+  }, [activeSkip, kick]);
 
   useEffect(() => {
     if (visible) {
@@ -149,14 +133,14 @@ const VegaSeekButton: React.FC<{
   }));
   const labelStyle = useAnimatedStyle(() => ({
     transform: [
-      {translateX: labelOffsetX + labelTravel.value},
+      {translateX: labelOffsetX},
       {translateY: labelOffsetY},
       {scale: labelScale.value},
     ],
   }));
 
   const isActive = displaySkip > 0;
-  const color = isActive ? '#FFFFFF' : 'rgba(255,255,255,0.82)';
+  const color = isActive ? '#FFFFFF' : 'rgba(255,255,255,0.86)';
 
   return (
     <Animated.View style={wrapperStyle}>
@@ -171,9 +155,9 @@ const VegaSeekButton: React.FC<{
             borderColor: 'rgba(255,255,255,0.16)',
             alignItems: 'center',
             justifyContent: 'center',
-            overflow: 'hidden',
+            overflow: 'visible',
           }}>
-          <View style={{width: size, height, alignItems: 'center', justifyContent: 'center'}}>
+          <View style={{width: size, height, alignItems: 'center', justifyContent: 'center', overflow: 'visible'}}>
             <Animated.View style={iconStyle}>
               <SeekArcIcon size={size} color={color} isForward={isForward} />
             </Animated.View>
@@ -184,18 +168,20 @@ const VegaSeekButton: React.FC<{
                   position: 'absolute',
                   top: 0,
                   bottom: 0,
-                  left: -size,
-                  right: -size,
+                  left: -12,
+                  right: -12,
                   alignItems: 'center',
                   justifyContent: 'center',
+                  zIndex: 3,
                 },
                 labelStyle,
               ]}>
               <Text
                 numberOfLines={1}
+                allowFontScaling={false}
                 style={{
                   color,
-                  fontSize: Math.max(11.5, size * 0.34),
+                  fontSize: displaySkip >= 100 ? 10 : isActive ? 10.5 : Math.max(11.5, size * 0.34),
                   fontWeight: '700',
                   fontVariant: ['tabular-nums'],
                   includeFontPadding: false,

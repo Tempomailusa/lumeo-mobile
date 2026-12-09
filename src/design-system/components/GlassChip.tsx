@@ -1,8 +1,7 @@
 import React from 'react';
-import {Text} from 'react-native';
+import {Pressable, Text, View} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import {useLumeoTheme} from '../ThemeProvider';
-import {AnimatedPressable} from './AnimatedPressable';
 
 interface GlassChipProps {
   label: string;
@@ -10,12 +9,12 @@ interface GlassChipProps {
   onPress: () => void;
 }
 
-export const GlassChip: React.FC<GlassChipProps> = ({label, active = false, onPress}) => {
+export const GlassChip: React.FC<GlassChipProps> = React.memo(({label, active = false, onPress}) => {
   const theme = useLumeoTheme();
 
   if (active) {
     return (
-      <AnimatedPressable onPress={onPress} scaleTo={0.95}>
+      <Pressable onPress={onPress} hitSlop={4}>
         <LinearGradient
           colors={[theme.amberStart, theme.amberEnd]}
           start={{x: 0, y: 0}}
@@ -31,26 +30,26 @@ export const GlassChip: React.FC<GlassChipProps> = ({label, active = false, onPr
             {label}
           </Text>
         </LinearGradient>
-      </AnimatedPressable>
+      </Pressable>
     );
   }
 
   return (
-    <AnimatedPressable
-      onPress={onPress}
-      scaleTo={0.95}
-      style={{
-        height: 38,
-        paddingHorizontal: 18,
-        borderRadius: 19,
-        backgroundColor: theme.glass,
-        borderWidth: 1,
-        borderColor: theme.border,
-        borderTopColor: theme.topHighlight,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}>
-      <Text style={{color: theme.text, fontSize: 13.5, fontWeight: '600'}}>{label}</Text>
-    </AnimatedPressable>
+    <Pressable onPress={onPress} hitSlop={4}>
+      <View
+        style={{
+          height: 38,
+          paddingHorizontal: 18,
+          borderRadius: 19,
+          backgroundColor: theme.glass,
+          borderWidth: 1,
+          borderColor: theme.border,
+          borderTopColor: theme.topHighlight,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}>
+        <Text style={{color: theme.text, fontSize: 13.5, fontWeight: '600'}}>{label}</Text>
+      </View>
+    </Pressable>
   );
-};
+});

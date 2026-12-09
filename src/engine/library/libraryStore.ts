@@ -51,6 +51,21 @@ const pKey = (base: string) => {
   return `lumeo.${pid}.${base}`;
 };
 
+let pendingHistoryPersist: {key: string; data: HistoryEntry[]} | null = null;
+let historyPersistTimer: ReturnType<typeof setTimeout> | null = null;
+const scheduleHistoryPersist = (key: string, data: HistoryEntry[]) => {
+  pendingHistoryPersist = {key, data};
+  if (historyPersistTimer) return;
+  historyPersistTimer = setTimeout(() => {
+    historyPersistTimer = null;
+    if (pendingHistoryPersist) {
+      const snap = pendingHistoryPersist;
+      pendingHistoryPersist = null;
+      progressStorage.setJson(snap.key, snap.data);
+    }
+  }, 1500);
+};
+
 interface LibraryState {
   profileId: string;
   saved: SavedTitle[];
@@ -155,8 +170,9 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
     const ratio = entry.duration > 0 ? entry.position / entry.duration : 0;
     const watched = ratio >= 0.9;
     const key = entry.episodeLink || entry.link;
-    const watchedLinks = {...get().watchedLinks};
-    if (watched) watchedLinks[key] = true;
+    const prevWatched = get().watchedLinks;
+    const watchedChanged = watched && !prevWatched[key];
+    const watchedLinks = watchedChanged ? {...prevWatched, [key]: true} : prevWatched;
 
     const fullEntry: HistoryEntry = {
       ...entry,
@@ -167,9 +183,11 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
       h => (h.episodeLink || h.link) !== key,
     );
     const next = [fullEntry, ...filtered].slice(0, 200);
-    progressStorage.setJson(pKey('history'), next);
-    progressStorage.setJson(pKey('watched'), watchedLinks);
-    set({history: next, watchedLinks});
+    scheduleHistoryPersist(pKey('history'), next);
+    if (watchedChanged) {
+      progressStorage.setJson(pKey('watched'), watchedLinks);
+    }
+    set(watchedChanged ? {history: next, watchedLinks} : {history: next});
     if (watched && settingsStorage.isAutoCleanWatchedDownloads()) {
       try {
         const {useDownloadStore} = require('../downloader/downloadStore');

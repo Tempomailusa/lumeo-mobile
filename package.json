@@ -1,6 +1,6 @@
 {
   "name": "lumeo",
-  "version": "1.0.19",
+  "version": "1.0.20",
   "private": true,
   "license": "Apache-2.0",
   "scripts": {
@@ -51,6 +51,7 @@
     "expo-document-picker": "~57.0.1",
     "expo-file-system": "~57.0.1",
     "expo-font": "~57.0.1",
+    "expo-image": "~57.0.5",
     "expo-intent-launcher": "~57.0.1",
     "expo-local-authentication": "~57.0.1",
     "expo-navigation-bar": "~57.0.2",

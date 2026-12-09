@@ -1,7 +1,7 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
-  Image,
+  FlatList,
   Keyboard,
   Pressable,
   ScrollView,
@@ -9,6 +9,8 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import {Image} from 'expo-image';
+import {FlashList} from '@shopify/flash-list';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {
   AlertCircle,
@@ -509,8 +511,10 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                   {s.poster ? (
                     <Image
                       source={{uri: s.poster}}
-                      resizeMethod="resize"
-                      fadeDuration={0}
+                      recyclingKey={s.poster}
+                      contentFit="cover"
+                      cachePolicy="memory-disk"
+                      transition={0}
                       style={{width: 38, height: 54, borderRadius: 9, backgroundColor: theme.glassStrong}}
                     />
                   ) : (
@@ -616,10 +620,14 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                       ))}
                     </ScrollView>
 
-                    <View style={{gap: 10}}>
-                      {groupedResults.map(g => (
+                    <FlashList
+                      data={groupedResults}
+                      scrollEnabled={false}
+                      keyExtractor={g => g.key}
+                      drawDistance={450}
+                      ItemSeparatorComponent={() => <View style={{height: 10}} />}
+                      renderItem={({item: g}) => (
                         <Pressable
-                          key={g.key}
                           onPress={() => {
                             if (g.sources.length === 1) {
                               handleOpenHit(g.sources[0]);
@@ -641,8 +649,10 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                               {g.image ? (
                                 <Image
                                   source={{uri: g.image}}
-                                  resizeMethod="resize"
-                                  fadeDuration={0}
+                                  recyclingKey={g.image}
+                                  contentFit="cover"
+                                  cachePolicy="memory-disk"
+                                  transition={0}
                                   style={{width: '100%', height: '100%'}}
                                 />
                               ) : null}
@@ -680,8 +690,8 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                             <ChevronRight size={18} color={theme.muted} />
                           </GlassSurface>
                         </Pressable>
-                      ))}
-                    </View>
+                      )}
+                    />
                   </>
                 ) : (
                   /* Vega-Style Per-Provider Horizontal Sliders */
@@ -696,14 +706,19 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                             {st.posts.length} results
                           </Text>
                         </View>
-                        <ScrollView
+                        <FlatList
                           horizontal
+                          data={st.posts}
+                          keyExtractor={(post, idx) => `${st.value}_${post.link}_${idx}`}
+                          getItemLayout={(_, index) => ({length: 122, offset: 122 * index, index})}
+                          initialNumToRender={4}
+                          maxToRenderPerBatch={4}
+                          windowSize={3}
                           showsHorizontalScrollIndicator={false}
                           style={{marginHorizontal: -18}}
-                          contentContainerStyle={{paddingHorizontal: 18, gap: 10}}>
-                          {st.posts.map((post, idx) => (
+                          contentContainerStyle={{paddingHorizontal: 18, gap: 10}}
+                          renderItem={({item: post}) => (
                             <PosterCard
-                              key={`${st.value}_${post.link}_${idx}`}
                               width={112}
                               title={trTitleMap[post.title] || post.title}
                               image={post.image}
@@ -711,8 +726,8 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                               rating={post.rating}
                               onPress={() => handleOpenHit(post)}
                             />
-                          ))}
-                        </ScrollView>
+                          )}
+                        />
                       </View>
                     ))}
                   </View>

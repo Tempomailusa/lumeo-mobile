@@ -1,7 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
   ActivityIndicator,
-  Image,
   Linking,
   Modal,
   Pressable,
@@ -11,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import {Image} from 'expo-image';
 import {FlashList} from '@shopify/flash-list';
 import Animated, {Easing, FadeIn} from 'react-native-reanimated';
 import LinearGradient from 'react-native-linear-gradient';
@@ -24,7 +24,6 @@ import {
   ChevronDown,
   Download,
   Film,
-  Layers,
   Pause,
   Play,
   RefreshCw,
@@ -115,6 +114,89 @@ interface TitleDetailScreenProps {
   onOpenOtherTitle: (params: {link: string; provider: string; poster?: string; title?: string}) => void;
 }
 
+const TitleDownloadButton: React.FC<{
+  provider: string;
+  ep: EpisodeLink | undefined;
+  size?: 'md' | 'lg';
+  resolving: boolean;
+  onPress: (ep: EpisodeLink) => void;
+}> = React.memo(({provider, ep, size = 'md', resolving, onPress}) => {
+  const theme = useLumeoTheme();
+  const task = useDownloadStore(
+    useCallback(
+      s => (ep ? s.items.find(d => d.id === `${provider}_${ep.link}` || d.link === ep.link) : undefined),
+      [provider, ep],
+    ),
+  );
+  const dim = size === 'lg' ? 54 : 40;
+  if (!ep) {
+    return (
+      <View
+        style={{
+          width: dim,
+          height: dim,
+          borderRadius: dim / 2,
+          backgroundColor: theme.glass,
+          borderWidth: 1,
+          borderColor: theme.border,
+          alignItems: 'center',
+          justifyContent: 'center',
+          opacity: 0.5,
+        }}>
+        <Download size={size === 'lg' ? 20 : 16} color={theme.text} />
+      </View>
+    );
+  }
+  const isDownloading = task?.status === 'downloading';
+  const isQueued = task?.status === 'queued';
+  const isDone = task?.status === 'completed';
+  const isFailed = task?.status === 'failed';
+  const isPaused = task?.status === 'paused';
+  const pct = task ? Math.round(task.progress || 0) : 0;
+
+  return (
+    <Pressable
+      onPress={e => {
+        e.stopPropagation?.();
+        onPress(ep);
+      }}
+      style={{
+        width: dim,
+        height: dim,
+        borderRadius: dim / 2,
+        backgroundColor: isDone
+          ? 'rgba(52,211,153,0.18)'
+          : isDownloading || resolving
+            ? theme.accentSoft
+            : theme.glassStrong,
+        borderWidth: 1,
+        borderColor: isDone
+          ? '#34D399'
+          : isDownloading || resolving
+            ? theme.amberEnd
+            : theme.border,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}>
+      {resolving || isQueued ? (
+        <ActivityIndicator size="small" color={theme.amberEnd} />
+      ) : isDownloading ? (
+        <Text style={{color: theme.amberEnd, fontSize: 11, fontWeight: '900'}}>
+          {pct > 0 ? `${pct}%` : 'DL'}
+        </Text>
+      ) : isDone ? (
+        <Check size={size === 'lg' ? 20 : 16} color="#34D399" strokeWidth={2.6} />
+      ) : isPaused ? (
+        <Pause size={size === 'lg' ? 18 : 15} color={theme.amberEnd} />
+      ) : isFailed ? (
+        <RefreshCw size={size === 'lg' ? 18 : 15} color={theme.danger} />
+      ) : (
+        <Download size={size === 'lg' ? 20 : 16} color={theme.text} />
+      )}
+    </Pressable>
+  );
+});
+
 export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
   link,
   provider,
@@ -143,7 +225,6 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
   const enqueueDownload = useDownloadStore(s => s.enqueue);
   const pauseDownload = useDownloadStore(s => s.pauseItem);
   const resumeDownload = useDownloadStore(s => s.resumeItem);
-  const downloadItems = useDownloadStore(s => s.items);
 
   const initialWarmMeta = useMemo(
     () => getWarmTitleMeta(provider, link),
@@ -433,16 +514,19 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
   const followed = isFollowed(link);
   const watched = isWatched(link);
 
-  const listForTitle =
-    episodes.length > 0
-      ? episodes
-      : activeGroup?.directLinks?.map(d => ({
-          title: d.title,
-          link: d.link,
-          description: d.description,
-          image: d.image,
-          skip: d.skip,
-        })) || [];
+  const listForTitle = useMemo(
+    () =>
+      episodes.length > 0
+        ? episodes
+        : activeGroup?.directLinks?.map(d => ({
+            title: d.title,
+            link: d.link,
+            description: d.description,
+            image: d.image,
+            skip: d.skip,
+          })) || [],
+    [episodes, activeGroup?.directLinks],
+  );
 
   const epTrMap = useAutoTranslatedMap(
     useMemo(() => listForTitle.slice(0, 45).map(e => e.title), [listForTitle]),
@@ -500,10 +584,10 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
 
   const findDownloadTask = useCallback(
     (epLink: string) =>
-      downloadItems.find(
+      useDownloadStore.getState().items.find(
         d => d.id === `${provider}_${epLink}` || d.link === epLink,
       ),
-    [downloadItems, provider],
+    [provider],
   );
 
   const handleDownloadEpisode = async (ep: EpisodeLink) => {
@@ -580,77 +664,19 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
     }
   };
 
-  const renderDownloadButton = (ep: EpisodeLink | undefined, size: 'md' | 'lg' = 'md') => {
-    const dim = size === 'lg' ? 54 : 40;
-    if (!ep) {
-      return (
-        <View
-          style={{
-            width: dim,
-            height: dim,
-            borderRadius: dim / 2,
-            backgroundColor: theme.glass,
-            borderWidth: 1,
-            borderColor: theme.border,
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: 0.5,
-          }}>
-          <Download size={size === 'lg' ? 20 : 16} color={theme.text} />
-        </View>
-      );
-    }
-    const resolving = Boolean(resolvingEpLinks[ep.link]);
-    const task = findDownloadTask(ep.link);
-    const isDownloading = task?.status === 'downloading';
-    const isQueued = task?.status === 'queued';
-    const isDone = task?.status === 'completed';
-    const isFailed = task?.status === 'failed';
-    const isPaused = task?.status === 'paused';
-    const pct = task ? Math.round(task.progress || 0) : 0;
-
-    return (
-      <Pressable
-        onPress={e => {
-          e.stopPropagation?.();
-          void handleDownloadEpisode(ep);
-        }}
-        style={{
-          width: dim,
-          height: dim,
-          borderRadius: dim / 2,
-          backgroundColor: isDone
-            ? 'rgba(52,211,153,0.18)'
-            : isDownloading || resolving
-              ? theme.accentSoft
-              : theme.glassStrong,
-          borderWidth: 1,
-          borderColor: isDone
-            ? '#34D399'
-            : isDownloading || resolving
-              ? theme.amberEnd
-              : theme.border,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}>
-        {resolving || isQueued ? (
-          <ActivityIndicator size="small" color={theme.amberEnd} />
-        ) : isDownloading ? (
-          <Text style={{color: theme.amberEnd, fontSize: 11, fontWeight: '900'}}>
-            {pct > 0 ? `${pct}%` : 'DL'}
-          </Text>
-        ) : isDone ? (
-          <Check size={size === 'lg' ? 20 : 16} color="#34D399" strokeWidth={2.6} />
-        ) : isPaused ? (
-          <Pause size={size === 'lg' ? 18 : 15} color={theme.amberEnd} />
-        ) : isFailed ? (
-          <RefreshCw size={size === 'lg' ? 18 : 15} color={theme.danger} />
-        ) : (
-          <Download size={size === 'lg' ? 20 : 16} color={theme.text} />
-        )}
-      </Pressable>
-    );
-  };
+  const renderDownloadButton = useCallback(
+    (ep: EpisodeLink | undefined, size: 'md' | 'lg' = 'md') => (
+      <TitleDownloadButton
+        provider={provider}
+        ep={ep}
+        size={size}
+        resolving={Boolean(ep && resolvingEpLinks[ep.link])}
+        onPress={item => void handleDownloadEpisode(item)}
+      />
+    ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [provider, resolvingEpLinks],
+  );
 
   const handleSwitchProvider = async () => {
     const rawTarget = info?.title || fallbackTitle || rawDisplayTitle;
@@ -785,9 +811,10 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
             <Image
               source={{uri: displayPoster}}
               blurRadius={dynamicAccent ? 8 : 6}
-              resizeMode="cover"
-              resizeMethod="resize"
-              fadeDuration={0}
+              contentFit="cover"
+              cachePolicy="memory-disk"
+              recyclingKey={displayPoster}
+              transition={0}
               style={{position: 'absolute', width: '100%', height: '100%', opacity: dynamicAccent ? 0.65 : 0.46}}
             />
           ) : null}
@@ -860,7 +887,13 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                 shadowOffset: {width: 0, height: 10},
                 elevation: 10,
               }}>
-              <Image source={{uri: displayPoster}} style={{width: '100%', height: '100%'}} />
+              <Image
+                source={{uri: displayPoster}}
+                contentFit="cover"
+                cachePolicy="memory-disk"
+                recyclingKey={displayPoster}
+                style={{width: '100%', height: '100%'}}
+              />
             </View>
           ) : null}
         </View>
@@ -1184,12 +1217,26 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
     </>
   );
 
+  const extraVideoIndex = useMemo(() => {
+    const bySeasonEp = new Map<string, (typeof extraVideos)[number]>();
+    const byEp = new Map<number, (typeof extraVideos)[number]>();
+    for (const v of extraVideos) {
+      if (v.season !== undefined && v.episode !== undefined) {
+        bySeasonEp.set(`${v.season}_${v.episode}`, v);
+      }
+      if (v.episode !== undefined && !byEp.has(v.episode)) {
+        byEp.set(v.episode, v);
+      }
+    }
+    return {bySeasonEp, byEp};
+  }, [extraVideos]);
+
   return (
     <AmbientCanvas>
       <FlashList
         data={filteredEpisodes}
         keyExtractor={(ep, idx) => `${safeGroupIdx}_${ep.link}_${idx}`}
-        extraData={`${safeGroupIdx}_${episodes.length}_${loadingEpisodes}_${Object.keys(resolvingEpLinks).length}_${downloadItems.length}_${history.length}_${episodeQuery}`}
+        extraData={`${safeGroupIdx}_${episodes.length}_${loadingEpisodes}_${Object.keys(resolvingEpLinks).length}_${history.length}_${episodeQuery}_${extraVideos.length}`}
         drawDistance={420}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -1203,12 +1250,10 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
               ? Math.min(100, Math.round((epHist.position / epHist.duration) * 100))
               : 0;
           const parsedNums = parseSeasonEpNums(ep.title, activeGroup?.title);
-          const metaEp = extraVideos.find(
-            v =>
-              (v.season === parsedNums.season || !v.season) &&
-              (v.episode === parsedNums.episode ||
-                (!parsedNums.episode && v.episode === idx + 1)),
-          );
+          const epKeyNum = parsedNums.episode ?? idx + 1;
+          const metaEp =
+            extraVideoIndex.bySeasonEp.get(`${parsedNums.season}_${epKeyNum}`) ||
+            extraVideoIndex.byEp.get(epKeyNum);
           const bannerUri =
             ep.image?.trim() ||
             metaEp?.thumbnail?.trim() ||
@@ -1262,9 +1307,10 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                     {bannerUri ? (
                       <Image
                         source={{uri: bannerUri}}
-                        resizeMode="cover"
-                        resizeMethod="resize"
-                        fadeDuration={0}
+                        recyclingKey={bannerUri}
+                        contentFit="cover"
+                        cachePolicy="memory-disk"
+                        transition={0}
                         style={{width: '100%', height: '100%'}}
                       />
                     ) : null}
@@ -1452,7 +1498,13 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                   }}>
                   <GlassSurface radius={18} style={{flexDirection: 'row', alignItems: 'center', padding: 10, gap: 12}}>
                     {m.poster ? (
-                      <Image source={{uri: m.poster}} style={{width: 44, height: 64, borderRadius: 10}} />
+                      <Image
+                        source={{uri: m.poster}}
+                        recyclingKey={m.poster}
+                        contentFit="cover"
+                        cachePolicy="memory-disk"
+                        style={{width: 44, height: 64, borderRadius: 10}}
+                      />
                     ) : null}
                     <View style={{flex: 1}}>
                       <Text numberOfLines={1} style={{color: theme.text, fontSize: 15, fontWeight: '700'}}>
@@ -1544,9 +1596,10 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                 {selectedEpDetail?.bannerUri ? (
                   <Image
                     source={{uri: selectedEpDetail.bannerUri}}
-                    resizeMode="cover"
-                    resizeMethod="resize"
-                    fadeDuration={0}
+                    recyclingKey={selectedEpDetail.bannerUri}
+                    contentFit="cover"
+                    cachePolicy="memory-disk"
+                    transition={0}
                     style={{width: '100%', aspectRatio: 16 / 9}}
                   />
                 ) : null}

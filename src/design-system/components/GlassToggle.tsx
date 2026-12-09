@@ -5,7 +5,6 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
-  withTiming,
 } from 'react-native-reanimated';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
 import {settingsStorage} from '../../engine/storage/settingsStore';
@@ -15,9 +14,17 @@ interface GlassToggleProps {
   value: boolean;
   onValueChange: (next: boolean) => void;
   disabled?: boolean;
+  activeTrackColor?: string;
+  activeThumbColor?: string;
 }
 
-export const GlassToggle: React.FC<GlassToggleProps> = ({value, onValueChange, disabled}) => {
+export const GlassToggle: React.FC<GlassToggleProps> = ({
+  value,
+  onValueChange,
+  disabled,
+  activeTrackColor,
+  activeThumbColor,
+}) => {
   const theme = useLumeoTheme();
   const progress = useSharedValue(value ? 1 : 0);
 
@@ -31,20 +38,20 @@ export const GlassToggle: React.FC<GlassToggleProps> = ({value, onValueChange, d
 
   const trackOffColor = theme.mode === 'dark' ? 'rgba(255,255,255,0.14)' : 'rgba(22,22,28,0.14)';
   const trackOnColor =
-    theme.accentName === 'White' && theme.mode === 'dark'
-      ? '#FFFFFF'
-      : theme.amberEnd;
+    activeTrackColor ||
+    (theme.accentName === 'White' && theme.mode === 'dark' ? '#FFFFFF' : theme.amberEnd);
 
   const trackStyle = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(progress.value, [0, 1], [trackOffColor, trackOnColor]),
   }));
 
+  const resolvedActiveThumb =
+    activeThumbColor ||
+    (theme.accentName === 'White' && theme.mode === 'dark' ? '#111217' : '#FFFFFF');
+
   const thumbStyle = useAnimatedStyle(() => ({
     transform: [{translateX: progress.value * 20}],
-    backgroundColor:
-      progress.value > 0.5 && theme.accentName === 'White' && theme.mode === 'dark'
-        ? '#111217'
-        : '#FFFFFF',
+    backgroundColor: progress.value > 0.5 ? resolvedActiveThumb : '#FFFFFF',
   }));
 
   return (

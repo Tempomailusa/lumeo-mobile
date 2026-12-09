@@ -2,11 +2,11 @@ import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Platform, Pressable, StyleSheet, useWindowDimensions, View} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Animated, {
+  Easing,
   interpolate,
   interpolateColor,
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import type {BottomTabBarProps} from '@react-navigation/bottom-tabs';
@@ -15,6 +15,7 @@ import {Bookmark, Download, Home, Search, Settings} from 'lucide-react-native';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
 import {useT} from '../../engine/i18n/i18nStore';
 import type {UiKey} from '../../engine/i18n/translations';
+import {beginUIInteraction, endUIInteraction} from '../../engine/performance/idleWork';
 import {settingsStorage} from '../../engine/storage/settingsStore';
 import {useLumeoTheme, useThemeStore} from '../ThemeProvider';
 import {NativeLiquidGlassView} from './NativeLiquidGlassView';
@@ -30,7 +31,7 @@ const TAB_META: Record<
   SettingsTab: {key: 'navSettings', fallback: 'Settings', Icon: Settings},
 };
 
-const LIQUID_NAV_SPRING = {damping: 20, stiffness: 280, mass: 0.72};
+const NAV_EASE = Easing.bezier(0.22, 1, 0.36, 1);
 const SLOT_IDLE = 46;
 const BAR_GAP = 6;
 const BAR_PAD = 6;
@@ -72,7 +73,7 @@ const AnimatedTabButton: React.FC<AnimatedTabButtonProps> = React.memo(
         progress.value = next;
         return;
       }
-      progress.value = withSpring(next, LIQUID_NAV_SPRING);
+      progress.value = withTiming(next, {duration: 165, easing: NAV_EASE});
     }, [isFocused, immediate, progress]);
 
     const expandedWidth = showLabels ? activeWidth : SLOT_IDLE;
@@ -101,7 +102,6 @@ const AnimatedTabButton: React.FC<AnimatedTabButtonProps> = React.memo(
 
     return (
       <Animated.View
-        renderToHardwareTextureAndroid
         style={[
           {
             height: SLOT_IDLE,
@@ -119,7 +119,7 @@ const AnimatedTabButton: React.FC<AnimatedTabButtonProps> = React.memo(
             pressScale.value = withTiming(0.92, {duration: 45});
           }}
           onPressOut={() => {
-            pressScale.value = withSpring(1, LIQUID_NAV_SPRING);
+            pressScale.value = withTiming(1, {duration: 130, easing: NAV_EASE});
           }}
           onPress={onPress}
           style={{
@@ -168,12 +168,14 @@ const AnimatedTabButton: React.FC<AnimatedTabButtonProps> = React.memo(
 export const FloatingPillNav: React.FC<BottomTabBarProps> = React.memo(
   ({state, navigation}) => {
     const theme = useLumeoTheme();
-    useThemeStore(s => s.uiRevision);
+    const uiRev = useThemeStore(s => s.uiRevision);
     const {t} = useT();
     const insets = useSafeAreaInsets();
     const {width: winW} = useWindowDimensions();
-    const hideDownloads = settingsStorage.isHideDownloadsTab();
-    const showLabels = settingsStorage.isShowTabBarLabels();
+    const [hideDownloads, showLabels] = useMemo(() => {
+      void uiRev;
+      return [settingsStorage.isHideDownloadsTab(), settingsStorage.isShowTabBarLabels()];
+    }, [uiRev]);
 
     const mountedRef = useRef(false);
     const [optimisticKey, setOptimisticKey] = useState<string | null>(null);
@@ -335,7 +337,9 @@ export const FloatingPillNav: React.FC<BottomTabBarProps> = React.memo(
                   if (!event.defaultPrevented) {
                     setOptimisticKey(route.key);
                     if (!isRealFocused) {
+                      beginUIInteraction('nav:tab');
                       navigation.navigate(route.name);
+                      setTimeout(() => endUIInteraction('nav:tab'), 180);
                     }
                   }
                 }}

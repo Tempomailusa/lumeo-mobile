@@ -1,6 +1,5 @@
 import React, {useMemo, useState} from 'react';
 import {
-  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -11,6 +10,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import {Image} from 'expo-image';
 import Animated, {Easing, FadeIn} from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {
@@ -78,7 +78,10 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
   const [openGroupId, setOpenGroupId] = useState<string | null>(null);
   const [epSearch, setEpSearch] = useState('');
 
-  const breakdown = getStorageBreakdown();
+  const breakdown = useMemo(() => {
+    void items;
+    return getStorageBreakdown();
+  }, [getStorageBreakdown, items]);
   const activeQueue = useMemo(
     () =>
       items
@@ -242,8 +245,10 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
                     {d.poster ? (
                       <Image
                         source={{uri: d.poster}}
-                        resizeMethod="resize"
-                        fadeDuration={0}
+                        recyclingKey={d.poster}
+                        contentFit="cover"
+                        cachePolicy="memory-disk"
+                        transition={0}
                         style={{width: '100%', height: '100%'}}
                       />
                     ) : (
@@ -368,9 +373,10 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
                       {group.poster ? (
                         <Image
                           source={{uri: group.poster}}
-                          resizeMode="cover"
-                          resizeMethod="resize"
-                          fadeDuration={0}
+                          recyclingKey={group.poster}
+                          contentFit="cover"
+                          cachePolicy="memory-disk"
+                          transition={0}
                           style={{width: '100%', height: '100%'}}
                         />
                       ) : (
@@ -552,8 +558,10 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
                     {activeGroup.poster ? (
                       <Image
                         source={{uri: activeGroup.poster}}
-                        resizeMethod="resize"
-                        fadeDuration={0}
+                        recyclingKey={activeGroup.poster}
+                        contentFit="cover"
+                        cachePolicy="memory-disk"
+                        transition={0}
                         style={{width: 52, height: 76, borderRadius: 12}}
                       />
                     ) : null}

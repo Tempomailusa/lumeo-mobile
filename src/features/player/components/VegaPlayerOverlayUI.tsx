@@ -23,12 +23,14 @@ export const PlayerGlassSurface: React.FC<{
   radius: number;
   baseBg?: string;
   borderColor?: string;
+  clipContent?: boolean;
   style?: StyleProp<ViewStyle>;
 }> = ({
   children,
   radius,
   baseBg = 'rgba(20, 22, 28, 0.44)',
   borderColor = 'rgba(255, 255, 255, 0.18)',
+  clipContent = true,
   style,
 }) => (
   <View
@@ -38,20 +40,111 @@ export const PlayerGlassSurface: React.FC<{
         backgroundColor: baseBg,
         borderWidth: 1,
         borderColor,
-        overflow: 'hidden',
+        overflow: clipContent ? 'hidden' : 'visible',
       },
       style,
     ]}>
-    <LinearGradient
+    <View
       pointerEvents="none"
-      colors={['rgba(255,255,255,0.16)', 'rgba(255,255,255,0.04)', 'rgba(255,255,255,0.08)']}
-      locations={[0, 0.45, 1]}
-      start={{x: 0.05, y: 0}}
-      end={{x: 0.92, y: 1}}
-      style={[StyleSheet.absoluteFill, {borderRadius: radius}]}
-    />
+      style={[
+        StyleSheet.absoluteFill,
+        {borderRadius: radius, overflow: 'hidden'},
+      ]}>
+      <LinearGradient
+        pointerEvents="none"
+        colors={['rgba(255,255,255,0.16)', 'rgba(255,255,255,0.04)', 'rgba(255,255,255,0.08)']}
+        locations={[0, 0.45, 1]}
+        start={{x: 0.05, y: 0}}
+        end={{x: 0.92, y: 1}}
+        style={[StyleSheet.absoluteFill, {borderRadius: radius}]}
+      />
+    </View>
     {children}
   </View>
+);
+
+export const PlayerSheetCard: React.FC<{
+  children?: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+}> = ({children, style}) => (
+  <View
+    style={[
+      {
+        borderRadius: 15,
+        backgroundColor: 'rgba(255,255,255,0.065)',
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.12)',
+      },
+      style,
+    ]}>
+    {children}
+  </View>
+);
+
+export const PlayerSheetSectionLabel: React.FC<{label: string}> = ({label}) => (
+  <Text
+    style={{
+      color: 'rgba(255,255,255,0.62)',
+      fontSize: 11,
+      fontWeight: '700',
+      letterSpacing: 0.6,
+      textTransform: 'uppercase',
+      marginTop: 4,
+      marginBottom: 2,
+    }}>
+    {label}
+  </Text>
+);
+
+export const PlayerSheetPill: React.FC<{
+  label: string;
+  selected?: boolean;
+  onPress: () => void;
+  flex?: boolean;
+  disabled?: boolean;
+}> = ({label, selected = false, onPress, flex = false, disabled = false}) => (
+  <Pressable
+    disabled={disabled}
+    onPress={onPress}
+    style={[
+      flex ? {flex: 1} : undefined,
+      {
+        paddingHorizontal: flex ? 10 : 13,
+        paddingVertical: 10,
+        borderRadius: 14,
+        backgroundColor: selected ? 'rgba(255,255,255,0.17)' : 'rgba(255,255,255,0.06)',
+        borderWidth: 1.4,
+        borderColor: selected ? 'rgba(255,255,255,0.88)' : 'rgba(255,255,255,0.11)',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+        opacity: disabled ? 0.55 : 1,
+      },
+    ]}>
+    {selected ? (
+      <View
+        style={{
+          width: 15,
+          height: 15,
+          borderRadius: 7.5,
+          backgroundColor: '#FFFFFF',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}>
+        <Check size={9.5} strokeWidth={3.2} color="#111111" />
+      </View>
+    ) : null}
+    <Text
+      numberOfLines={1}
+      style={{
+        color: '#FFFFFF',
+        fontWeight: selected ? '700' : '600',
+        fontSize: 12,
+      }}>
+      {label}
+    </Text>
+  </Pressable>
 );
 
 export const PlayerSheetRow: React.FC<{

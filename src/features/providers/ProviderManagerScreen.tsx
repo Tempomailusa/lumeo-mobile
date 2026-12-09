@@ -135,32 +135,38 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
     }
   };
 
-  const handleInstallOrUpdate = async (item: ProviderExtension) => {
-    const k = providerKey(item.source?.author, item.value);
-    if (busyKey === k) return;
-    setBusyKey(k);
-    try {
-      await extensionManager.installProvider(item);
+  const handleInstallOrUpdate = useCallback(
+    async (item: ProviderExtension) => {
+      const k = providerKey(item.source?.author, item.value);
+      if (busyKey === k) return;
+      setBusyKey(k);
+      try {
+        await extensionManager.installProvider(item);
+        refreshActiveStore();
+        appAnalytics.track('provider_install', {
+          provider: item.value,
+          repo: item.source?.author || 'custom',
+        });
+        showToast(`${item.display_name} installed`);
+      } catch (e: any) {
+        showToast(e?.message || `Failed to install ${item.display_name}`);
+      } finally {
+        setBusyKey(null);
+      }
+    },
+    [busyKey, refreshActiveStore],
+  );
+
+  const handleUninstall = useCallback(
+    (item: ProviderExtension) => {
+      extensionManager.uninstallProvider(item.value, item.source?.author);
       refreshActiveStore();
-      appAnalytics.track('provider_install', {
-        provider: item.value,
-        repo: item.source?.author || 'custom',
-      });
-      showToast(`${item.display_name} installed`);
-    } catch (e: any) {
-      showToast(e?.message || `Failed to install ${item.display_name}`);
-    } finally {
-      setBusyKey(null);
-    }
-  };
+      showToast(`Removed ${item.display_name}`);
+    },
+    [refreshActiveStore],
+  );
 
-  const handleUninstall = (item: ProviderExtension) => {
-    extensionManager.uninstallProvider(item.value, item.source?.author);
-    refreshActiveStore();
-    showToast(`Removed ${item.display_name}`);
-  };
-
-  const openProviderSettings = async (item: ProviderExtension) => {
+  const openProviderSettings = useCallback(async (item: ProviderExtension) => {
     setSettingsTarget(item);
     setSettingsLoading(true);
     setSettingsFields([]);
@@ -186,7 +192,7 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
     } finally {
       setSettingsLoading(false);
     }
-  };
+  }, []);
 
   const saveProviderField = (providerValue: string, key: string, value: any) => {
     setSettingsValues(prev => ({...prev, [key]: value}));
@@ -457,7 +463,17 @@ export const ProviderManagerScreen: React.FC<{onBack: () => void}> = ({onBack}) 
         </GlassSurface>
       );
     },
-    [busyKey, installedByKey, activeValue, theme, setActiveProvider, t],
+    [
+      busyKey,
+      installedByKey,
+      activeValue,
+      theme,
+      setActiveProvider,
+      t,
+      handleInstallOrUpdate,
+      handleUninstall,
+      openProviderSettings,
+    ],
   );
 
   return (

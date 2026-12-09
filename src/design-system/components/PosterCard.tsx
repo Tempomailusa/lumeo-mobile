@@ -1,5 +1,6 @@
 import React, {useEffect, useState} from 'react';
-import {Image, Pressable, StyleSheet, Text, View} from 'react-native';
+import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {Image} from 'expo-image';
 import {Check, Film, Star} from 'lucide-react-native';
 import {useLumeoTheme} from '../ThemeProvider';
 import {RADIUS} from '../tokens';
@@ -116,16 +117,13 @@ export const PosterCard: React.FC<PosterCardProps> = React.memo(
         onPress={onPress}
         onLongPress={onLongPress}
         onPressOut={onPressOut}
-        style={({pressed}) => [
-          {
-            width,
-            minWidth: width,
-            maxWidth: width,
-            flexShrink: 0,
-            flexGrow: 0,
-          },
-          pressed && {opacity: 0.84},
-        ]}>
+        style={{
+          width,
+          minWidth: width,
+          maxWidth: width,
+          flexShrink: 0,
+          flexGrow: 0,
+        }}>
         <View
           style={[
             styles.card,
@@ -140,10 +138,10 @@ export const PosterCard: React.FC<PosterCardProps> = React.memo(
           {image && !imgFailed ? (
             <Image
               source={{uri: image}}
-              resizeMode="cover"
-              resizeMethod="resize"
-              progressiveRenderingEnabled
-              fadeDuration={0}
+              recyclingKey={image}
+              contentFit="cover"
+              cachePolicy="memory-disk"
+              transition={0}
               onError={() => setImgFailed(true)}
               style={styles.image}
             />

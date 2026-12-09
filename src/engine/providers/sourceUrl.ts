@@ -58,7 +58,7 @@ export const createProviderSource = (rawInput: string): ProviderSource => {
     const isManifest = parts[parts.length - 1] === 'manifest.json';
 
     if (host === 'raw.githubusercontent.com' && parts.length >= 3) {
-      const [author, repo, ...rest] = parts;
+      const [author, repo] = parts;
       const baseSegments = isManifest ? parts.slice(0, -1) : parts;
       const baseUrl = `https://raw.githubusercontent.com/${baseSegments.join('/')}`;
       return {

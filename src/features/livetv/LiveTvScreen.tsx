@@ -1,7 +1,6 @@
-import React, {memo, useCallback, useEffect, useMemo, useState} from 'react';
+import React, {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
-  Image,
   Modal,
   Pressable,
   RefreshControl,
@@ -12,6 +11,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import {Image} from 'expo-image';
 import {FlashList} from '@shopify/flash-list';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {
@@ -170,9 +170,10 @@ const LiveChannelTile = memo<LiveChannelTileProps>(
             {item.logo ? (
               <Image
                 source={{uri: item.logo}}
-                resizeMode="contain"
-                resizeMethod="resize"
-                fadeDuration={0}
+                recyclingKey={item.logo}
+                contentFit="contain"
+                cachePolicy="memory-disk"
+                transition={0}
                 style={tileStyles.logoImg}
               />
             ) : (
@@ -295,9 +296,12 @@ export const LiveTvScreen: React.FC<LiveTvScreenProps> = ({
     [countries, country],
   );
 
+  const filteredChannelsRef = useRef(filteredChannels);
+  filteredChannelsRef.current = filteredChannels;
+
   const handlePlayChannel = useCallback(
     (ch: LiveChannel) => {
-      const allEps: EpisodeLink[] = filteredChannels.slice(0, 60).map(item => ({
+      const allEps: EpisodeLink[] = filteredChannelsRef.current.slice(0, 60).map(item => ({
         id: item.id,
         title: item.name,
         link: item.url,
@@ -316,7 +320,7 @@ export const LiveTvScreen: React.FC<LiveTvScreenProps> = ({
         allEpisodes: allEps,
       });
     },
-    [filteredChannels, onWatchChannel],
+    [onWatchChannel],
   );
 
   const visibleCountries = useMemo(() => {
@@ -519,7 +523,7 @@ export const LiveTvScreen: React.FC<LiveTvScreenProps> = ({
             key={`cols-${numColumns}`}
             data={filteredChannels}
             numColumns={numColumns}
-            keyExtractor={(item, idx) => `${item.id}_${idx}`}
+            keyExtractor={item => item.id}
             drawDistance={760}
             maxItemsInRecyclePool={18}
             overScrollMode="never"

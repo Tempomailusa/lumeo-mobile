@@ -2,7 +2,6 @@ import React, {useState} from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Image,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -14,6 +13,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import {Image} from 'expo-image';
 import Animated, {Easing, FadeIn, FadeInDown} from 'react-native-reanimated';
 import CookieManager from '@preeternal/react-native-cookie-manager';
 import * as DocumentPicker from 'expo-document-picker';
@@ -484,9 +484,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                           onPress={() => {
                             setActive(p.value);
                             showToast(`Source: ${p.display_name}`);
-                          }}
-                          style={({pressed}) => [
-                            {
+                          }}>
+                          <View
+                            style={{
                               width: 98,
                               height: 76,
                               borderRadius: 20,
@@ -496,19 +496,25 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                               alignItems: 'center',
                               justifyContent: 'center',
                               gap: 6,
-                            },
-                            pressed && {transform: [{scale: 0.95}], opacity: 0.9},
-                          ]}>
-                          {p.icon ? (
-                            <Image source={{uri: p.icon}} style={{width: 28, height: 28, borderRadius: 8}} />
-                          ) : (
-                            <View style={{width: 28, height: 28, borderRadius: 8, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
-                              <Text style={{color: theme.text, fontWeight: '800'}}>{p.display_name[0]}</Text>
-                            </View>
-                          )}
-                          <Text numberOfLines={1} style={{color: theme.text, fontSize: 12, fontWeight: '700', paddingHorizontal: 4}}>
-                            {p.display_name}
-                          </Text>
+                            }}>
+                            {p.icon ? (
+                              <Image
+                                source={{uri: p.icon}}
+                                recyclingKey={p.icon}
+                                contentFit="cover"
+                                cachePolicy="memory-disk"
+                                transition={0}
+                                style={{width: 28, height: 28, borderRadius: 8}}
+                              />
+                            ) : (
+                              <View style={{width: 28, height: 28, borderRadius: 8, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
+                                <Text style={{color: theme.text, fontWeight: '800'}}>{p.display_name[0]}</Text>
+                              </View>
+                            )}
+                            <Text numberOfLines={1} style={{color: theme.text, fontSize: 12, fontWeight: '700', paddingHorizontal: 4}}>
+                              {p.display_name}
+                            </Text>
+                          </View>
                         </Pressable>
                       );
                     }}

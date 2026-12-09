@@ -63,8 +63,8 @@ import {
   X,
 } from 'lucide-react-native';
 import {LumeoStreamLoader} from '../../design-system/components/LumeoStreamLoader';
-import {GlassSurface} from '../../design-system/components/GlassSurface';
 import {GlassToggle} from '../../design-system/components/GlassToggle';
+import {NativeLiquidGlassView} from '../../design-system/components/NativeLiquidGlassView';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
 import {appAnalytics} from '../../engine/analytics/appAnalytics';
 import {castService} from '../../engine/cast/castService';
@@ -77,7 +77,6 @@ import {
   decidePlaybackError,
   formatPlaybackErrorDetails,
   getReloadStartMs,
-  isNetworkPlaybackError,
   markPlaybackLoaded,
   NO_PLAYBACK_RETRY,
   type PlaybackErrorDetails,
@@ -104,7 +103,10 @@ import {VegaSeekControls} from './components/VegaSeekArc';
 import {VegaSeekbar} from './components/VegaSeekbar';
 import {
   PlayerGlassSurface,
+  PlayerSheetCard,
+  PlayerSheetPill,
   PlayerSheetRow,
+  PlayerSheetSectionLabel,
   VegaBottomControlBar,
   VegaErrorOverlay,
   VegaSourceColumns,
@@ -227,7 +229,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
   const hiddenControls = useMemo(() => settingsStorage.getHiddenPlayerControls(), []);
   const showCtrl = useCallback((id: string) => !hiddenControls.includes(id), [hiddenControls]);
   const notifControls = settingsStorage.isNotificationControlsEnabled();
-  const [subStyle, setSubStyle] = useState(() => settingsStorage.getSubtitleStyle());
+  const [subStyle] = useState(() => settingsStorage.getSubtitleStyle());
 
   const initialWarmStreams = useMemo(
     () =>
@@ -571,7 +573,17 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
         else setLoading(false);
       }
     },
-    [provider, episodeLink, type, title, episodeTitle, poster],
+    [
+      provider,
+      episodeLink,
+      type,
+      title,
+      episodeTitle,
+      poster,
+      directStream,
+      initialWarmStreams,
+      showToast,
+    ],
   );
 
   useEffect(() => {
@@ -641,7 +653,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
       showToast('Sleep timer paused playback');
     }, sleepMinutes * 60 * 1000);
     return () => clearTimeout(timer);
-  }, [sleepMinutes]);
+  }, [sleepMinutes, showToast]);
 
   const activeStream = streams[selectedSrv];
   const playableMediaUri = isDirectMediaUri(activeStream?.link);
@@ -770,7 +782,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
     setDecoderMode(nextTex ? 'software' : 'hardware');
     setPlaybackError(null);
     showToast(nextTex ? 'Compatibility Texture Decoder active' : 'Hardware Surface Decoder active');
-  }, [decoderMode, useTexture]);
+  }, [decoderMode, useTexture, showToast]);
 
   const handleCycleFit = useCallback(() => {
     const order: VideoFitMode[] = ['contain', 'cover', 'stretch'];
@@ -781,7 +793,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
     saveTitlePlayerPrefs(infoLink, {fitMode: next});
     showToast(`Fit: ${next[0].toUpperCase()}${next.slice(1)}`);
     setControlTimeout();
-  }, [fitMode, infoLink, setControlTimeout, zoomScale, zoomStartScale]);
+  }, [fitMode, infoLink, setControlTimeout, zoomScale, zoomStartScale, showToast]);
 
   const searchOpenSubtitles = async () => {
     if (!subQuery.trim()) return;
@@ -923,7 +935,19 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
       );
       setControlsVisible(true);
     },
-    [activeStream?.link, activeStream?.server, decoderMode, isLive, loadStreamsFromSource, nextEpisode, onSwitchEpisode, provider, selectedSrv, streams],
+    [
+      activeStream?.link,
+      activeStream?.server,
+      decoderMode,
+      isLive,
+      loadStreamsFromSource,
+      nextEpisode,
+      onSwitchEpisode,
+      provider,
+      selectedSrv,
+      showToast,
+      streams,
+    ],
   );
 
   const bufferTiming = useMemo(() => {
@@ -1665,6 +1689,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             radius={22}
             baseBg="rgba(16, 18, 24, 0.56)"
             borderColor="rgba(255, 255, 255, 0.15)"
+            clipContent={false}
             style={{
               paddingHorizontal: 14,
               paddingTop: 10,
@@ -1851,7 +1876,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
         />
       ) : null}
 
-      {/* 11. Centered Liquid Glass Popup Sheet (.sheet matching Liquid Glass Player) */}
+      {/* 11. Centered Liquid Glass Popup Sheet */}
       {activeSheet ? (
         <View
           style={{
@@ -1860,7 +1885,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: 'rgba(0,0,0,0.48)',
+            backgroundColor: 'rgba(0,0,0,0.34)',
             justifyContent: 'center',
             alignItems: 'center',
             paddingHorizontal: 18,
@@ -1875,7 +1900,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             entering={ZoomIn.duration(200).easing(Easing.bezier(0.22, 1.08, 0.36, 1))}
             style={{
               width: Math.min(
-                activeSheet === 'server' ? 610 : activeSheet === 'more' ? 500 : 370,
+                activeSheet === 'server' ? 610 : activeSheet === 'more' ? 500 : 380,
                 winW * 0.90,
               ),
               height:
@@ -1886,22 +1911,31 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                     : winH < 500
                       ? Math.min(340, Math.round(winH * 0.88))
                       : Math.min(450, Math.round(winH * 0.82)),
-              borderRadius: 24,
-              backgroundColor: 'rgba(18, 20, 26, 0.94)',
+              borderRadius: 26,
+              backgroundColor: 'rgba(20, 22, 30, 0.58)',
               borderWidth: 1,
-              borderColor: 'rgba(255,255,255,0.16)',
+              borderColor: 'rgba(255,255,255,0.20)',
               paddingHorizontal: 20,
               paddingTop: 16,
               paddingBottom: 16,
               overflow: 'hidden',
             }}>
+            <NativeLiquidGlassView
+              pointerEvents="none"
+              cornerRadius={26}
+              blurRadius={24}
+              refractionHeight={14}
+              refractionAmount={22}
+              darkMode
+              style={StyleSheet.absoluteFill}
+            />
             <LinearGradient
               pointerEvents="none"
-              colors={['rgba(255,255,255,0.12)', 'rgba(255,255,255,0.02)', 'rgba(255,255,255,0.05)']}
+              colors={['rgba(255,255,255,0.16)', 'rgba(255,255,255,0.03)', 'rgba(255,255,255,0.08)']}
               locations={[0, 0.45, 1]}
               start={{x: 0.05, y: 0}}
               end={{x: 0.92, y: 1}}
-              style={[StyleSheet.absoluteFill, {borderRadius: 24}]}
+              style={[StyleSheet.absoluteFill, {borderRadius: 26}]}
             />
             <View style={{flex: 1}}>
               <View style={{position: 'relative', justifyContent: 'center', alignItems: 'center', marginBottom: 12, minHeight: 30}}>
@@ -1915,7 +1949,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                         : activeSheet === 'speed'
                           ? 'Playback speed'
                           : activeSheet === 'more'
-                            ? 'Enhance & Gestures'
+                            ? 'Player Settings'
                             : 'Sleep timer'}
                 </Text>
                 <Pressable onPress={() => setActiveSheet(null)} hitSlop={10} style={{position: 'absolute', right: 0}}>
@@ -1924,11 +1958,13 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                       width: 30,
                       height: 30,
                       borderRadius: 15,
-                      backgroundColor: 'rgba(255,255,255,0.10)',
+                      backgroundColor: 'rgba(255,255,255,0.12)',
+                      borderWidth: 1,
+                      borderColor: 'rgba(255,255,255,0.16)',
                       alignItems: 'center',
                       justifyContent: 'center',
                     }}>
-                    <X size={16} color="#FFFFFF" />
+                    <X size={15} color="#FFFFFF" />
                   </View>
                 </Pressable>
               </View>
@@ -1983,6 +2019,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                   contentContainerStyle={{gap: 10, paddingBottom: 24}}>
                   {activeSheet === 'audio' ? (
                     <>
+                      <PlayerSheetSectionLabel label="Sound Profile" />
                       <View style={{flexDirection: 'row', gap: 8}}>
                         {(
                           [
@@ -1990,45 +2027,60 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                             {id: 'dialogue', label: 'Dialogue Boost'},
                             {id: 'night', label: 'Night Soft'},
                           ] as const
-                        ).map(p => {
-                          const on = audioProfile === p.id;
-                          return (
-                            <Pressable
-                              key={p.id}
-                              onPress={() => setAudioProfile(p.id)}
-                              style={{
-                                flex: 1,
-                                paddingVertical: 10,
-                                borderRadius: 12,
-                                backgroundColor: on ? theme.amberEnd : 'rgba(255,255,255,0.08)',
-                                alignItems: 'center',
-                              }}>
-                              <Text style={{color: on ? '#111' : '#FFF', fontWeight: '800', fontSize: 12}}>
-                                {p.label}
-                              </Text>
-                            </Pressable>
-                          );
-                        })}
+                        ).map(p => (
+                          <PlayerSheetPill
+                            key={p.id}
+                            flex
+                            label={p.label}
+                            selected={audioProfile === p.id}
+                            onPress={() => setAudioProfile(p.id)}
+                          />
+                        ))}
                       </View>
-                      <GlassSurface radius={14} style={{padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-                        <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13}}>Audio delay</Text>
-                        <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
-                          <Pressable onPress={() => setAudioDelayMs(d => d - 100)} style={{width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center'}}>
-                            <Text style={{color: '#FFF', fontWeight: '800'}}>-</Text>
+                      <PlayerSheetCard style={{paddingHorizontal: 13, paddingVertical: 11, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
+                        <View>
+                          <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13.5}}>Audio delay</Text>
+                          <Text style={{color: 'rgba(255,255,255,0.56)', fontSize: 11, marginTop: 1}}>
+                            Sync offset in milliseconds
+                          </Text>
+                        </View>
+                        <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>
+                          <Pressable
+                            onPress={() => setAudioDelayMs(d => d - 100)}
+                            style={{
+                              width: 32,
+                              height: 32,
+                              borderRadius: 16,
+                              backgroundColor: 'rgba(255,255,255,0.12)',
+                              borderWidth: 1,
+                              borderColor: 'rgba(255,255,255,0.16)',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}>
+                            <Text style={{color: '#FFF', fontWeight: '700', fontSize: 15}}>-</Text>
                           </Pressable>
-                          <Text style={{color: '#FFF', fontWeight: '800', minWidth: 50, textAlign: 'center'}}>
+                          <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13, fontVariant: ['tabular-nums'], minWidth: 54, textAlign: 'center'}}>
                             {audioDelayMs > 0 ? `+${audioDelayMs}ms` : `${audioDelayMs}ms`}
                           </Text>
-                          <Pressable onPress={() => setAudioDelayMs(d => d + 100)} style={{width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center'}}>
-                            <Text style={{color: '#FFF', fontWeight: '800'}}>+</Text>
+                          <Pressable
+                            onPress={() => setAudioDelayMs(d => d + 100)}
+                            style={{
+                              width: 32,
+                              height: 32,
+                              borderRadius: 16,
+                              backgroundColor: 'rgba(255,255,255,0.12)',
+                              borderWidth: 1,
+                              borderColor: 'rgba(255,255,255,0.16)',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}>
+                            <Text style={{color: '#FFF', fontWeight: '700', fontSize: 15}}>+</Text>
                           </Pressable>
                         </View>
-                      </GlassSurface>
+                      </PlayerSheetCard>
                       {audioTracks.length > 0 ? (
                         <>
-                          <Text style={{color: 'rgba(255,255,255,0.65)', fontSize: 11.5, fontWeight: '800', marginTop: 4}}>
-                            AUDIO TRACKS IN STREAM ({audioTracks.length})
-                          </Text>
+                          <PlayerSheetSectionLabel label={`Audio Tracks (${audioTracks.length})`} />
                           {audioTracks.map((tr, idx) => {
                             const formatted = formatAudioTrackLabel(tr, idx);
                             const active =
@@ -2049,18 +2101,16 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                           })}
                         </>
                       ) : (
-                        <GlassSurface radius={14} style={{padding: 12}}>
-                          <Text style={{color: 'rgba(255,255,255,0.72)', fontSize: 12.5, fontWeight: '600'}}>
-                            This stream has a single default audio track. Pick another server below if the title offers Hindi/English feeds.
+                        <PlayerSheetCard style={{padding: 12}}>
+                          <Text style={{color: 'rgba(255,255,255,0.68)', fontSize: 12.5, lineHeight: 17}}>
+                            Single default audio track in this stream. Switch server if Hindi/English dual feeds are listed.
                           </Text>
-                        </GlassSurface>
+                        </PlayerSheetCard>
                       )}
 
                       {streamLanguageOptions.length > 0 ? (
                         <>
-                          <Text style={{color: 'rgba(255,255,255,0.65)', fontSize: 11.5, fontWeight: '800', marginTop: 4}}>
-                            LANGUAGE STREAMS ({streamLanguageOptions.length})
-                          </Text>
+                          <PlayerSheetSectionLabel label={`Language Feeds (${streamLanguageOptions.length})`} />
                           {streamLanguageOptions.map(opt => (
                             <PlayerSheetRow
                               key={`lang_srv_${opt.streamIndex}`}
@@ -2077,56 +2127,53 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                         </>
                       ) : null}
 
-                      <Text style={{color: 'rgba(255,255,255,0.65)', fontSize: 11.5, fontWeight: '800', marginTop: 4}}>
-                        PREFERRED AUDIO LANGUAGE
-                      </Text>
+                      <PlayerSheetSectionLabel label="Preferred Language" />
                       <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8}}>
-                        {QUICK_AUDIO_PREFS.map(pref => {
-                          const on = prefAudioLang === pref.code;
-                          return (
-                            <Pressable
-                              key={pref.code}
-                              onPress={() => {
-                                setPrefAudioLang(pref.code);
-                                settingsStorage.setPreferredAudioLang(pref.code);
-                                if (pref.code !== 'auto') {
-                                  const matchTrack = audioTracks.find(tr =>
-                                    matchesLanguagePref(tr, pref.code),
+                        {QUICK_AUDIO_PREFS.map(pref => (
+                          <PlayerSheetPill
+                            key={pref.code}
+                            label={pref.label}
+                            selected={prefAudioLang === pref.code}
+                            onPress={() => {
+                              setPrefAudioLang(pref.code);
+                              settingsStorage.setPreferredAudioLang(pref.code);
+                              if (pref.code !== 'auto') {
+                                const matchTrack = audioTracks.find(tr =>
+                                  matchesLanguagePref(tr, pref.code),
+                                );
+                                if (matchTrack) {
+                                  setSelectedAudioIdx(matchTrack.index);
+                                } else {
+                                  const matchStream = streamLanguageOptions.find(opt =>
+                                    matchesLanguagePref({language: opt.shortLabel}, pref.code),
                                   );
-                                  if (matchTrack) {
-                                    setSelectedAudioIdx(matchTrack.index);
-                                  } else {
-                                    const matchStream = streamLanguageOptions.find(opt =>
-                                      matchesLanguagePref({language: opt.shortLabel}, pref.code),
-                                    );
-                                    if (matchStream && matchStream.streamIndex !== selectedSrv) {
-                                      if (positionRef.current > 2) resumePosRef.current = positionRef.current;
-                                      setSelectedSrv(matchStream.streamIndex);
-                                    }
+                                  if (matchStream && matchStream.streamIndex !== selectedSrv) {
+                                    if (positionRef.current > 2) resumePosRef.current = positionRef.current;
+                                    setSelectedSrv(matchStream.streamIndex);
                                   }
                                 }
-                                showToast(`Preferred audio: ${pref.label}`);
-                              }}
-                              style={{
-                                paddingHorizontal: 12,
-                                paddingVertical: 8,
-                                borderRadius: 12,
-                                backgroundColor: on ? theme.amberEnd : 'rgba(255,255,255,0.08)',
-                              }}>
-                              <Text style={{color: on ? '#111' : '#FFF', fontWeight: '800', fontSize: 12}}>
-                                {pref.label}
-                              </Text>
-                            </Pressable>
-                          );
-                        })}
+                              }
+                              showToast(`Preferred audio: ${pref.label}`);
+                            }}
+                          />
+                        ))}
                       </View>
                     </>
                   ) : activeSheet === 'speed' ? (
-                    <View style={{gap: 6}}>
+                    <View style={{gap: 2}}>
                       {[0.5, 0.75, 1, 1.25, 1.5, 2].map(v => (
                         <PlayerSheetRow
                           key={v}
                           title={`${v.toFixed(v % 0.5 === 0 && v !== 0.75 && v !== 1.25 ? 1 : 2)}x`}
+                          subtitle={
+                            v === 1
+                              ? 'Normal pace'
+                              : v < 1
+                                ? 'Slower playback'
+                                : v >= 1.5
+                                  ? 'Fast skim'
+                                  : 'Slightly faster'
+                          }
                           selected={speed === v}
                           onPress={() => {
                             setSpeed(v);
@@ -2138,7 +2185,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                       ))}
                     </View>
                   ) : activeSheet === 'sleep' ? (
-                    <View style={{gap: 6}}>
+                    <View style={{gap: 2}}>
                       {[0, 15, 30, 45, 60].map(m => (
                         <PlayerSheetRow
                           key={m}
@@ -2168,35 +2215,38 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                     </View>
                   ) : activeSheet === 'more' ? (
                     <>
+                      <PlayerSheetSectionLabel label="Controls & Visuals" />
                       <View style={{flexDirection: winW > winH ? 'row' : 'column', flexWrap: 'wrap', gap: 8}}>
-                        <GlassSurface
-                          radius={14}
+                        <PlayerSheetCard
                           style={{
                             width: winW > winH ? '49%' : '100%',
-                            padding: 11,
+                            paddingHorizontal: 13,
+                            paddingVertical: 11,
                             flexDirection: 'row',
                             justifyContent: 'space-between',
                             alignItems: 'center',
                           }}>
                           <View style={{flex: 1, paddingRight: 8}}>
                             <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13}}>Hold for 2× Speed</Text>
-                            <Text numberOfLines={1} style={{color: 'rgba(255,255,255,0.58)', fontSize: 11}}>
+                            <Text numberOfLines={1} style={{color: 'rgba(255,255,255,0.56)', fontSize: 11}}>
                               Long-press when hidden
                             </Text>
                           </View>
                           <GlassToggle
                             value={hold2xEnabled}
+                            activeTrackColor="#FFFFFF"
+                            activeThumbColor="#111217"
                             onValueChange={v => {
                               setHold2xEnabled(v);
                               settingsStorage.setHold2xEnabled(v);
                             }}
                           />
-                        </GlassSurface>
-                        <GlassSurface
-                          radius={14}
+                        </PlayerSheetCard>
+                        <PlayerSheetCard
                           style={{
                             width: winW > winH ? '49%' : '100%',
-                            padding: 11,
+                            paddingHorizontal: 13,
+                            paddingVertical: 11,
                             flexDirection: 'row',
                             justifyContent: 'space-between',
                             alignItems: 'center',
@@ -2206,17 +2256,19 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                           </Text>
                           <GlassToggle
                             value={swipeEnabled}
+                            activeTrackColor="#FFFFFF"
+                            activeThumbColor="#111217"
                             onValueChange={v => {
                               setSwipeEnabled(v);
                               settingsStorage.setSwipeGesturesEnabled(v);
                             }}
                           />
-                        </GlassSurface>
-                        <GlassSurface
-                          radius={14}
+                        </PlayerSheetCard>
+                        <PlayerSheetCard
                           style={{
                             width: winW > winH ? '49%' : '100%',
-                            padding: 11,
+                            paddingHorizontal: 13,
+                            paddingVertical: 11,
                             flexDirection: 'row',
                             justifyContent: 'space-between',
                             alignItems: 'center',
@@ -2226,17 +2278,19 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                           </Text>
                           <GlassToggle
                             value={ambientGlow}
+                            activeTrackColor="#FFFFFF"
+                            activeThumbColor="#111217"
                             onValueChange={v => {
                               setAmbientGlow(v);
                               settingsStorage.setAmbientGlowEnabled(v);
                             }}
                           />
-                        </GlassSurface>
-                        <GlassSurface
-                          radius={14}
+                        </PlayerSheetCard>
+                        <PlayerSheetCard
                           style={{
                             width: winW > winH ? '49%' : '100%',
-                            padding: 11,
+                            paddingHorizontal: 13,
+                            paddingVertical: 11,
                             flexDirection: 'row',
                             justifyContent: 'space-between',
                             alignItems: 'center',
@@ -2246,16 +2300,16 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                           </Text>
                           <GlassToggle
                             value={hideSeekButtons}
+                            activeTrackColor="#FFFFFF"
+                            activeThumbColor="#111217"
                             onValueChange={v => {
                               setHideSeekButtons(v);
                               settingsStorage.setHideSeekButtons(v);
                             }}
                           />
-                        </GlassSurface>
+                        </PlayerSheetCard>
                       </View>
-                      <Text style={{color: 'rgba(255,255,255,0.6)', fontSize: 11.5, fontWeight: '700', marginTop: 2}}>
-                        Picture Mode
-                      </Text>
+                      <PlayerSheetSectionLabel label="Picture Mode" />
                       <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8}}>
                         {(
                           [
@@ -2266,19 +2320,12 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                             {id: 'oled', label: 'OLED Dim'},
                           ] as const
                         ).map(pm => (
-                          <Pressable
+                          <PlayerSheetPill
                             key={pm.id}
+                            label={pm.label}
+                            selected={pictureMode === pm.id}
                             onPress={() => setPictureMode(pm.id)}
-                            style={{
-                              paddingHorizontal: 12,
-                              paddingVertical: 9,
-                              borderRadius: 12,
-                              backgroundColor: pictureMode === pm.id ? theme.amberEnd : 'rgba(255,255,255,0.08)',
-                            }}>
-                            <Text style={{color: pictureMode === pm.id ? '#111' : '#FFF', fontWeight: '800', fontSize: 12}}>
-                              {pm.label}
-                            </Text>
-                          </Pressable>
+                          />
                         ))}
                       </View>
                     </>
@@ -2295,19 +2342,28 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                           showToast('Subtitles: Off');
                         }}
                       />
-                      <GlassSurface radius={14} style={{padding: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
+                      <PlayerSheetCard style={{paddingHorizontal: 13, paddingVertical: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
                         <Text style={{color: '#FFF', fontWeight: '700', fontSize: 13}}>Subtitle delay</Text>
-                        <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
+                        <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>
                           <Pressable
                             onPress={() => {
                               const next = Number((subOffset - 0.5).toFixed(1));
                               setSubOffset(next);
                               saveTitlePlayerPrefs(infoLink, {subtitleOffsetSec: next});
                             }}
-                            style={{width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center'}}>
-                            <Text style={{color: '#FFF', fontWeight: '800'}}>-</Text>
+                            style={{
+                              width: 30,
+                              height: 30,
+                              borderRadius: 15,
+                              backgroundColor: 'rgba(255,255,255,0.12)',
+                              borderWidth: 1,
+                              borderColor: 'rgba(255,255,255,0.16)',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}>
+                            <Text style={{color: '#FFF', fontWeight: '700'}}>-</Text>
                           </Pressable>
-                          <Text style={{color: '#FFF', fontWeight: '800', minWidth: 42, textAlign: 'center'}}>
+                          <Text style={{color: '#FFF', fontWeight: '700', fontVariant: ['tabular-nums'], minWidth: 44, textAlign: 'center'}}>
                             {subOffset > 0 ? `+${subOffset}s` : `${subOffset}s`}
                           </Text>
                           <Pressable
@@ -2316,13 +2372,24 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                               setSubOffset(next);
                               saveTitlePlayerPrefs(infoLink, {subtitleOffsetSec: next});
                             }}
-                            style={{width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center'}}>
-                            <Text style={{color: '#FFF', fontWeight: '800'}}>+</Text>
+                            style={{
+                              width: 30,
+                              height: 30,
+                              borderRadius: 15,
+                              backgroundColor: 'rgba(255,255,255,0.12)',
+                              borderWidth: 1,
+                              borderColor: 'rgba(255,255,255,0.16)',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}>
+                            <Text style={{color: '#FFF', fontWeight: '700'}}>+</Text>
                           </Pressable>
                         </View>
-                      </GlassSurface>
+                      </PlayerSheetCard>
                       <View style={{flexDirection: 'row', gap: 8}}>
-                        <Pressable
+                        <PlayerSheetPill
+                          flex
+                          label={t('localSubtitle')}
                           onPress={async () => {
                             try {
                               const res = await DocumentPicker.getDocumentAsync({type: '*/*', copyToCacheDirectory: true});
@@ -2335,11 +2402,16 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                               }
                             } catch {}
                           }}
-                          style={{flex: 1, paddingVertical: 10, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center'}}>
-                          <Text style={{color: '#FFF', fontWeight: '700', fontSize: 12}}>{t('localSubtitle')}</Text>
-                        </Pressable>
-                        <Pressable
+                        />
+                        <PlayerSheetPill
+                          flex
                           disabled={translatingSub}
+                          selected={translatingSub}
+                          label={
+                            translatingSub
+                              ? t('translating')
+                              : `${t('translateSubtitles')} (${appLang === 'en' ? 'Hindi' : appLangMeta.nativeName})`
+                          }
                           onPress={async () => {
                             const targetTrack =
                               validTextTracks[selectedSubIdx ?? 0] ||
@@ -2363,25 +2435,45 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                               setTranslatingSub(false);
                             }
                           }}
-                          style={{flex: 1, paddingVertical: 10, borderRadius: 12, backgroundColor: theme.amberEnd, alignItems: 'center', opacity: translatingSub ? 0.6 : 1}}>
-                          <Text style={{color: '#111', fontWeight: '800', fontSize: 12}}>
-                            {translatingSub ? t('translating') : `${t('translateSubtitles')} (${appLang === 'en' ? 'Hindi' : appLangMeta.nativeName})`}
-                          </Text>
-                        </Pressable>
+                        />
                       </View>
-                      <View style={{flexDirection: 'row', gap: 8}}>
+                      <View style={{flexDirection: 'row', gap: 8, alignItems: 'center'}}>
                         <TextInput
                           value={subQuery}
                           onChangeText={setSubQuery}
                           onSubmitEditing={() => void searchOpenSubtitles()}
                           placeholder="Search OpenSubtitles..."
                           placeholderTextColor="rgba(255,255,255,0.45)"
-                          style={{flex: 1, height: 40, borderRadius: 12, paddingHorizontal: 12, backgroundColor: 'rgba(255,255,255,0.08)', color: '#FFF', fontSize: 13}}
+                          style={{
+                            flex: 1,
+                            height: 40,
+                            borderRadius: 14,
+                            paddingHorizontal: 13,
+                            backgroundColor: 'rgba(255,255,255,0.065)',
+                            borderWidth: 1,
+                            borderColor: 'rgba(255,255,255,0.12)',
+                            color: '#FFF',
+                            fontSize: 13,
+                          }}
                         />
-                        <Pressable onPress={() => void searchOpenSubtitles()} style={{width: 40, height: 40, borderRadius: 12, backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center'}}>
-                          <Search size={16} color="#111" />
+                        <Pressable
+                          onPress={() => void searchOpenSubtitles()}
+                          style={{
+                            width: 40,
+                            height: 40,
+                            borderRadius: 14,
+                            backgroundColor: 'rgba(255,255,255,0.16)',
+                            borderWidth: 1,
+                            borderColor: 'rgba(255,255,255,0.28)',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}>
+                          <Search size={16} color="#FFFFFF" />
                         </Pressable>
                       </View>
+                      {validTextTracks.length > 0 ? (
+                        <PlayerSheetSectionLabel label={`Subtitle Tracks (${validTextTracks.length})`} />
+                      ) : null}
                       {validTextTracks.map((tr, i) => (
                         <PlayerSheetRow
                           key={`${tr.uri}_${i}`}
@@ -2396,8 +2488,10 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                         />
                       ))}
                       {subResults.map((sub, i) => (
-                        <Pressable
+                        <PlayerSheetRow
                           key={sub.IDSubtitleFile || i}
+                          title={sub.MovieName || subQuery}
+                          subtitle={`${sub.LanguageName} · ${sub.InfoReleaseGroup || 'SRT'}`}
                           onPress={() => {
                             const uri = String(sub.SubDownloadLink || '').replace(/\.gz$/, '');
                             if (uri) {
@@ -2407,14 +2501,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                               showToast(`Loaded ${sub.LanguageName || 'Subtitle'}`);
                             }
                           }}
-                          style={{padding: 11, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.06)'}}>
-                          <Text numberOfLines={1} style={{color: '#FFF', fontWeight: '700', fontSize: 12.5}}>
-                            {sub.MovieName || subQuery}
-                          </Text>
-                          <Text style={{color: 'rgba(255,255,255,0.58)', fontSize: 11}}>
-                            {sub.LanguageName} · {sub.InfoReleaseGroup || 'SRT'}
-                          </Text>
-                        </Pressable>
+                        />
                       ))}
                     </>
                   )}

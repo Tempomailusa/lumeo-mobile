@@ -1,4 +1,4 @@
-import React, {useMemo, useRef, useState} from 'react';
+import React, {useCallback, useMemo, useRef, useState} from 'react';
 import {Image, Pressable, Text, View, type LayoutChangeEvent} from 'react-native';
 import {Gesture, GestureDetector} from 'react-native-gesture-handler';
 import {runOnJS} from 'react-native-reanimated';
@@ -47,6 +47,12 @@ export const VegaSeekbar: React.FC<VegaSeekbarProps> = ({
   trackWidthRef.current = trackWidth;
   const durationRef = useRef(duration);
   durationRef.current = duration;
+  const positionRef = useRef(position);
+  positionRef.current = position;
+  const onScrubMoveRef = useRef(onScrubMove);
+  onScrubMoveRef.current = onScrubMove;
+  const onScrubEndRef = useRef(onScrubEnd);
+  onScrubEndRef.current = onScrubEnd;
 
   const displayPos = scrubSec ?? position;
   const ratio = duration > 0 ? Math.max(0, Math.min(1, displayPos / duration)) : 0;
@@ -56,32 +62,32 @@ export const VegaSeekbar: React.FC<VegaSeekbarProps> = ({
   const pillWidth = 84;
   const pillLeft = Math.max(0, Math.min(Math.max(0, trackWidth - pillWidth), thumbX - pillWidth / 2));
 
-  const beginScrub = (x: number) => {
+  const beginScrub = useCallback((x: number) => {
     const w = Math.max(1, trackWidthRef.current);
     const d = durationRef.current;
-    scrubStartRef.current = position;
+    scrubStartRef.current = positionRef.current;
     if (d <= 0) return;
     const sec = Math.max(0, Math.min(1, x / w)) * d;
     setScrubSec(sec);
-    onScrubMove(sec);
-  };
+    onScrubMoveRef.current(sec);
+  }, []);
 
-  const moveScrub = (x: number) => {
+  const moveScrub = useCallback((x: number) => {
     const w = Math.max(1, trackWidthRef.current);
     const d = durationRef.current;
     if (d <= 0) return;
     const sec = Math.max(0, Math.min(1, x / w)) * d;
     setScrubSec(sec);
-    onScrubMove(sec);
-  };
+    onScrubMoveRef.current(sec);
+  }, []);
 
-  const endScrub = (x: number) => {
+  const endScrub = useCallback((x: number) => {
     const w = Math.max(1, trackWidthRef.current);
     const d = durationRef.current;
     const sec = d > 0 ? Math.max(0, Math.min(1, x / w)) * d : 0;
     setScrubSec(null);
-    if (d > 0) onScrubEnd(sec);
-  };
+    if (d > 0) onScrubEndRef.current(sec);
+  }, []);
 
   const pan = useMemo(
     () =>
@@ -102,7 +108,7 @@ export const VegaSeekbar: React.FC<VegaSeekbarProps> = ({
           'worklet';
           runOnJS(setScrubSec)(null);
         }),
-    [],
+    [beginScrub, moveScrub, endScrub],
   );
 
   const handleTrackLayout = (e: LayoutChangeEvent) => {
@@ -115,7 +121,7 @@ export const VegaSeekbar: React.FC<VegaSeekbarProps> = ({
   const delta = scrubSec !== null ? Math.round(scrubSec - scrubStartRef.current) : 0;
 
   return (
-    <View style={{flexDirection: 'row', alignItems: 'center', gap: 12}}>
+    <View style={{flexDirection: 'row', alignItems: 'center', gap: 12, overflow: 'visible'}}>
       <Text
         allowFontScaling={false}
         style={{
@@ -128,14 +134,14 @@ export const VegaSeekbar: React.FC<VegaSeekbarProps> = ({
         {fmtSec(displayPos)}
       </Text>
 
-      <View style={{flex: 1, position: 'relative'}} onLayout={handleTrackLayout}>
+      <View style={{flex: 1, position: 'relative', overflow: 'visible'}} onLayout={handleTrackLayout}>
         {scrubSec !== null && trackWidth > 0 ? (
           thumbUri ? (
             <View
               pointerEvents="none"
               style={{
                 position: 'absolute',
-                bottom: 30,
+                bottom: 36,
                 left: previewLeft,
                 width: PREVIEW_W,
                 height: PREVIEW_H,
@@ -144,7 +150,8 @@ export const VegaSeekbar: React.FC<VegaSeekbarProps> = ({
                 borderColor: 'rgba(255,255,255,0.34)',
                 backgroundColor: 'rgba(18,20,26,0.92)',
                 overflow: 'hidden',
-                zIndex: 40,
+                zIndex: 90,
+                elevation: 16,
               }}>
               <Image source={{uri: thumbUri}} style={{width: '100%', height: '100%'}} resizeMode="cover" />
               <View
@@ -168,17 +175,18 @@ export const VegaSeekbar: React.FC<VegaSeekbarProps> = ({
               pointerEvents="none"
               style={{
                 position: 'absolute',
-                bottom: 30,
+                bottom: 36,
                 left: pillLeft,
                 minWidth: pillWidth,
                 paddingHorizontal: 10,
-                paddingVertical: 4,
+                paddingVertical: 5,
                 borderRadius: 12,
                 borderWidth: 1,
                 borderColor: 'rgba(255,255,255,0.34)',
-                backgroundColor: 'rgba(24,26,34,0.86)',
+                backgroundColor: 'rgba(18,20,28,0.92)',
                 alignItems: 'center',
-                zIndex: 40,
+                zIndex: 90,
+                elevation: 16,
               }}>
               <Text style={{color: '#FFFFFF', fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums']}}>
                 {fmtSec(scrubSec)}

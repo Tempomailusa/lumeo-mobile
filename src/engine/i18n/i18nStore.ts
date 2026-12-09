@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useMemo, useState} from 'react';
 import {create} from 'zustand';
+import {scheduleWhenIdle} from '../performance/idleWork';
 import {appStorage, cacheStorage} from '../storage/mmkv';
 import {translateBatchFree} from './autoTranslator';
 import {getLanguageMeta} from './languages';
@@ -176,16 +177,19 @@ export const useAutoTranslatedMap = (
       return;
     }
     let cancelled = false;
-    translateBatchFree(texts.slice(0, 60), lang)
-      .then(res => {
-        if (!cancelled) setDict(res);
-      })
-      .catch(() => {});
+    const cancelIdle = scheduleWhenIdle(() => {
+      translateBatchFree(texts.slice(0, 60), lang)
+        .then(res => {
+          if (!cancelled) setDict(res);
+        })
+        .catch(() => {});
+    }, 60);
     return () => {
       cancelled = true;
+      cancelIdle();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lang, enabled, stableKey]);
 
-  return dict;
+  return lang === 'en' || !enabled ? EMPTY_DICT : dict;
 };

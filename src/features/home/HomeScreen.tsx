@@ -1,7 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   FlatList,
-  Image,
   Modal,
   Pressable,
   RefreshControl,
@@ -9,6 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import {Image} from 'expo-image';
 import {FlashList} from '@shopify/flash-list';
 import {create} from 'zustand';
 import LinearGradient from 'react-native-linear-gradient';
@@ -45,15 +45,9 @@ import {showToast} from '../../design-system/components/ToastHost';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
 import {appAnalytics} from '../../engine/analytics/appAnalytics';
 import {useAutoTranslatedMap, useT} from '../../engine/i18n/i18nStore';
-import {
-  fetchAnimeTrending,
-  fetchReleaseCalendar,
-  fetchTrendingTop10,
-  type PublicMetaItem,
-} from '../../engine/metadata/publicMetadata';
+import {type PublicMetaItem} from '../../engine/metadata/publicMetadata';
 import {useLibraryStore, type HistoryEntry} from '../../engine/library/libraryStore';
 import {useProviderStore} from '../../engine/providers/activeProviderStore';
-import {providerManager} from '../../engine/providers/providerManager';
 import type {Catalog, Post} from '../../engine/providers/types';
 import {buildSmartPicks, type SmartPickCandidate} from '../../engine/recommendations/smartPicker';
 import {useProfilesStore} from '../../engine/storage/profilesStore';
@@ -93,9 +87,10 @@ const HomeHeroBackdrop: React.FC<{active: boolean; topInset: number; bg: string}
         <Image
           source={{uri: heroUri}}
           blurRadius={2}
-          resizeMode="cover"
-          resizeMethod="resize"
-          fadeDuration={0}
+          contentFit="cover"
+          cachePolicy="memory-disk"
+          recyclingKey={heroUri}
+          transition={120}
           style={{width: '100%', height: '100%'}}
         />
         <LinearGradient
@@ -351,28 +346,36 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   }, [activeProviderValue, activeValue, installed.length]);
 
   // Auto-load when returning to HomeTab + refresh user appearance toggles only when changed
+  const homeSnapshotRef = useRef({
+    provider: activeProviderValue,
+    hasCatalogs: catalogs.length > 0,
+    loadingRows,
+    hasTop10: top10Movies.length > 0,
+    loadingDiscovery,
+  });
+  homeSnapshotRef.current = {
+    provider: activeProviderValue,
+    hasCatalogs: catalogs.length > 0,
+    loadingRows,
+    hasTop10: top10Movies.length > 0,
+    loadingDiscovery,
+  };
+
   useFocusEffect(
     useCallback(() => {
       const nextSnap = `${settingsStorage.isShowHeroBookmark() ? 1 : 0}_${settingsStorage.isShowContinueWatching() ? 1 : 0}`;
       setPrefsSnap(prev => (prev === nextSnap ? prev : nextSnap));
-      if (activeProviderValue && catalogs.length === 0 && !loadingRows) {
+      const snap = homeSnapshotRef.current;
+      if (snap.provider && !snap.hasCatalogs && !snap.loadingRows) {
         void loadProviderHome(true);
       }
-      if (top10Movies.length === 0 && !loadingDiscovery) {
+      if (!snap.hasTop10 && !snap.loadingDiscovery) {
         void loadDiscovery();
       }
-    }, [
-      activeProviderValue,
-      catalogs.length,
-      loadingRows,
-      loadProviderHome,
-      top10Movies.length,
-      loadingDiscovery,
-      loadDiscovery,
-    ]),
+    }, [loadProviderHome, loadDiscovery]),
   );
 
-  const handleLoadLocalFile = async () => {
+  const handleLoadLocalFile = useCallback(async () => {
     try {
       const res = await DocumentPicker.getDocumentAsync({
         type: 'video/*',
@@ -391,7 +394,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     } catch {
       showToast('Could not open file picker');
     }
-  };
+  }, [onPlayLocal]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -416,6 +419,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   const showBookmarkOnHero = settingsStorage.isShowHeroBookmark();
   const heroItems: HeroDeckItem[] = useMemo(() => {
+    void saved;
     if (!activeProviderValue) return [];
     const firstCatalog = filteredCatalogs[0];
     const providerPosts = firstCatalog ? rows[firstCatalog.filter] || [] : [];
@@ -672,7 +676,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     [],
   );
 
-  const renderHomeHeader = (
+  const renderHomeHeader = useMemo(
+    () => (
     <View style={{position: 'relative'}}>
       {/* Isolated hero glow backdrop (zero HomeScreen re-renders on HeroDeck swipe) */}
       <HomeHeroBackdrop
@@ -969,6 +974,38 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </>
         ) : null}
     </View>
+    ),
+      [
+      activeProvider,
+      activeProfile.name,
+      chip,
+      dismissHoldPreview,
+      handleActiveHeroChange,
+      handleLoadLocalFile,
+      heroItems.length,
+      history,
+      homeChipLabel,
+      insets.top,
+      loadingRows,
+      localizedHeroItems,
+      onOpenLiveTv,
+      onOpenProfiles,
+      onOpenProviders,
+      onOpenSources,
+      onOpenTitle,
+      openCardPreview,
+      posterItemLayout,
+      showSkeletonRails,
+      t,
+      theme.border,
+      theme.glassStrong,
+      theme.bg,
+      theme.muted,
+      theme.navActiveBg,
+      theme.navActiveText,
+      theme.text,
+      theme.topHighlight,
+    ],
   );
 
   return (
@@ -1200,8 +1237,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                         {spot.poster ? (
                           <Image
                             source={{uri: spot.poster}}
+                            recyclingKey={spot.poster}
+                            contentFit="cover"
+                            cachePolicy="memory-disk"
+                            transition={0}
                             style={{width: 78, height: 112, borderRadius: 16}}
-                            resizeMode="cover"
                           />
                         ) : null}
                         <View style={{flex: 1, gap: 6}}>
@@ -1800,7 +1840,7 @@ const SeeAllRailCard: React.FC<{
   label: string;
   count: number;
   onPress: () => void;
-}> = ({label, count, onPress}) => {
+}> = React.memo(({label, count, onPress}) => {
   const theme = useLumeoTheme();
   return (
     <AnimatedPressable
@@ -1841,4 +1881,4 @@ const SeeAllRailCard: React.FC<{
       </GlassSurface>
     </AnimatedPressable>
   );
-};
+});

@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
-import {Dimensions, Image, Pressable, Text, View} from 'react-native';
+import {Dimensions, Pressable, Text, View} from 'react-native';
+import {Image} from 'expo-image';
 import {useIsFocused} from '@react-navigation/native';
 import {Gesture, GestureDetector} from 'react-native-gesture-handler';
 import Animated, {
@@ -14,7 +15,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import LinearGradient from 'react-native-linear-gradient';
-import {Bookmark, Play, Plus} from 'lucide-react-native';
+import {Bookmark, Play} from 'lucide-react-native';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
 import {useT} from '../../engine/i18n/i18nStore';
 import {useLumeoTheme} from '../ThemeProvider';
@@ -22,6 +23,8 @@ import {settingsStorage} from '../../engine/storage/settingsStore';
 import {AnimatedPressable} from './AnimatedPressable';
 import {AmberButton} from './AmberButton';
 import {HeroDeckSkeleton} from './Skeleton';
+
+const AnimatedExpoImage = Animated.createAnimatedComponent(Image);
 
 const SCREEN_W = Dimensions.get('window').width;
 const CARD_W = Math.min(284, Math.round(SCREEN_W * 0.74));
@@ -180,11 +183,12 @@ const DeckCardLayer: React.FC<DeckCardLayerProps> = React.memo(
         ]}>
         <Pressable onPress={item.onOpen} style={{flex: 1}}>
           {item.image ? (
-            <Animated.Image
+            <AnimatedExpoImage
               source={{uri: item.image}}
-              resizeMode="cover"
-              resizeMethod="resize"
-              fadeDuration={0}
+              recyclingKey={item.image}
+              contentFit="cover"
+              cachePolicy="memory-disk"
+              transition={0}
               style={[{width: '100%', height: '100%'}, imageParallaxStyle]}
             />
           ) : null}
@@ -289,7 +293,7 @@ const DeckCardLayer: React.FC<DeckCardLayerProps> = React.memo(
 );
 
 export const HeroDeck: React.FC<HeroDeckProps> = React.memo(
-  ({items, scrollY, onActiveChange}) => {
+  ({items, onActiveChange}) => {
     const theme = useLumeoTheme();
     const isFocused = useIsFocused();
     const deckItems = useMemo(() => items.slice(0, 6), [items]);
@@ -304,6 +308,7 @@ export const HeroDeck: React.FC<HeroDeckProps> = React.memo(
     const isAnimating = useSharedValue(false);
 
     const safeIdx = count > 0 ? activeIdx % count : 0;
+    const firstItemId = deckItems[0]?.id;
 
     // Reset index smoothly if data source reloads
     useEffect(() => {
@@ -311,7 +316,7 @@ export const HeroDeck: React.FC<HeroDeckProps> = React.memo(
       dragX.value = 0;
       isAnimating.value = false;
       setActiveIdx(0);
-    }, [count, deckItems[0]?.id, activeIdxSV, dragX, isAnimating]);
+    }, [count, firstItemId, activeIdxSV, dragX, isAnimating]);
 
     useEffect(() => {
       if (count > 0 && onActiveChange) {

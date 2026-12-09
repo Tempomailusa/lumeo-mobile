@@ -262,9 +262,9 @@ private class Api33LiquidGlassRenderer : GlassBackdropRenderer {
     ) {
         if (!canvas.isHardwareAccelerated) return
 
-        // Downsample backdrop to 0.35x during active scroll (88% fewer shader pixels than 1x)
+        // Downsample backdrop to 0.25x during active scroll (94% fewer pixels than 1x)
         // and settle cleanly at 0.5x + crisp 1.0x highlight rim when idle.
-        val captureScale = if (activeScroll || adaptiveTier >= 2) 0.35f else 0.5f
+        val captureScale = if (activeScroll || adaptiveTier >= 2) 0.25f else 0.5f
         val captureW = max(1, (width * captureScale).toInt())
         val captureH = max(1, (height * captureScale).toInt())
         val sizeChanged = width != lastW || height != lastH || captureW != lastCaptureW || captureH != lastCaptureH
@@ -547,14 +547,19 @@ class KyantLiquidGlassView(context: Context) : FrameLayout(context) {
     }
 
     private val scrollChangedListener = ViewTreeObserver.OnScrollChangedListener {
-        lastScrollAtMs = SystemClock.uptimeMillis()
+        val nowMs = SystemClock.uptimeMillis()
+        lastScrollAtMs = nowMs
         if (!choreographerArmed && isAttachedToWindow) {
             choreographerArmed = true
             Choreographer.getInstance().postFrameCallback(choreographerCallback)
         }
         removeCallbacks(settleRunnable)
-        postDelayed(settleRunnable, 125L)
-        markBackdropDirty()
+        postDelayed(settleRunnable, 140L)
+        if (nowMs - lastDrawAtMs >= 58L) {
+            markBackdropDirty()
+        } else {
+            backdropDirty = true
+        }
     }
 
     private val globalLayoutListener = ViewTreeObserver.OnGlobalLayoutListener {
@@ -772,7 +777,7 @@ class KyantLiquidGlassView(context: Context) : FrameLayout(context) {
             val activeScroll = (nowMs - lastScrollAtMs) < 110L
             frameCounter++
             val minCaptureGapMs = when {
-                adaptiveTier >= 2 || activeScroll -> 33L
+                adaptiveTier >= 2 || activeScroll -> 64L
                 else -> 0L
             }
             val shouldRecapture =

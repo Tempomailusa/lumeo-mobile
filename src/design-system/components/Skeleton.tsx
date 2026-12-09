@@ -22,28 +22,26 @@ interface ShimmerBoxProps {
   style?: ViewStyle;
 }
 
+const useSharedShimmerStyle = () => {
+  const pulse = useSharedValue(0.5);
+  useEffect(() => {
+    pulse.value = withRepeat(
+      withSequence(
+        withTiming(0.88, {duration: 750, easing: Easing.inOut(Easing.sin)}),
+        withTiming(0.42, {duration: 750, easing: Easing.inOut(Easing.sin)}),
+      ),
+      -1,
+      false,
+    );
+  }, [pulse]);
+  return useAnimatedStyle(() => ({opacity: pulse.value}));
+};
+
 export const ShimmerBox: React.FC<ShimmerBoxProps> = React.memo(
   ({width, height, borderRadius = 16, style}) => {
     const theme = useLumeoTheme();
-    const pulse = useSharedValue(0.45);
-
-    useEffect(() => {
-      pulse.value = withRepeat(
-        withSequence(
-          withTiming(0.88, {duration: 750, easing: Easing.inOut(Easing.sin)}),
-          withTiming(0.42, {duration: 750, easing: Easing.inOut(Easing.sin)}),
-        ),
-        -1,
-        false,
-      );
-    }, [pulse]);
-
-    const pulseStyle = useAnimatedStyle(() => ({
-      opacity: pulse.value,
-    }));
-
     return (
-      <Animated.View
+      <View
         style={[
           {
             width,
@@ -51,7 +49,6 @@ export const ShimmerBox: React.FC<ShimmerBoxProps> = React.memo(
             borderRadius,
             backgroundColor: theme.glassStrong,
           },
-          pulseStyle,
           style,
         ]}
       />
@@ -61,8 +58,9 @@ export const ShimmerBox: React.FC<ShimmerBoxProps> = React.memo(
 
 export const HeroDeckSkeleton: React.FC = () => {
   const theme = useLumeoTheme();
+  const pulseStyle = useSharedShimmerStyle();
   return (
-    <View style={{marginTop: 34, alignItems: 'center'}}>
+    <Animated.View style={[{marginTop: 34, alignItems: 'center'}, pulseStyle]}>
       <View style={{width: CARD_W, height: CARD_H, position: 'relative', alignItems: 'center'}}>
         <View
           style={{
@@ -90,26 +88,29 @@ export const HeroDeckSkeleton: React.FC = () => {
         />
         <ShimmerBox width={CARD_W} height={CARD_H} borderRadius={30} />
       </View>
-    </View>
+    </Animated.View>
   );
 };
 
-export const PosterRailSkeleton: React.FC<{titleWidth?: number}> = ({titleWidth = 130}) => (
-  <View style={{marginTop: 28}}>
-    <ShimmerBox width={titleWidth} height={22} borderRadius={10} style={{marginBottom: 14}} />
-    <ScrollView
-      horizontal
-      scrollEnabled={false}
-      showsHorizontalScrollIndicator={false}
-      style={{marginHorizontal: -18}}
-      contentContainerStyle={{paddingHorizontal: 18, gap: 13}}>
-      {[0, 1, 2, 3, 4].map(i => (
-        <View key={i} style={{width: 116, gap: 8}}>
-          <ShimmerBox width={116} height={174} borderRadius={RADIUS.poster} />
-          <ShimmerBox width={92} height={13} borderRadius={6} />
-          <ShimmerBox width={54} height={11} borderRadius={6} />
-        </View>
-      ))}
-    </ScrollView>
-  </View>
-);
+export const PosterRailSkeleton: React.FC<{titleWidth?: number}> = ({titleWidth = 130}) => {
+  const pulseStyle = useSharedShimmerStyle();
+  return (
+    <Animated.View style={[{marginTop: 28}, pulseStyle]}>
+      <ShimmerBox width={titleWidth} height={22} borderRadius={10} style={{marginBottom: 14}} />
+      <ScrollView
+        horizontal
+        scrollEnabled={false}
+        showsHorizontalScrollIndicator={false}
+        style={{marginHorizontal: -18}}
+        contentContainerStyle={{paddingHorizontal: 18, gap: 13}}>
+        {[0, 1, 2, 3, 4].map(i => (
+          <View key={i} style={{width: 116, gap: 8}}>
+            <ShimmerBox width={116} height={174} borderRadius={RADIUS.poster} />
+            <ShimmerBox width={92} height={13} borderRadius={6} />
+            <ShimmerBox width={54} height={11} borderRadius={6} />
+          </View>
+        ))}
+      </ScrollView>
+    </Animated.View>
+  );
+};

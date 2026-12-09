@@ -14,7 +14,6 @@ import {enableFreeze, enableScreens} from 'react-native-screens';
 import type {BottomTabBarProps} from '@react-navigation/bottom-tabs';
 import mobileAds from 'react-native-google-mobile-ads';
 import {hasNativeAnimatedSplash, hideBootSplash} from '../engine/utils/bootSplash';
-import '../global.css';
 
 enableScreens(true);
 enableFreeze(true);
@@ -242,12 +241,12 @@ const TabsNavigator: React.FC<TabsNavigatorProps> = React.memo(
             tabBar={renderTabBar}
             screenOptions={{
               headerShown: false,
-              lazy: false,
+              lazy: true,
               freezeOnBlur: true,
-              animation: 'shift',
+              animation: 'fade',
               transitionSpec: {
                 animation: 'timing',
-                config: {duration: 185},
+                config: {duration: 130},
               },
               sceneStyle: {backgroundColor: theme.bg},
             }}>
@@ -606,7 +605,7 @@ export default function LumeoApp() {
     // Initialize DoH + WARP/ByeDPI immediately so cold-start preloads never leak via ISP DNS
     const networkReady = initializeNetworkStack();
     void import('../engine/home/homePreloadService').then(m => m.startInitialHomePreload());
-    // Warm all tab screens early while the splash logo animation plays so tab switching is instant
+    // Warm non-active modules when JS thread goes idle AFTER first home render settles
     const warmTimers = [
       setTimeout(() => {
         try {
@@ -615,14 +614,14 @@ export default function LumeoApp() {
           require('../features/downloads/DownloadsScreen');
           require('../features/settings/SettingsScreen');
         } catch {}
-      }, 40),
+      }, 900),
       setTimeout(() => {
         try {
           require('../features/details/TitleDetailScreen');
           require('../features/player/PlayerScreen');
           require('../features/livetv/LiveTvScreen');
         } catch {}
-      }, 240),
+      }, 1500),
     ];
     void networkReady.finally(() => {
       extensionManager.startAutoUpdateLoop();

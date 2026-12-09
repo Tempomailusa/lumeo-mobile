@@ -213,6 +213,7 @@ const executeProvider = async (
   const module = {exports};
   const context = Object.freeze({...providerContext, commonHeaders});
 
+  // eslint-disable-next-line no-new-func
   const executeModule = new Function(
     'exports',
     'module',
