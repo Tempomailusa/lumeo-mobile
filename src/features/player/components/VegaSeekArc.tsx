@@ -1,6 +1,5 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {Pressable, StyleSheet, Text, View} from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import {Pressable, Text, View} from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -161,67 +160,51 @@ const VegaSeekButton: React.FC<{
 
   return (
     <Animated.View style={wrapperStyle}>
-      <Pressable
-        disabled={!visible}
-        onPress={handlePress}
-        hitSlop={14}
-        style={({pressed}) => [
-          {
-            width: 62,
-            height: 62,
-            borderRadius: 31,
-            backgroundColor: 'rgba(20, 22, 28, 0.36)',
+      <Pressable disabled={!visible} onPress={handlePress} hitSlop={14}>
+        <View
+          style={{
+            width: 58,
+            height: 58,
+            borderRadius: 29,
+            backgroundColor: 'rgba(255,255,255,0.09)',
             borderWidth: 1,
-            borderColor: 'rgba(255,255,255,0.32)',
+            borderColor: 'rgba(255,255,255,0.16)',
             alignItems: 'center',
             justifyContent: 'center',
             overflow: 'hidden',
-            shadowColor: '#000',
-            shadowOffset: {width: 0, height: 6},
-            shadowOpacity: 0.36,
-            shadowRadius: 14,
-          },
-          pressed && {transform: [{scale: 0.92}], backgroundColor: 'rgba(255,255,255,0.22)'},
-        ]}>
-        <LinearGradient
-          pointerEvents="none"
-          colors={['rgba(255,255,255,0.28)', 'rgba(255,255,255,0.06)', 'rgba(255,255,255,0.14)']}
-          locations={[0, 0.42, 1]}
-          start={{x: 0.05, y: 0}}
-          end={{x: 0.92, y: 1}}
-          style={StyleSheet.absoluteFill}
-        />
-        <View style={{width: size, height, alignItems: 'center', justifyContent: 'center'}}>
-          <Animated.View style={iconStyle}>
-            <SeekArcIcon size={size} color={color} isForward={isForward} />
-          </Animated.View>
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              {
-                position: 'absolute',
-                top: 0,
-                bottom: 0,
-                left: -size,
-                right: -size,
-                alignItems: 'center',
-                justifyContent: 'center',
-              },
-              labelStyle,
-            ]}>
-            <Text
-              numberOfLines={1}
-              style={{
-                color,
-                fontSize: Math.max(13, size * 0.36),
-                fontWeight: '700',
-                fontVariant: ['tabular-nums'],
-                includeFontPadding: false,
-                textAlign: 'center',
-              }}>
-              {isActive ? `${isForward ? '+' : '-'}${Math.floor(displaySkip)}` : `${seekSeconds}`}
-            </Text>
-          </Animated.View>
+          }}>
+          <View style={{width: size, height, alignItems: 'center', justifyContent: 'center'}}>
+            <Animated.View style={iconStyle}>
+              <SeekArcIcon size={size} color={color} isForward={isForward} />
+            </Animated.View>
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                {
+                  position: 'absolute',
+                  top: 0,
+                  bottom: 0,
+                  left: -size,
+                  right: -size,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                },
+                labelStyle,
+              ]}>
+              <Text
+                numberOfLines={1}
+                style={{
+                  color,
+                  fontSize: Math.max(11.5, size * 0.34),
+                  fontWeight: '700',
+                  fontVariant: ['tabular-nums'],
+                  includeFontPadding: false,
+                  textAlign: 'center',
+                }}>
+                {isActive ? `${isForward ? '+' : '-'}${Math.floor(displaySkip)}` : `${seekSeconds}`}
+              </Text>
+            </Animated.View>
+          </View>
         </View>
       </Pressable>
     </Animated.View>
@@ -245,7 +228,7 @@ export const VegaSeekControls: React.FC<{
   showControls,
   skipFeedbackLeft,
   skipFeedbackRight,
-  size = 36,
+  size = 34,
 }) => (
   <View
     pointerEvents={showControls ? 'box-none' : 'none'}
@@ -255,11 +238,11 @@ export const VegaSeekControls: React.FC<{
       bottom: 0,
       left: 0,
       right: 0,
-      paddingBottom: 24,
+      paddingBottom: 18,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 48,
+      gap: 54,
       zIndex: 28,
     }}>
     <VegaSeekButton
@@ -271,8 +254,8 @@ export const VegaSeekControls: React.FC<{
       skipTime={skipFeedbackLeft}
       visible={showControls || skipFeedbackLeft > 0}
     />
-    {/* Spacer matching 84px Liquid Glass Play/Pause center disc */}
-    <View style={{width: 90}} pointerEvents="none" />
+    {/* Spacer matching 76px frosted Play/Pause center disc */}
+    <View style={{width: 82}} pointerEvents="none" />
     <VegaSeekButton
       direction="forward"
       seekSeconds={seekSeconds}

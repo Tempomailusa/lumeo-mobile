@@ -986,6 +986,18 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
     return activeLangFeed?.shortLabel || '';
   }, [audioTracks, selectedAudioIdx, streamLanguageOptions, selectedSrv]);
 
+  const activeQualityShort =
+    selectedVideoIdx !== 'auto' && videoTracks[selectedVideoIdx]?.height
+      ? `${videoTracks[selectedVideoIdx].height}p`
+      : activeResolutionLabel !== t('server')
+        ? activeResolutionLabel
+        : 'Auto';
+  const qualityBadgeLabel = /4k|2160/i.test(activeQualityShort)
+    ? '4K'
+    : /480|360/i.test(activeQualityShort)
+      ? 'SD'
+      : 'HD';
+
   const bottomItems: BottomBarItem[] = [
     {
       id: 'audio',
@@ -997,7 +1009,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
     },
     {
       id: 'subtitle',
-      label: t('subtitles'),
+      label: subDisabled ? 'None' : validTextTracks[selectedSubIdx ?? 0]?.title || t('subtitles'),
       Icon: Subtitles,
       active: activeSheet === 'subtitles' || !subDisabled,
       visible: showCtrl('subtitles'),
@@ -1027,7 +1039,8 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
     },
     {
       id: 'server',
-      label: t('server'),
+      badge: qualityBadgeLabel,
+      label: activeQualityShort === 'Auto' ? t('server') : activeQualityShort,
       Icon: Server,
       active: activeSheet === 'server',
       visible: showCtrl('server') || showCtrl('quality'),
@@ -1284,12 +1297,19 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
         ) : null}
       </View>
 
-      {/* 2. Top/Bottom Scrim (.dim matching player-fixed.html) */}
+      {/* 2. Top/Bottom Scrim matching airy Vega + Liquid Glass preview */}
       {controlsVisible && !locked && !loading ? (
         <LinearGradient
           pointerEvents="none"
-          colors={['rgba(0,0,0,0.50)', 'transparent', 'transparent', 'rgba(0,0,0,0.60)']}
-          locations={[0, 0.26, 0.58, 1]}
+          colors={[
+            'rgba(0,0,0,0.62)',
+            'rgba(0,0,0,0.14)',
+            'transparent',
+            'transparent',
+            'rgba(0,0,0,0.22)',
+            'rgba(0,0,0,0.78)',
+          ]}
+          locations={[0, 0.22, 0.4, 0.6, 0.76, 1]}
           style={{position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 10}}
         />
       ) : null}
@@ -1332,7 +1352,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
         />
       ) : null}
 
-      {/* 5. Center Play / Pause Button (Liquid Glass .pp matching player-fixed.html) */}
+      {/* 5. Center Play / Pause Button (Crisp frosted circle, zero square clip artifacts) */}
       {!loading && controlsVisible && !locked && !streamFetchError && !playbackError ? (
         <View
           pointerEvents="box-none"
@@ -1342,7 +1362,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             bottom: 0,
             left: 0,
             right: 0,
-            paddingBottom: 24,
+            paddingBottom: 18,
             alignItems: 'center',
             justifyContent: 'center',
             zIndex: 29,
@@ -1352,40 +1372,35 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
               setPaused(p => !p);
               setControlTimeout();
             }}
-            hitSlop={16}
-            style={({pressed}) => [
-              {
-                width: 88,
-                height: 88,
-                borderRadius: 44,
-                backgroundColor: 'rgba(20, 22, 28, 0.36)',
+            hitSlop={16}>
+            <View
+              style={{
+                width: 76,
+                height: 76,
+                borderRadius: 38,
+                backgroundColor: 'rgba(20, 22, 28, 0.42)',
                 borderWidth: 1,
-                borderColor: 'rgba(255,255,255,0.34)',
+                borderColor: 'rgba(255,255,255,0.30)',
                 alignItems: 'center',
                 justifyContent: 'center',
                 overflow: 'hidden',
-                shadowColor: '#000',
-                shadowOffset: {width: 0, height: 8},
-                shadowOpacity: 0.4,
-                shadowRadius: 16,
-              },
-              pressed && {transform: [{scale: 0.92}], backgroundColor: 'rgba(255,255,255,0.24)'},
-            ]}>
-            <LinearGradient
-              pointerEvents="none"
-              colors={['rgba(255,255,255,0.30)', 'rgba(255,255,255,0.07)', 'rgba(255,255,255,0.14)']}
-              locations={[0, 0.42, 1]}
-              start={{x: 0.05, y: 0}}
-              end={{x: 0.92, y: 1}}
-              style={StyleSheet.absoluteFill}
-            />
-            {buffering ? (
-              <LumeoStreamLoader size={52} accentColor="#FFFFFF" />
-            ) : paused ? (
-              <Play size={38} color="#FFFFFF" fill="#FFFFFF" />
-            ) : (
-              <Pause size={38} color="#FFFFFF" fill="#FFFFFF" />
-            )}
+              }}>
+              <LinearGradient
+                pointerEvents="none"
+                colors={['rgba(255,255,255,0.22)', 'rgba(255,255,255,0.05)', 'rgba(255,255,255,0.10)']}
+                locations={[0, 0.45, 1]}
+                start={{x: 0.05, y: 0}}
+                end={{x: 0.92, y: 1}}
+                style={[StyleSheet.absoluteFill, {borderRadius: 38}]}
+              />
+              {buffering ? (
+                <LumeoStreamLoader size={46} accentColor={theme.amberEnd} />
+              ) : paused ? (
+                <Play size={32} color="#FFFFFF" fill="#FFFFFF" />
+              ) : (
+                <Pause size={32} color="#FFFFFF" fill="#FFFFFF" />
+              )}
+            </View>
           </Pressable>
         </View>
       ) : !loading && buffering && !streamFetchError && !playbackError ? (
@@ -1397,16 +1412,16 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             bottom: 0,
             left: 0,
             right: 0,
-            paddingBottom: 24,
+            paddingBottom: 18,
             alignItems: 'center',
             justifyContent: 'center',
             zIndex: 29,
           }}>
-          <LumeoStreamLoader size={56} accentColor={theme.amberEnd} />
+          <LumeoStreamLoader size={54} accentColor={theme.amberEnd} />
         </View>
       ) : null}
 
-      {/* 6. Top Controls Row (Liquid Glass .circ Back + .tp Title Pill Left, .tools Capsule Right) */}
+      {/* 6. Top Controls Row (Airy Vega Back + Borderless Title Left, Frosted Tool Rail Right) */}
       {!loading && controlsVisible && !locked && !streamFetchError ? (
         <View
           pointerEvents="box-none"
@@ -1416,82 +1431,83 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             left: horizPad,
             right: horizPad,
             flexDirection: 'row',
-            alignItems: 'flex-start',
+            alignItems: 'center',
             justifyContent: 'space-between',
-            gap: 12,
+            gap: 14,
             zIndex: 32,
           }}>
-          <View style={{flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10}}>
-            <Pressable
-              onPress={onBack}
-              hitSlop={10}
-              style={({pressed}) => [pressed && {transform: [{scale: 0.92}]}]}>
+          <View style={{flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12}}>
+            <Pressable onPress={onBack} hitSlop={10}>
               <PlayerGlassSurface
-                radius={22}
-                style={{width: 44, height: 44, alignItems: 'center', justifyContent: 'center'}}>
+                radius={19}
+                baseBg="rgba(255,255,255,0.09)"
+                borderColor="rgba(255,255,255,0.15)"
+                style={{width: 38, height: 38, alignItems: 'center', justifyContent: 'center'}}>
                 <ArrowLeft size={19} color="#FFF" />
               </PlayerGlassSurface>
             </Pressable>
-            <PlayerGlassSurface
-              radius={22}
-              style={{
-                flexShrink: 1,
-                maxWidth: Math.min(420, winW * 0.44),
-                paddingHorizontal: 18,
-                paddingVertical: 7,
-              }}>
-              <Text numberOfLines={1} style={{color: '#FFF', fontSize: 15.5, fontWeight: '700', letterSpacing: -0.2}}>
+            <View style={{flex: 1, minWidth: 0}}>
+              <Text
+                numberOfLines={1}
+                style={{color: '#FFF', fontSize: 16, fontWeight: '700', letterSpacing: -0.2}}>
                 {title}
               </Text>
-              <View style={{flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 1}}>
+              <View style={{flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2}}>
                 <View
                   style={{
                     width: 6,
                     height: 6,
                     borderRadius: 3,
                     backgroundColor: '#4ade80',
-                    shadowColor: '#4ade80',
-                    shadowOpacity: 0.9,
-                    shadowRadius: 4,
                   }}
                 />
-                <Text numberOfLines={1} style={{color: 'rgba(255,255,255,0.68)', fontSize: 12, fontWeight: '500', flexShrink: 1}}>
-                  {[episodeTitle, `Server · ${activeStream?.server || 'Auto'}`, activeResolutionLabel !== t('server') ? activeResolutionLabel : '']
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    color: 'rgba(255,255,255,0.68)',
+                    fontSize: 12,
+                    fontWeight: '500',
+                    flexShrink: 1,
+                  }}>
+                  {[
+                    episodeTitle,
+                    activeStream?.server || 'Auto',
+                    activeResolutionLabel !== t('server') ? activeResolutionLabel : '',
+                  ]
                     .filter(Boolean)
                     .join(' · ')}
                 </Text>
               </View>
-            </PlayerGlassSurface>
+            </View>
           </View>
 
           <PlayerGlassSurface
-            radius={24}
+            radius={20}
+            baseBg="rgba(20, 22, 28, 0.44)"
+            borderColor="rgba(255, 255, 255, 0.18)"
             style={{
-              height: 44,
+              height: 40,
               flexDirection: 'row',
               alignItems: 'center',
-              paddingHorizontal: 5,
-              gap: 3,
+              paddingHorizontal: 6,
+              gap: 6,
             }}>
             {showCtrl('sleep') ? (
-              <Pressable
-                onPress={() => setActiveSheet('sleep')}
-                hitSlop={6}
-                style={({pressed}) => [
-                  {
-                    width: 36,
-                    height: 36,
-                    borderRadius: 18,
+              <Pressable onPress={() => setActiveSheet('sleep')} hitSlop={6}>
+                <View
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 16,
                     backgroundColor:
                       sleepMinutes > 0 || sleepEndOfEpisode || activeSheet === 'sleep'
                         ? 'rgba(255,255,255,0.22)'
                         : 'transparent',
                     alignItems: 'center',
                     justifyContent: 'center',
-                  },
-                  pressed && {backgroundColor: 'rgba(255,255,255,0.24)', transform: [{scale: 0.92}]},
-                ]}>
-                <Moon size={17} color="#FFFFFF" />
+                  }}>
+                  <Moon size={17} color="#FFFFFF" />
+                </View>
               </Pressable>
             ) : null}
             {showCtrl('lock') ? (
@@ -1501,18 +1517,17 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                   setControlsVisible(false);
                   setShowUnlockBtn(true);
                 }}
-                hitSlop={6}
-                style={({pressed}) => [
-                  {
-                    width: 36,
-                    height: 36,
-                    borderRadius: 18,
+                hitSlop={6}>
+                <View
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 16,
                     alignItems: 'center',
                     justifyContent: 'center',
-                  },
-                  pressed && {backgroundColor: 'rgba(255,255,255,0.24)', transform: [{scale: 0.92}]},
-                ]}>
-                <Lock size={17} color="#FFFFFF" />
+                  }}>
+                  <Lock size={17} color="#FFFFFF" />
+                </View>
               </Pressable>
             ) : null}
             {showCtrl('rotate') ? (
@@ -1523,18 +1538,17 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                   saveTitlePlayerPrefs(infoLink, {orientation: next ? 'landscape' : 'portrait'});
                   showToast('Orientation toggled');
                 }}
-                hitSlop={6}
-                style={({pressed}) => [
-                  {
-                    width: 36,
-                    height: 36,
-                    borderRadius: 18,
+                hitSlop={6}>
+                <View
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 16,
                     alignItems: 'center',
                     justifyContent: 'center',
-                  },
-                  pressed && {backgroundColor: 'rgba(255,255,255,0.24)', transform: [{scale: 0.92}]},
-                ]}>
-                <RotateCw size={17} color="#FFFFFF" />
+                  }}>
+                  <RotateCw size={17} color="#FFFFFF" />
+                </View>
               </Pressable>
             ) : null}
             {showCtrl('cast') ? (
@@ -1551,74 +1565,68 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                   }
                   setControlTimeout();
                 }}
-                hitSlop={6}
-                style={({pressed}) => [
-                  {
-                    width: 36,
-                    height: 36,
-                    borderRadius: 18,
+                hitSlop={6}>
+                <View
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 16,
                     alignItems: 'center',
                     justifyContent: 'center',
-                  },
-                  pressed && {backgroundColor: 'rgba(255,255,255,0.24)', transform: [{scale: 0.92}]},
-                ]}>
-                <Cast size={17} color="#FFFFFF" />
+                  }}>
+                  <Cast size={17} color="#FFFFFF" />
+                </View>
               </Pressable>
             ) : null}
             <View
               style={{
                 width: 1,
-                height: 20,
-                backgroundColor: 'rgba(255,255,255,0.30)',
+                height: 16,
+                backgroundColor: 'rgba(255,255,255,0.22)',
                 marginHorizontal: 2,
               }}
             />
             {showCtrl('decoder') ? (
-              <Pressable
-                onPress={() => void handleToggleDecoder()}
-                hitSlop={6}
-                style={({pressed}) => [
-                  {
-                    minWidth: 38,
-                    height: 36,
-                    paddingHorizontal: 9,
-                    borderRadius: 18,
+              <Pressable onPress={() => void handleToggleDecoder()} hitSlop={6}>
+                <View
+                  style={{
+                    paddingHorizontal: 8,
+                    paddingVertical: 4,
+                    borderRadius: 7,
+                    borderWidth: 1.4,
+                    borderColor: 'rgba(255,255,255,0.65)',
                     backgroundColor:
                       decoderMode === 'software' ? 'rgba(255,255,255,0.22)' : 'transparent',
                     alignItems: 'center',
                     justifyContent: 'center',
-                  },
-                  pressed && {backgroundColor: 'rgba(255,255,255,0.24)', transform: [{scale: 0.92}]},
-                ]}>
-                <Text style={{color: '#FFFFFF', fontSize: 12.5, fontWeight: '800', letterSpacing: 0.3}}>
-                  {decoderMode === 'software' ? 'SW' : 'HW'}
-                </Text>
+                  }}>
+                  <Text style={{color: '#FFFFFF', fontSize: 11, fontWeight: '800', letterSpacing: 0.3}}>
+                    {decoderMode === 'software' ? 'SW' : 'HW'}
+                  </Text>
+                </View>
               </Pressable>
             ) : null}
-            <Pressable
-              onPress={() => setActiveSheet('more')}
-              hitSlop={6}
-              style={({pressed}) => [
-                {
-                  width: 36,
-                  height: 36,
-                  borderRadius: 18,
+            <Pressable onPress={() => setActiveSheet('more')} hitSlop={6}>
+              <View
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 16,
                   backgroundColor:
                     activeSheet === 'more' || pictureMode !== 'standard'
                       ? 'rgba(255,255,255,0.22)'
                       : 'transparent',
                   alignItems: 'center',
                   justifyContent: 'center',
-                },
-                pressed && {backgroundColor: 'rgba(255,255,255,0.24)', transform: [{scale: 0.92}]},
-              ]}>
-              <Sparkles size={17} color="#FFFFFF" />
+                }}>
+                <Sparkles size={17} color="#FFFFFF" />
+              </View>
             </Pressable>
           </PlayerGlassSurface>
         </View>
       ) : null}
 
-      {/* Floating Top-Center Liquid Glass Toast (.toast matching player-fixed.html) */}
+      {/* Floating Top-Center Liquid Glass Toast */}
       {playerToast ? (
         <Animated.View
           pointerEvents="none"
@@ -1633,15 +1641,16 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             zIndex: 85,
           }}>
           <PlayerGlassSurface
-            radius={24}
-            baseBg="rgba(22, 24, 32, 0.72)"
-            style={{paddingHorizontal: 20, paddingVertical: 8}}>
-            <Text style={{color: '#FFFFFF', fontSize: 13.5, fontWeight: '600'}}>{playerToast}</Text>
+            radius={22}
+            baseBg="rgba(22, 24, 32, 0.84)"
+            borderColor="rgba(255, 255, 255, 0.22)"
+            style={{paddingHorizontal: 18, paddingVertical: 8}}>
+            <Text style={{color: '#FFFFFF', fontSize: 13, fontWeight: '600'}}>{playerToast}</Text>
           </PlayerGlassSurface>
         </Animated.View>
       ) : null}
 
-      {/* 7. Bottom Unified Liquid Glass Dock (.dock: Seekbar + 6 Balanced Chips) */}
+      {/* 7. Bottom Unified Frosted Dock (Seekbar + Clean Action Strip) */}
       {!loading && controlsVisible && !locked && !streamFetchError && !playbackError ? (
         <View
           pointerEvents="box-none"
@@ -1653,12 +1662,14 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             zIndex: 32,
           }}>
           <PlayerGlassSurface
-            radius={28}
+            radius={22}
+            baseBg="rgba(16, 18, 24, 0.56)"
+            borderColor="rgba(255, 255, 255, 0.15)"
             style={{
-              paddingHorizontal: 18,
+              paddingHorizontal: 14,
               paddingTop: 10,
-              paddingBottom: 7,
-              gap: 3,
+              paddingBottom: 6,
+              gap: 7,
             }}>
             <VegaSeekbar
               position={position}
@@ -1731,7 +1742,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                 setControlsVisible(true);
                 showToast('Controls unlocked');
               }}
-              style={({pressed}) => [{marginBottom: Math.max(24, botPad + 16)}, pressed && {transform: [{scale: 0.94}]}]}>
+              style={{marginBottom: Math.max(24, botPad + 16)}}>
               <PlayerGlassSurface
                 radius={24}
                 style={{
@@ -1861,42 +1872,43 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             style={StyleSheet.absoluteFill}
           />
           <Animated.View
-            entering={ZoomIn.duration(210).easing(Easing.bezier(0.22, 1.08, 0.36, 1))}
+            entering={ZoomIn.duration(200).easing(Easing.bezier(0.22, 1.08, 0.36, 1))}
             style={{
               width: Math.min(
-                activeSheet === 'server' || activeSheet === 'more' ? 540 : 370,
-                winW * 0.88,
+                activeSheet === 'server' ? 610 : activeSheet === 'more' ? 500 : 370,
+                winW * 0.90,
               ),
               height:
-                winH < 500
-                  ? Math.min(330, Math.round(winH * 0.84))
-                  : Math.min(440, Math.round(winH * 0.78)),
-              borderRadius: 30,
-              backgroundColor: 'rgba(20, 22, 30, 0.78)',
+                activeSheet === 'speed' || activeSheet === 'sleep'
+                  ? Math.min(340, Math.round(winH * 0.86))
+                  : activeSheet === 'server'
+                    ? Math.min(350, Math.round(winH * 0.86))
+                    : winH < 500
+                      ? Math.min(340, Math.round(winH * 0.88))
+                      : Math.min(450, Math.round(winH * 0.82)),
+              borderRadius: 24,
+              backgroundColor: 'rgba(18, 20, 26, 0.94)',
               borderWidth: 1,
-              borderColor: 'rgba(255,255,255,0.32)',
-              paddingHorizontal: 18,
-              paddingTop: 14,
-              paddingBottom: 14,
+              borderColor: 'rgba(255,255,255,0.16)',
+              paddingHorizontal: 20,
+              paddingTop: 16,
+              paddingBottom: 16,
               overflow: 'hidden',
-              shadowColor: '#000',
-              shadowOffset: {width: 0, height: 12},
-              shadowOpacity: 0.45,
-              shadowRadius: 24,
             }}>
             <LinearGradient
               pointerEvents="none"
-              colors={['rgba(255,255,255,0.24)', 'rgba(255,255,255,0.05)', 'rgba(255,255,255,0.12)']}
-              locations={[0, 0.42, 1]}
+              colors={['rgba(255,255,255,0.12)', 'rgba(255,255,255,0.02)', 'rgba(255,255,255,0.05)']}
+              locations={[0, 0.45, 1]}
               start={{x: 0.05, y: 0}}
               end={{x: 0.92, y: 1}}
-              style={StyleSheet.absoluteFill}
+              style={[StyleSheet.absoluteFill, {borderRadius: 24}]}
             />
             <View style={{flex: 1}}>
-              {activeSheet !== 'server' ? (
-                <View style={{position: 'relative', justifyContent: 'center', alignItems: 'center', marginBottom: 10, minHeight: 26}}>
-                  <Text style={{color: '#FFF', fontSize: 16.5, fontWeight: '700', textAlign: 'center'}}>
-                    {activeSheet === 'audio'
+              <View style={{position: 'relative', justifyContent: 'center', alignItems: 'center', marginBottom: 12, minHeight: 30}}>
+                <Text style={{color: '#FFF', fontSize: 16, fontWeight: '700', textAlign: 'center'}}>
+                  {activeSheet === 'server'
+                    ? 'Server & Quality'
+                    : activeSheet === 'audio'
                       ? t('audio')
                       : activeSheet === 'subtitles'
                         ? t('subtitles')
@@ -1905,15 +1917,21 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                           : activeSheet === 'more'
                             ? 'Enhance & Gestures'
                             : 'Sleep timer'}
-                  </Text>
-                  <Pressable
-                    onPress={() => setActiveSheet(null)}
-                    hitSlop={10}
-                    style={{position: 'absolute', right: 0, padding: 4}}>
-                    <X size={18} color="rgba(255,255,255,0.8)" />
-                  </Pressable>
-                </View>
-              ) : null}
+                </Text>
+                <Pressable onPress={() => setActiveSheet(null)} hitSlop={10} style={{position: 'absolute', right: 0}}>
+                  <View
+                    style={{
+                      width: 30,
+                      height: 30,
+                      borderRadius: 15,
+                      backgroundColor: 'rgba(255,255,255,0.10)',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                    <X size={16} color="#FFFFFF" />
+                  </View>
+                </Pressable>
+              </View>
 
               {activeSheet === 'server' ? (
                 <VegaSourceColumns
@@ -2407,7 +2425,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
         </View>
       ) : null}
 
-      {/* 12. Liquid Glass Right Slide-Over Episodes Drawer (.eps) */}
+      {/* 12. Edge-to-Edge Right Slide-Over Episodes Drawer (Matching Original Vega & Preview) */}
       {showEpisodesDrawer ? (
         <View
           style={{
@@ -2419,51 +2437,70 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             backgroundColor: 'rgba(0,0,0,0.45)',
             flexDirection: 'row',
             justifyContent: 'flex-end',
-            paddingVertical: Math.max(12, topPad),
-            paddingRight: horizPad,
             zIndex: 75,
           }}>
           <Pressable style={{flex: 1}} onPress={() => setShowEpisodesDrawer(false)} />
           <Animated.View
             entering={SlideInRight.duration(220)}
             style={{
-              width: Math.min(340, winW * 0.78),
+              width: Math.min(360, winW * 0.84),
+              height: '100%',
               flexShrink: 0,
-              borderRadius: 24,
-              backgroundColor: 'rgba(20,22,30,0.90)',
-              borderWidth: 1,
-              borderColor: 'rgba(255,255,255,0.26)',
-              padding: 16,
-              overflow: 'hidden',
+              backgroundColor: 'rgba(12, 13, 17, 0.95)',
+              borderLeftWidth: 1,
+              borderColor: 'rgba(255,255,255,0.14)',
+              paddingTop: Math.max(16, topPad),
+              paddingBottom: Math.max(14, botPad),
+              paddingHorizontal: 14,
+              paddingRight: Math.max(14, insets.right),
             }}>
-            <LinearGradient
-              pointerEvents="none"
-              colors={['rgba(255,255,255,0.14)', 'rgba(255,255,255,0.02)', 'rgba(255,255,255,0.06)']}
-              start={{x: 0.1, y: 0}}
-              end={{x: 0.9, y: 1}}
-              style={StyleSheet.absoluteFill}
-            />
-            <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10}}>
-              <Text style={{color: '#FFF', fontSize: 17, fontWeight: '800'}}>
-                {t('episodes')} ({allEpisodes.length})
-              </Text>
+            <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12}}>
+              <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>
+                <ListVideo size={18} color="#FFFFFF" />
+                <Text style={{color: '#FFF', fontSize: 16, fontWeight: '700'}}>
+                  {t('episodes')}
+                </Text>
+                <View
+                  style={{
+                    paddingHorizontal: 8,
+                    paddingVertical: 2,
+                    borderRadius: 999,
+                    backgroundColor: 'rgba(255,255,255,0.12)',
+                  }}>
+                  <Text style={{color: 'rgba(255,255,255,0.72)', fontSize: 11.5, fontWeight: '700'}}>
+                    {allEpisodes.length}
+                  </Text>
+                </View>
+              </View>
               <Pressable onPress={() => setShowEpisodesDrawer(false)} hitSlop={10}>
-                <X size={20} color="#FFF" />
+                <View
+                  style={{
+                    width: 30,
+                    height: 30,
+                    borderRadius: 15,
+                    backgroundColor: 'rgba(255,255,255,0.10)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <X size={16} color="#FFF" />
+                </View>
               </Pressable>
             </View>
-            {allEpisodes.length > 8 ? (
+            {allEpisodes.length > 6 ? (
               <TextInput
                 value={episodeFilter}
                 onChangeText={setEpisodeFilter}
                 placeholder="Filter episodes..."
-                placeholderTextColor="rgba(255,255,255,0.45)"
+                placeholderTextColor="rgba(255,255,255,0.40)"
                 style={{
-                  height: 38,
-                  borderRadius: 12,
-                  paddingHorizontal: 12,
-                  backgroundColor: 'rgba(255,255,255,0.08)',
+                  height: 36,
+                  borderRadius: 10,
+                  paddingHorizontal: 11,
+                  backgroundColor: 'rgba(255,255,255,0.06)',
+                  borderWidth: 1,
+                  borderColor: 'rgba(255,255,255,0.12)',
                   color: '#FFF',
-                  fontSize: 13,
+                  fontSize: 12.5,
                   marginBottom: 10,
                 }}
               />
@@ -2471,23 +2508,69 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{gap: 8, paddingBottom: 24}}>
               {filteredEpisodes.map((ep, idx) => {
                 const cur = ep.link === episodeLink;
+                const thumb = ep.image || poster;
                 return (
                   <Pressable
                     key={`${ep.link}_${idx}`}
                     onPress={() => {
                       setShowEpisodesDrawer(false);
                       onSwitchEpisode(ep);
-                    }}
-                    style={{
-                      padding: 12,
-                      borderRadius: 14,
-                      backgroundColor: cur ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)',
-                      borderWidth: 1,
-                      borderColor: cur ? theme.amberEnd : 'rgba(255,255,255,0.1)',
                     }}>
-                    <Text numberOfLines={2} style={{color: cur ? theme.amberEnd : '#FFF', fontWeight: '700', fontSize: 13}}>
-                      {ep.title}
-                    </Text>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 11,
+                        padding: 8,
+                        borderRadius: 14,
+                        backgroundColor: cur ? 'rgba(255,255,255,0.11)' : 'rgba(255,255,255,0.05)',
+                        borderWidth: 1.5,
+                        borderColor: cur ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.08)',
+                      }}>
+                      <View
+                        style={{
+                          width: 92,
+                          height: 54,
+                          borderRadius: 9,
+                          backgroundColor: 'rgba(255,255,255,0.08)',
+                          overflow: 'hidden',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}>
+                        {thumb ? (
+                          <Image
+                            source={{uri: thumb}}
+                            resizeMode="cover"
+                            style={{position: 'absolute', top: 0, left: 0, right: 0, bottom: 0}}
+                          />
+                        ) : null}
+                        {cur ? (
+                          <View
+                            style={{
+                              width: 26,
+                              height: 26,
+                              borderRadius: 13,
+                              backgroundColor: 'rgba(255,255,255,0.92)',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}>
+                            <Play size={12} color="#111111" fill="#111111" />
+                          </View>
+                        ) : null}
+                      </View>
+                      <View style={{flex: 1, minWidth: 0}}>
+                        <Text numberOfLines={1} style={{color: '#FFF', fontWeight: '700', fontSize: 13.5}}>
+                          {ep.title}
+                        </Text>
+                        {ep.description ? (
+                          <Text
+                            numberOfLines={2}
+                            style={{color: 'rgba(255,255,255,0.68)', fontSize: 11, lineHeight: 15, marginTop: 2}}>
+                            {ep.description}
+                          </Text>
+                        ) : null}
+                      </View>
+                    </View>
                   </Pressable>
                 );
               })}
