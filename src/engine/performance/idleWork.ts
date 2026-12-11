@@ -63,11 +63,28 @@ const pump = () => {
   }
 };
 
+const interactionTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
 export const beginUIInteraction = (key: string): void => {
+  const prev = interactionTimers.get(key);
+  if (prev) clearTimeout(prev);
   interactions.add(key);
+  // Safety release if transitionEnd is skipped (e.g. navigation.replace / cancelled swipe)
+  const timer = setTimeout(() => {
+    interactionTimers.delete(key);
+    if (interactions.delete(key)) {
+      pump();
+    }
+  }, 1200);
+  interactionTimers.set(key, timer);
 };
 
 export const endUIInteraction = (key: string): void => {
+  const prev = interactionTimers.get(key);
+  if (prev) {
+    clearTimeout(prev);
+    interactionTimers.delete(key);
+  }
   interactions.delete(key);
   pump();
 };

@@ -1728,7 +1728,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'}}>
                 <View style={{flex: 1}}>
                   <Text style={{color: theme.text, fontSize: 15, fontWeight: '700'}}>{t('pairingSyncCode')}</Text>
-                  <Text style={{color: theme.muted, fontSize: 12}}>{t('pairingSyncCodeSub')}</Text>
+                  <Text style={{color: theme.muted, fontSize: 12}}>
+                    Embedded in exported backup JSON files for cross-device library restore
+                  </Text>
                 </View>
               </View>
               <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
@@ -1750,13 +1752,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 </AnimatedPressable>
                 <AnimatedPressable
                   scaleTo={0.94}
+                  accessibilityLabel="Regenerate sync code"
                   onPress={() => {
                     const next = settingsStorage.regenerateDesktopSyncCode();
                     setSyncCode(next);
-                    showToast(next);
+                    showToast(`New code: ${next}`);
                   }}
                   style={{width: 46, height: 46, borderRadius: 16, backgroundColor: theme.glassStrong, borderWidth: 1, borderColor: theme.border, alignItems: 'center', justifyContent: 'center'}}>
-                  <Copy size={17} color={theme.text} />
+                  <RefreshCw size={17} color={theme.text} />
                 </AnimatedPressable>
               </View>
             </GlassSurface>

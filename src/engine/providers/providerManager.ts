@@ -132,6 +132,7 @@ class ProviderManager {
         providerValue: params.providerValue,
       },
       params.signal,
+      'high',
     );
     return Array.isArray(res) ? res : [];
   }

@@ -117,6 +117,100 @@ const HOME_CHIPS = [
   'Comfort Watch',
 ] as const;
 
+const ContinueWatchingRail: React.FC<{
+  posterItemLayout: (_: unknown, index: number) => {length: number; offset: number; index: number};
+  onOpenTitle: (params: {link: string; provider: string; poster?: string; title?: string}) => void;
+  openCardPreview: (params: {
+    title: string;
+    poster?: string;
+    subtitle?: string;
+    link: string;
+    provider: string;
+  }) => void;
+  dismissHoldPreview: () => void;
+}> = React.memo(({posterItemLayout, onOpenTitle, openCardPreview, dismissHoldPreview}) => {
+  const theme = useLumeoTheme();
+  const {t} = useT();
+  const history = useLibraryStore(s => s.history);
+
+  if (!settingsStorage.isShowContinueWatching() || history.length === 0) return null;
+
+  return (
+    <View style={{marginTop: 28}}>
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'baseline',
+          marginBottom: 12,
+        }}>
+        <Text style={{color: theme.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.3}}>
+          {t('continueWatching')}
+        </Text>
+        <Text style={{color: theme.muted, fontSize: 12.5, fontWeight: '600'}}>
+          {t('recentlyWatched')}
+        </Text>
+      </View>
+      <FlatList
+        horizontal
+        data={history.slice(0, 12)}
+        keyExtractor={(h, idx) => `${h.episodeLink || h.link}_${idx}`}
+        getItemLayout={posterItemLayout}
+        showsHorizontalScrollIndicator={false}
+        overScrollMode="never"
+        decelerationRate="fast"
+        initialNumToRender={4}
+        maxToRenderPerBatch={4}
+        windowSize={3}
+        style={{marginHorizontal: -18}}
+        contentContainerStyle={{paddingHorizontal: 18, gap: 13}}
+        renderItem={({item: entry}) => {
+          const ratio =
+            entry.duration > 0
+              ? Math.min(0.99, Math.max(0.03, (entry.position || 0) / entry.duration))
+              : 0.05;
+          const minsLeft =
+            entry.duration > 0
+              ? Math.max(1, Math.round((entry.duration - entry.position) / 60))
+              : 0;
+          return (
+            <PosterCard
+              title={entry.title}
+              image={entry.poster}
+              progress={ratio}
+              subtitle={
+                entry.episodeTitle
+                  ? entry.episodeTitle
+                  : minsLeft > 0
+                    ? `${minsLeft}m left`
+                    : 'Resume available'
+              }
+              onPress={() =>
+                onOpenTitle({
+                  link: entry.link,
+                  provider: entry.provider,
+                  poster: entry.poster,
+                  title: entry.title,
+                })
+              }
+              onLongPress={() =>
+                openCardPreview({
+                  title: entry.title,
+                  poster: entry.poster,
+                  subtitle: entry.episodeTitle || 'Continue watching',
+                  link: entry.link,
+                  provider: entry.provider,
+                })
+              }
+              onPressOut={dismissHoldPreview}
+            />
+          );
+        }}
+      />
+    </View>
+  );
+});
+
 interface HomeScreenProps {
   onOpenTitle: (params: {link: string; provider: string; poster?: string; title?: string}) => void;
   onOpenGrid: (params: {title: string; filter: string; provider: string; posts?: Post[]}) => void;
@@ -890,81 +984,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </View>
         )}
 
-        {/* Continue Watching Poster Rail (opens TitleDetailScreen rather than player directly) */}
-        {settingsStorage.isShowContinueWatching() && history.length > 0 ? (
-          <View style={{marginTop: 28}}>
-            <View
-              style={{
-                flexDirection: 'row',
-                justifyContent: 'space-between',
-                alignItems: 'baseline',
-                marginBottom: 12,
-              }}>
-              <Text style={{color: theme.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.3}}>
-                {t('continueWatching')}
-              </Text>
-              <Text style={{color: theme.muted, fontSize: 12.5, fontWeight: '600'}}>
-                {t('recentlyWatched')}
-              </Text>
-            </View>
-            <FlatList
-              horizontal
-              data={history.slice(0, 12)}
-              keyExtractor={(h, idx) => `${h.episodeLink || h.link}_${idx}`}
-              getItemLayout={posterItemLayout}
-              showsHorizontalScrollIndicator={false}
-              overScrollMode="never"
-              decelerationRate="fast"
-              initialNumToRender={4}
-              maxToRenderPerBatch={4}
-              windowSize={3}
-              style={{marginHorizontal: -18}}
-              contentContainerStyle={{paddingHorizontal: 18, gap: 13}}
-              renderItem={({item: entry}) => {
-                const ratio =
-                  entry.duration > 0
-                    ? Math.min(0.99, Math.max(0.03, (entry.position || 0) / entry.duration))
-                    : 0.05;
-                const minsLeft =
-                  entry.duration > 0
-                    ? Math.max(1, Math.round((entry.duration - entry.position) / 60))
-                    : 0;
-                return (
-                  <PosterCard
-                    title={entry.title}
-                    image={entry.poster}
-                    progress={ratio}
-                    subtitle={
-                      entry.episodeTitle
-                        ? entry.episodeTitle
-                        : minsLeft > 0
-                          ? `${minsLeft}m left`
-                          : 'Resume available'
-                    }
-                    onPress={() =>
-                      onOpenTitle({
-                        link: entry.link,
-                        provider: entry.provider,
-                        poster: entry.poster,
-                        title: entry.title,
-                      })
-                    }
-                    onLongPress={() =>
-                      openCardPreview({
-                        title: entry.title,
-                        poster: entry.poster,
-                        subtitle: entry.episodeTitle || 'Continue watching',
-                        link: entry.link,
-                        provider: entry.provider,
-                      })
-                    }
-                    onPressOut={dismissHoldPreview}
-                  />
-                );
-              }}
-            />
-          </View>
-        ) : null}
+        {/* Continue Watching Poster Rail (isolated component so renderHomeHeader stays memoized across progress updates) */}
+        <ContinueWatchingRail
+          posterItemLayout={posterItemLayout}
+          onOpenTitle={onOpenTitle}
+          openCardPreview={openCardPreview}
+          dismissHoldPreview={dismissHoldPreview}
+        />
 
         {/* Skeleton Loading Rails while provider/discovery catalogs hydrate */}
         {showSkeletonRails ? (
@@ -983,7 +1009,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       handleActiveHeroChange,
       handleLoadLocalFile,
       heroItems.length,
-      history,
       homeChipLabel,
       insets.top,
       loadingRows,

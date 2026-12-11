@@ -19,7 +19,6 @@ export const DownloadSettingsScreen: React.FC<{onBack: () => void}> = ({onBack})
 
   const [folder, setFolder] = useState(() => settingsStorage.getDownloadFolderUri());
   const [conc, setConc] = useState(() => settingsStorage.getConcurrentDownloads());
-  const [conn, setConn] = useState(() => settingsStorage.getDownloadConnections());
   const [wifiOnly, setWifiOnly] = useState(() => settingsStorage.isWifiOnlyDownloads());
   const [autoClean, setAutoClean] = useState(() =>
     settingsStorage.isAutoCleanWatchedDownloads(),
@@ -154,36 +153,6 @@ export const DownloadSettingsScreen: React.FC<{onBack: () => void}> = ({onBack})
                   const v = Math.min(5, conc + 1);
                   setConc(v);
                   settingsStorage.setConcurrentDownloads(v);
-                }}
-                style={{width: 32, height: 32, borderRadius: 16, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
-                <Plus size={15} color={theme.text} />
-              </Pressable>
-            </View>
-          </View>
-
-          <View style={{height: 1, backgroundColor: theme.border}} />
-
-          <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
-            <View style={{flex: 1, paddingRight: 12}}>
-              <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>{t('parallelConnections')}</Text>
-              <Text style={{color: theme.muted, fontSize: 12.5}}>{t('queueSpeed')}</Text>
-            </View>
-            <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
-              <Pressable
-                onPress={() => {
-                  const v = Math.max(1, conn - 1);
-                  setConn(v);
-                  settingsStorage.setDownloadConnections(v);
-                }}
-                style={{width: 32, height: 32, borderRadius: 16, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
-                <Minus size={15} color={theme.text} />
-              </Pressable>
-              <Text style={{color: theme.text, fontSize: 22, fontWeight: '800', minWidth: 26, textAlign: 'center'}}>{conn}</Text>
-              <Pressable
-                onPress={() => {
-                  const v = Math.min(16, conn + 1);
-                  setConn(v);
-                  settingsStorage.setDownloadConnections(v);
                 }}
                 style={{width: 32, height: 32, borderRadius: 16, backgroundColor: theme.glassStrong, alignItems: 'center', justifyContent: 'center'}}>
                 <Plus size={15} color={theme.text} />

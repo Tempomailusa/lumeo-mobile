@@ -34,7 +34,7 @@ class SandboxBridge {
   private ready = false;
   private activeInvokes = 0;
   private activeNormalInvokes = 0;
-  private readonly maxActiveInvokes = 4;
+  private readonly maxActiveInvokes = 6;
   private readonly maxActiveNormal = 2;
   private readonly queue: HostMessage[] = [];
   private readonly invokeQueue: Array<Extract<HostMessage, {type: 'invoke'}>> = [];

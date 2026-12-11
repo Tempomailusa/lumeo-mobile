@@ -226,6 +226,9 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
   const autoRotateEnabled = settingsStorage.isAutoRotatePlayer();
   const volumeBoostSetting = settingsStorage.isVolumeBoostEnabled();
   const [ambientGlow, setAmbientGlow] = useState(() => settingsStorage.isAmbientGlowEnabled());
+  const [ambientIntensity] = useState(() => settingsStorage.getAmbientIntensity());
+  const [ambientSpread] = useState(() => settingsStorage.getAmbientSpread());
+  const [showGestureGuide, setShowGestureGuide] = useState(() => !settingsStorage.hasSeenPlayerGuide());
   const hiddenControls = useMemo(() => settingsStorage.getHiddenPlayerControls(), []);
   const showCtrl = useCallback((id: string) => !hiddenControls.includes(id), [hiddenControls]);
   const notifControls = settingsStorage.isNotificationControlsEnabled();
@@ -340,6 +343,9 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
   const refreshedLinksRef = useRef(false);
   const streamAbortRef = useRef<AbortController | null>(null);
   const lastSavedSecRef = useRef<number>(-1);
+  const streamLoadedRef = useRef(false);
+  const controlsVisibleRef = useRef(controlsVisible);
+  controlsVisibleRef.current = controlsVisible;
 
   // Immersive landscape lifecycle
   useFocusEffect(
@@ -403,7 +409,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
       const timeoutTimer = setTimeout(() => {
         timedOut = true;
         controller.abort();
-      }, 45_000);
+      }, 30_000);
 
       if (isManualRefresh) setRefreshingLinks(true);
       else {
@@ -543,6 +549,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
         });
 
         if (!isManualRefresh && settingsStorage.isExternalPlayer() && finalStreams[0]?.link) {
+          setPaused(true);
           void Linking.openURL(finalStreams[0].link).catch(() => {});
         } else if (!isManualRefresh && settingsStorage.isAlwaysCastEnabled() && finalStreams[0]?.link) {
           void castService
@@ -754,7 +761,11 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
   );
 
   const toggleControls = useCallback(() => {
-    setControlsVisible(v => !v);
+    setControlsVisible(v => {
+      const next = !v;
+      if (next) setPosition(positionRef.current);
+      return next;
+    });
   }, []);
 
   const handleLockedTap = useCallback(() => {
@@ -950,6 +961,77 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
     ],
   );
 
+  // Fail-fast watchdog when a stream stalls on initial loading / prolonged rebuffer
+  useEffect(() => {
+    if (
+      loading ||
+      !activeStream?.link ||
+      !playableMediaUri ||
+      videoCrashFallback ||
+      streamFetchError ||
+      playbackError ||
+      paused
+    ) {
+      return;
+    }
+    if (!buffering && streamLoadedRef.current) return;
+
+    const stallMs = streamLoadedRef.current ? 18_000 : 14_000;
+    const watchdog = setTimeout(() => {
+      if (positionRef.current > 2) resumePosRef.current = positionRef.current;
+      const updatedFailed = new Set(failedServersRef.current);
+      updatedFailed.add(selectedSrv);
+      failedServersRef.current = updatedFailed;
+      setFailedServers(updatedFailed);
+
+      const nextIdx = streams.findIndex((_, idx) => idx !== selectedSrv && !updatedFailed.has(idx));
+      if (nextIdx >= 0) {
+        const nextName = streams[nextIdx]?.server || `Server ${nextIdx + 1}`;
+        playbackRetryRef.current = NO_PLAYBACK_RETRY;
+        linkRefreshStreamRef.current = null;
+        setPlaybackError(null);
+        setVideoCrashFallback(false);
+        setSelectedVideoIdx('auto');
+        setSelectedAudioIdx(undefined);
+        setSelectedSrv(nextIdx);
+        showToast(`${activeStream.server || 'Server'} timed out — switching to ${nextName}`);
+        return;
+      }
+
+      if (!streamLoadedRef.current && decoderMode === 'hardware') {
+        showToast('Stream unresponsive — trying SW decoder');
+        void handleToggleDecoder();
+        return;
+      }
+
+      setBuffering(false);
+      setPlaybackError({
+        title: 'Stream timed out while buffering',
+        summary: 'The mirror did not respond in time. Switch server, toggle SW/HW decoder, or refresh links.',
+        codeLabel: 'TIMEOUT',
+        isNetwork: true,
+        rawMessage: activeStream.link,
+      });
+      setControlsVisible(true);
+    }, stallMs);
+    return () => clearTimeout(watchdog);
+  }, [
+    loading,
+    activeStream?.link,
+    activeStream?.server,
+    playableMediaUri,
+    videoCrashFallback,
+    streamFetchError,
+    playbackError,
+    paused,
+    buffering,
+    selectedSrv,
+    streams,
+    decoderMode,
+    handleToggleDecoder,
+    showToast,
+  ]);
+
   const bufferTiming = useMemo(() => {
     const p = settingsStorage.getBufferPreset();
     if (p === 'fast') {
@@ -1114,10 +1196,18 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
         {ambientGlow && poster ? (
           <Image
             source={{uri: poster}}
-            blurRadius={28}
+            blurRadius={Math.max(8, Math.min(55, Math.round(28 * (ambientSpread / 100))))}
             resizeMode="cover"
             resizeMethod="resize"
-            style={{position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: 0.28}}
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              opacity: Math.max(0.06, Math.min(0.45, (ambientIntensity / 100) * 0.4)),
+              transform: [{scale: Math.max(1, 1 + (ambientSpread - 100) / 320)}],
+            }}
           />
         ) : null}
 
@@ -1136,7 +1226,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                   ...(streamMediaType ? {type: streamMediaType} : {}),
                   ...(cleanHeaders ? {headers: cleanHeaders} : {}),
                   ...(validTextTracks.length > 0 ? {textTracks: validTextTracks} : {}),
-                  shouldCache: !(activeStream as any)?.drm,
+                  shouldCache: false,
                   bufferConfig: {
                     minBufferMs: bufferTiming.minBufferMs,
                     maxBufferMs: 10 * 60 * 1000,
@@ -1145,9 +1235,9 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                     backBufferDurationMs: bufferTiming.backMB > 0 ? 10 * 60 * 1000 : 0,
                     forwardBufferMB: bufferTiming.forwardMB,
                     backBufferMB: bufferTiming.backMB,
-                    maxHeapAllocationPercent: 0.18,
-                    minBufferMemoryReservePercent: 0.2,
-                    minBackBufferMemoryReservePercent: 0.25,
+                    maxHeapAllocationPercent: 0.28,
+                    minBufferMemoryReservePercent: 0.12,
+                    minBackBufferMemoryReservePercent: 0.15,
                     cacheSizeMB: 0,
                   } as any,
                 }}
@@ -1218,7 +1308,12 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                 onVideoTracks={e => {
                   if (Array.isArray(e?.videoTracks)) setVideoTracks(e.videoTracks);
                 }}
+                onLoadStart={() => {
+                  streamLoadedRef.current = false;
+                  setBuffering(true);
+                }}
                 onLoad={d => {
+                  streamLoadedRef.current = true;
                   setBuffering(false);
                   setPlaybackError(null);
                   setDuration(d?.duration || 0);
@@ -1246,8 +1341,11 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                 }}
                 onProgress={p => {
                   const cur = Math.max(0, p?.currentTime || 0);
-                  setPosition(cur);
-                  if (typeof p?.playableDuration === 'number') setBufferedPos(p.playableDuration);
+                  positionRef.current = cur;
+                  if (controlsVisibleRef.current || Boolean(activeStream?.skip?.length)) {
+                    setPosition(cur);
+                    if (typeof p?.playableDuration === 'number') setBufferedPos(p.playableDuration);
+                  }
                   const sec = Math.floor(cur);
                   if (sec % 5 === 0 && lastSavedSecRef.current !== sec) {
                     lastSavedSecRef.current = sec;
@@ -1646,6 +1744,48 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                 <Sparkles size={17} color="#FFFFFF" />
               </View>
             </Pressable>
+          </PlayerGlassSurface>
+        </View>
+      ) : null}
+
+      {/* First-Time / Replayed Gesture Guide Overlay */}
+      {showGestureGuide && !loading && !locked && !streamFetchError && !playbackError ? (
+        <View
+          pointerEvents="box-none"
+          style={{
+            position: 'absolute',
+            top: topPad + 54,
+            left: horizPad,
+            right: horizPad,
+            alignItems: 'center',
+            zIndex: 45,
+          }}>
+          <PlayerGlassSurface
+            radius={20}
+            baseBg="rgba(16, 18, 24, 0.86)"
+            borderColor="rgba(255, 255, 255, 0.22)"
+            style={{paddingHorizontal: 16, paddingVertical: 12, maxWidth: 460, gap: 8}}>
+            <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12}}>
+              <Text style={{color: '#FFF', fontSize: 13.5, fontWeight: '800'}}>
+                Player Gestures
+              </Text>
+              <Pressable
+                onPress={() => {
+                  settingsStorage.setSeenPlayerGuide(true);
+                  setShowGestureGuide(false);
+                }}
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 4,
+                  borderRadius: 12,
+                  backgroundColor: theme.amberEnd,
+                }}>
+                <Text style={{color: theme.amberInk, fontSize: 11.5, fontWeight: '800'}}>Got it</Text>
+              </Pressable>
+            </View>
+            <Text style={{color: 'rgba(255,255,255,0.78)', fontSize: 12, lineHeight: 17}}>
+              Left edge drag: Brightness · Right edge drag: Volume · Double-tap sides: Seek ±{seekStep}s · Hold center: 2× Speed · Pinch: Zoom
+            </Text>
           </PlayerGlassSurface>
         </View>
       ) : null}

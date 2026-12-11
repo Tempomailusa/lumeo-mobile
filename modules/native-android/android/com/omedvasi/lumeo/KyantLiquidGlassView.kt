@@ -554,8 +554,8 @@ class KyantLiquidGlassView(context: Context) : FrameLayout(context) {
             Choreographer.getInstance().postFrameCallback(choreographerCallback)
         }
         removeCallbacks(settleRunnable)
-        postDelayed(settleRunnable, 140L)
-        if (nowMs - lastDrawAtMs >= 58L) {
+        postDelayed(settleRunnable, 160L)
+        if (nowMs - lastDrawAtMs >= 96L) {
             markBackdropDirty()
         } else {
             backdropDirty = true
@@ -777,8 +777,9 @@ class KyantLiquidGlassView(context: Context) : FrameLayout(context) {
             val activeScroll = (nowMs - lastScrollAtMs) < 110L
             frameCounter++
             val minCaptureGapMs = when {
-                adaptiveTier >= 2 || activeScroll -> 64L
-                else -> 0L
+                adaptiveTier >= 2 -> 140L
+                activeScroll -> 96L
+                else -> 48L
             }
             val shouldRecapture =
                 backdropDirty &&

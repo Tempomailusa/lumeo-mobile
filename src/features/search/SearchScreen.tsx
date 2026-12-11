@@ -77,6 +77,86 @@ const normalizeGroupKey = (title: string, year?: string) => {
   return `${cleanTitle}_${cleanYear}`;
 };
 
+const SearchGroupRow: React.FC<{
+  item: GroupedSearchItem;
+  displayTitle: string;
+  sourcesLabel: string;
+  textColor: string;
+  mutedColor: string;
+  glassStrong: string;
+  accentSoft: string;
+  onPress: (item: GroupedSearchItem) => void;
+  onOpenHit: (hit: SearchHit) => void;
+}> = React.memo(
+  ({
+    item: g,
+    displayTitle,
+    sourcesLabel,
+    textColor,
+    mutedColor,
+    glassStrong,
+    accentSoft,
+    onPress,
+    onOpenHit,
+  }) => (
+    <Pressable onPress={() => onPress(g)} style={{marginBottom: 10}}>
+      <GlassSurface
+        radius={22}
+        style={{flexDirection: 'row', alignItems: 'center', padding: 10, gap: 14}}>
+        <View
+          style={{
+            width: 54,
+            height: 81,
+            borderRadius: 13,
+            overflow: 'hidden',
+            backgroundColor: glassStrong,
+          }}>
+          {g.image ? (
+            <Image
+              source={{uri: g.image}}
+              recyclingKey={g.image}
+              contentFit="cover"
+              cachePolicy="memory-disk"
+              transition={0}
+              style={{width: '100%', height: '100%'}}
+            />
+          ) : null}
+        </View>
+        <View style={{flex: 1, minWidth: 0}}>
+          <Text numberOfLines={1} style={{color: textColor, fontSize: 15.5, fontWeight: '700'}}>
+            {displayTitle}
+          </Text>
+          <Text numberOfLines={1} style={{color: mutedColor, fontSize: 12.5, marginTop: 2}}>
+            {g.year || g.tag || 'Available'}
+            {g.sources.length > 1 ? ` · ${g.sources.length} ${sourcesLabel}` : ''}
+          </Text>
+          <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 7}}>
+            {g.sources.slice(0, 4).map((src, idx) => (
+              <Pressable
+                key={`${src.providerValue}_${idx}`}
+                onPress={e => {
+                  e.stopPropagation();
+                  onOpenHit(src);
+                }}
+                style={{
+                  paddingHorizontal: 8,
+                  paddingVertical: 3,
+                  borderRadius: 8,
+                  backgroundColor: idx === 0 && g.sources.length > 1 ? accentSoft : glassStrong,
+                }}>
+                <Text style={{color: textColor, fontSize: 11, fontWeight: '700'}}>
+                  {src.providerName}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+        <ChevronRight size={18} color={mutedColor} />
+      </GlassSurface>
+    </Pressable>
+  ),
+);
+
 interface SearchScreenProps {
   initialQuery?: string;
   onOpenTitle: (params: {link: string; provider: string; poster?: string; title?: string}) => void;
@@ -109,6 +189,8 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
 
   const searchAbortRef = useRef<AbortController | null>(null);
   const suppressSuggestionsRef = useRef(false);
+  const recentRef = useRef(recent);
+  recentRef.current = recent;
 
   useEffect(() => {
     fetchTrendingTop10('movie').then(setTrending).catch(() => {});
@@ -157,8 +239,8 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
       let totalFound = 0;
       await runProviderSearches({
         providers: providersToSearch,
-        concurrency: 2,
-        timeoutMs: 25_000,
+        concurrency: 4,
+        timeoutMs: 18_000,
         signal,
         search: (p, providerSignal) =>
           providerManager.getSearchPosts({
@@ -218,7 +300,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
 
       const updatedHistory = [
         clean,
-        ...recent.filter(r => r.toLowerCase() !== clean.toLowerCase()),
+        ...recentRef.current.filter(r => r.toLowerCase() !== clean.toLowerCase()),
       ].slice(0, 12);
       setRecent(updatedHistory);
       appStorage.setJson(SEARCH_HISTORY_KEY, updatedHistory);
@@ -245,7 +327,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
       recordTasteSignal({signal: 'search', title: clean});
       await executeProviderBatch(clean, providers, controller.signal);
     },
-    [recent, orderedProviders, executeProviderBatch],
+    [orderedProviders, executeProviderBatch],
   );
 
   useEffect(() => {
@@ -381,16 +463,354 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
   );
 
   const inResultsView = Boolean(submittedQuery);
+  const unifiedListData = useMemo(
+    () => (inResultsView && viewMode === 'unified' && results.length > 0 ? groupedResults : []),
+    [inResultsView, viewMode, results.length, groupedResults],
+  );
+
+  const handleOpenSourceChooser = useCallback(
+    (item: GroupedSearchItem) => {
+      if (item.sources.length === 1) {
+        handleOpenHit(item.sources[0]);
+      } else {
+        setSourceSheetItem(item);
+      }
+    },
+    [handleOpenHit],
+  );
+
+  const searchListHeader = (
+    <>
+      {/* Autocomplete Suggestions while typing */}
+      {!inResultsView && query.trim().length >= 2 ? (
+        <View style={{marginTop: 14, gap: 6}}>
+          {suggestLoading && suggestions.length === 0 ? (
+            <View style={{paddingVertical: 14, alignItems: 'center'}}>
+              <ActivityIndicator size="small" color={theme.muted} />
+            </View>
+          ) : null}
+          {suggestions.slice(0, 6).map(s => (
+            <Pressable
+              key={s.id}
+              onPress={() => void runSearch(s.title)}>
+              <GlassSurface
+                radius={18}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  padding: 10,
+                  gap: 12,
+                }}>
+                {s.poster ? (
+                  <Image
+                    source={{uri: s.poster}}
+                    recyclingKey={s.poster}
+                    contentFit="cover"
+                    cachePolicy="memory-disk"
+                    transition={0}
+                    style={{width: 38, height: 54, borderRadius: 9, backgroundColor: theme.glassStrong}}
+                  />
+                ) : (
+                  <View
+                    style={{
+                      width: 38,
+                      height: 54,
+                      borderRadius: 9,
+                      backgroundColor: theme.glassStrong,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                    <Search size={15} color={theme.muted} />
+                  </View>
+                )}
+                <View style={{flex: 1, minWidth: 0}}>
+                  <Text numberOfLines={1} style={{color: theme.text, fontSize: 14.5, fontWeight: '700'}}>
+                    {s.title}
+                  </Text>
+                  <Text numberOfLines={1} style={{color: theme.muted, fontSize: 12}}>
+                    {[s.year, s.type === 'series' ? 'TV Series' : s.type === 'movie' ? 'Movie' : '', s.description]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </Text>
+                </View>
+                <ChevronRight size={18} color={theme.amberEnd} />
+              </GlassSurface>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
+      {/* Active Search Results Header + Chips (Unified rows are virtualized directly in FlashList below) */}
+      {inResultsView ? (
+        <View style={{marginTop: 14}}>
+          {isSearchingAny ? (
+            <View style={{flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12}}>
+              <Text style={{color: theme.muted, fontSize: 12.5, fontWeight: '600'}}>
+                Searching {providerStates.filter(p => p.isLoading).map(p => p.name).slice(0, 3).join(', ')}
+                {providerStates.filter(p => p.isLoading).length > 3 ? '...' : ''}
+              </Text>
+            </View>
+          ) : null}
+
+          {results.length > 0 ? (
+            <>
+              <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10}}>
+                <Text style={{color: theme.text, fontSize: 16.5, fontWeight: '800'}}>
+                  {groupedResults.length} {groupedResults.length === 1 ? 'title' : 'titles'}
+                  {isSearchingAny ? ' (updating...)' : ''}
+                </Text>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    backgroundColor: theme.glass,
+                    borderRadius: 16,
+                    padding: 3,
+                    borderWidth: 1,
+                    borderColor: theme.border,
+                  }}>
+                  {(['unified', 'rows'] as const).map(mode => {
+                    const active = viewMode === mode;
+                    return (
+                      <Pressable
+                        key={mode}
+                        onPress={() => setViewMode(mode)}
+                        style={{
+                          paddingHorizontal: 10,
+                          paddingVertical: 5,
+                          borderRadius: 13,
+                          backgroundColor: active ? theme.navActiveBg : 'transparent',
+                        }}>
+                        <Text
+                          style={{
+                            color: active ? theme.navActiveText : theme.muted,
+                            fontSize: 11.5,
+                            fontWeight: '700',
+                          }}>
+                          {mode === 'unified' ? 'All Sources' : 'By Source'}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              {viewMode === 'unified' ? (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={{marginHorizontal: -18, marginBottom: 14}}
+                  contentContainerStyle={{paddingHorizontal: 18, gap: 8}}>
+                  {providerTabs.map(tab => (
+                    <GlassChip
+                      key={tab}
+                      label={tab === 'All' ? t('all') : tab}
+                      active={sourceFilter === tab}
+                      onPress={() => setSourceFilter(tab)}
+                    />
+                  ))}
+                </ScrollView>
+              ) : (
+                <View style={{gap: 20, marginTop: 6}}>
+                  {loadedWithHits.map(st => (
+                    <View key={st.value}>
+                      <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10}}>
+                        <Text style={{color: theme.text, fontSize: 16, fontWeight: '800'}}>
+                          {st.name}
+                        </Text>
+                        <Text style={{color: theme.muted, fontSize: 12, fontWeight: '600'}}>
+                          {st.posts.length} results
+                        </Text>
+                      </View>
+                      <FlatList
+                        horizontal
+                        data={st.posts}
+                        keyExtractor={(post, idx) => `${st.value}_${post.link}_${idx}`}
+                        getItemLayout={(_, index) => ({length: 122, offset: 122 * index, index})}
+                        initialNumToRender={4}
+                        maxToRenderPerBatch={4}
+                        windowSize={3}
+                        showsHorizontalScrollIndicator={false}
+                        style={{marginHorizontal: -18}}
+                        contentContainerStyle={{paddingHorizontal: 18, gap: 10}}
+                        renderItem={({item: post}) => (
+                          <PosterCard
+                            width={112}
+                            title={trTitleMap[post.title] || post.title}
+                            image={post.image}
+                            subtitle={post.year || post.tag}
+                            rating={post.rating}
+                            onPress={() => handleOpenHit(post)}
+                          />
+                        )}
+                      />
+                    </View>
+                  ))}
+                </View>
+              )}
+            </>
+          ) : !isSearchingAny ? (
+            <GlassSurface radius={22} style={{padding: 20, alignItems: 'center', gap: 8, marginTop: 10}}>
+              <AlertCircle size={26} color={theme.muted} />
+              <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '800'}}>
+                No results found for “{submittedQuery}”
+              </Text>
+              <Text style={{color: theme.muted, fontSize: 12.5, textAlign: 'center'}}>
+                Try another spelling, a shorter title, or retry any failed sources below.
+              </Text>
+            </GlassSurface>
+          ) : (
+            <View style={{paddingVertical: 32, alignItems: 'center', gap: 10}}>
+              <ActivityIndicator size="large" color={theme.amberEnd} />
+              <Text style={{color: theme.muted, fontSize: 13}}>{t('searchingSources')}</Text>
+            </View>
+          )}
+        </View>
+      ) : query.trim() === '' ? (
+        <>
+          {recent.length > 0 ? (
+            <View style={{marginTop: 22}}>
+              <Text style={{color: theme.text, fontSize: 17, fontWeight: '700', marginBottom: 10}}>
+                {t('recent')}
+              </Text>
+              <View style={{gap: 8}}>
+                {recent.slice(0, 5).map(r => (
+                  <Pressable key={r} onPress={() => void runSearch(r)}>
+                    <GlassSurface
+                      radius={20}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        paddingHorizontal: 16,
+                        paddingVertical: 14,
+                        gap: 12,
+                      }}>
+                      <Clock size={18} color={theme.muted} />
+                      <Text style={{color: theme.text, fontSize: 15, fontWeight: '600', flex: 1}}>
+                        {r}
+                      </Text>
+                      <ChevronRight size={18} color={theme.muted} />
+                    </GlassSurface>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          ) : null}
+
+          {trending.length > 0 ? (
+            <View style={{marginTop: 24}}>
+              <Text style={{color: theme.text, fontSize: 17, fontWeight: '700', marginBottom: 12}}>
+                {t('trendingNow')}
+              </Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={{marginHorizontal: -18}}
+                contentContainerStyle={{paddingHorizontal: 18, gap: 10}}>
+                {trending.slice(0, 10).map((item, idx) => (
+                  <Pressable
+                    key={item.id}
+                    onPress={() => void runSearch(item.title)}
+                    style={{flexDirection: 'row', alignItems: 'flex-end', width: 144}}>
+                    <Text
+                      style={{
+                        fontSize: 80,
+                        fontWeight: '800',
+                        lineHeight: 70,
+                        color: theme.mode === 'dark' ? 'rgba(255,255,255,0.18)' : 'rgba(22,22,28,0.16)',
+                        marginRight: -16,
+                      }}>
+                      {idx + 1}
+                    </Text>
+                    <PosterCard
+                      width={92}
+                      title={trTitleMap[item.title] || item.title}
+                      image={item.poster}
+                      rating={item.rating}
+                      onPress={() => void runSearch(item.title)}
+                    />
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
+          ) : null}
+        </>
+      ) : null}
+    </>
+  );
+
+  const searchListFooter = (
+    <>
+      {inResultsView && failedStates.length > 0 ? (
+        <GlassSurface radius={18} style={{marginTop: 18, padding: 14, gap: 10}}>
+          <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'}}>
+            <Text style={{color: theme.text, fontSize: 13.5, fontWeight: '700'}}>
+              {failedStates.length} source{failedStates.length === 1 ? '' : 's'} failed
+            </Text>
+            <Pressable
+              onPress={retryFailedProviders}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 5,
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+                borderRadius: 14,
+                backgroundColor: theme.amberEnd,
+              }}>
+              <RefreshCw size={13} color={theme.amberInk} />
+              <Text style={{color: theme.amberInk, fontSize: 12, fontWeight: '800'}}>Retry</Text>
+            </Pressable>
+          </View>
+          <Text numberOfLines={2} style={{color: theme.muted, fontSize: 11.5}}>
+            {failedStates.map(f => `${f.name} (${f.error || 'Error'})`).join(' · ')}
+          </Text>
+        </GlassSurface>
+      ) : null}
+
+      {inResultsView && emptyStates.length > 0 ? (
+        <View style={{marginTop: 14}}>
+          <Pressable
+            onPress={() => setShowEmptyProviders(v => !v)}
+            style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 8}}>
+            <Text style={{color: theme.muted, fontSize: 12.5, fontWeight: '700'}}>
+              {emptyStates.length} source{emptyStates.length === 1 ? '' : 's'} with no matches
+            </Text>
+            {showEmptyProviders ? (
+              <ChevronUp size={15} color={theme.muted} />
+            ) : (
+              <ChevronDown size={15} color={theme.muted} />
+            )}
+          </Pressable>
+          {showEmptyProviders ? (
+            <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center', marginTop: 4}}>
+              {emptyStates.map(e => (
+                <View
+                  key={e.value}
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 4,
+                    borderRadius: 10,
+                    backgroundColor: theme.glass,
+                  }}>
+                  <Text style={{color: theme.muted, fontSize: 11.5}}>{e.name}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+
+      <NonIntrusiveBanner />
+    </>
+  );
 
   return (
     <AmbientCanvas>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{
+      <View
+        style={{
           paddingTop: insets.top + 14,
           paddingHorizontal: 18,
-          paddingBottom: 130,
+          paddingBottom: 6,
         }}>
         <View style={{flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16}}>
           {inResultsView ? (
@@ -487,403 +907,34 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
             </Pressable>
           ) : null}
         </GlassSurface>
+      </View>
 
-        {/* Autocomplete Suggestions while typing */}
-        {!inResultsView && query.trim().length >= 2 ? (
-          <View style={{marginTop: 14, gap: 6}}>
-            {suggestLoading && suggestions.length === 0 ? (
-              <View style={{paddingVertical: 14, alignItems: 'center'}}>
-                <ActivityIndicator size="small" color={theme.muted} />
-              </View>
-            ) : null}
-            {suggestions.slice(0, 6).map(s => (
-              <Pressable
-                key={s.id}
-                onPress={() => void runSearch(s.title)}>
-                <GlassSurface
-                  radius={18}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    padding: 10,
-                    gap: 12,
-                  }}>
-                  {s.poster ? (
-                    <Image
-                      source={{uri: s.poster}}
-                      recyclingKey={s.poster}
-                      contentFit="cover"
-                      cachePolicy="memory-disk"
-                      transition={0}
-                      style={{width: 38, height: 54, borderRadius: 9, backgroundColor: theme.glassStrong}}
-                    />
-                  ) : (
-                    <View
-                      style={{
-                        width: 38,
-                        height: 54,
-                        borderRadius: 9,
-                        backgroundColor: theme.glassStrong,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}>
-                      <Search size={15} color={theme.muted} />
-                    </View>
-                  )}
-                  <View style={{flex: 1, minWidth: 0}}>
-                    <Text numberOfLines={1} style={{color: theme.text, fontSize: 14.5, fontWeight: '700'}}>
-                      {s.title}
-                    </Text>
-                    <Text numberOfLines={1} style={{color: theme.muted, fontSize: 12}}>
-                      {[s.year, s.type === 'series' ? 'TV Series' : s.type === 'movie' ? 'Movie' : '', s.description]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </Text>
-                  </View>
-                  <ChevronRight size={18} color={theme.amberEnd} />
-                </GlassSurface>
-              </Pressable>
-            ))}
-          </View>
-        ) : null}
-
-        {/* Active Search Results View (Progressive Non-Blocking Vega Architecture + Unified All Sources) */}
-        {inResultsView ? (
-          <View style={{marginTop: 16}}>
-            {/* Live Provider Search Progress Bar */}
-            {isSearchingAny ? (
-              <View style={{flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12}}>
-                <Text style={{color: theme.muted, fontSize: 12.5, fontWeight: '600'}}>
-                  Searching {providerStates.filter(p => p.isLoading).map(p => p.name).slice(0, 3).join(', ')}
-                  {providerStates.filter(p => p.isLoading).length > 3 ? '...' : ''}
-                </Text>
-              </View>
-            ) : null}
-
-            {/* View Toggle + Source Filter Chips */}
-            {results.length > 0 ? (
-              <>
-                <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10}}>
-                  <Text style={{color: theme.text, fontSize: 16.5, fontWeight: '800'}}>
-                    {groupedResults.length} {groupedResults.length === 1 ? 'title' : 'titles'}
-                    {isSearchingAny ? ' (updating...)' : ''}
-                  </Text>
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      backgroundColor: theme.glass,
-                      borderRadius: 16,
-                      padding: 3,
-                      borderWidth: 1,
-                      borderColor: theme.border,
-                    }}>
-                    {(['unified', 'rows'] as const).map(mode => {
-                      const active = viewMode === mode;
-                      return (
-                        <Pressable
-                          key={mode}
-                          onPress={() => setViewMode(mode)}
-                          style={{
-                            paddingHorizontal: 10,
-                            paddingVertical: 5,
-                            borderRadius: 13,
-                            backgroundColor: active ? theme.navActiveBg : 'transparent',
-                          }}>
-                          <Text
-                            style={{
-                              color: active ? theme.navActiveText : theme.muted,
-                              fontSize: 11.5,
-                              fontWeight: '700',
-                            }}>
-                            {mode === 'unified' ? 'All Sources' : 'By Source'}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                </View>
-
-                {viewMode === 'unified' ? (
-                  <>
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      style={{marginHorizontal: -18, marginBottom: 14}}
-                      contentContainerStyle={{paddingHorizontal: 18, gap: 8}}>
-                      {providerTabs.map(tab => (
-                        <GlassChip
-                          key={tab}
-                          label={tab === 'All' ? t('all') : tab}
-                          active={sourceFilter === tab}
-                          onPress={() => setSourceFilter(tab)}
-                        />
-                      ))}
-                    </ScrollView>
-
-                    <FlashList
-                      data={groupedResults}
-                      scrollEnabled={false}
-                      keyExtractor={g => g.key}
-                      drawDistance={450}
-                      ItemSeparatorComponent={() => <View style={{height: 10}} />}
-                      renderItem={({item: g}) => (
-                        <Pressable
-                          onPress={() => {
-                            if (g.sources.length === 1) {
-                              handleOpenHit(g.sources[0]);
-                            } else {
-                              setSourceSheetItem(g);
-                            }
-                          }}>
-                          <GlassSurface
-                            radius={22}
-                            style={{flexDirection: 'row', alignItems: 'center', padding: 10, gap: 14}}>
-                            <View
-                              style={{
-                                width: 54,
-                                height: 81,
-                                borderRadius: 13,
-                                overflow: 'hidden',
-                                backgroundColor: theme.glassStrong,
-                              }}>
-                              {g.image ? (
-                                <Image
-                                  source={{uri: g.image}}
-                                  recyclingKey={g.image}
-                                  contentFit="cover"
-                                  cachePolicy="memory-disk"
-                                  transition={0}
-                                  style={{width: '100%', height: '100%'}}
-                                />
-                              ) : null}
-                            </View>
-                            <View style={{flex: 1, minWidth: 0}}>
-                              <Text numberOfLines={1} style={{color: theme.text, fontSize: 15.5, fontWeight: '700'}}>
-                                {trTitleMap[g.title] || g.title}
-                              </Text>
-                              <Text numberOfLines={1} style={{color: theme.muted, fontSize: 12.5, marginTop: 2}}>
-                                {g.year || g.tag || 'Available'}
-                                {g.sources.length > 1 ? ` · ${g.sources.length} ${t('sourcesAvailable')}` : ''}
-                              </Text>
-                              <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 7}}>
-                                {g.sources.slice(0, 4).map((src, idx) => (
-                                  <Pressable
-                                    key={`${src.providerValue}_${idx}`}
-                                    onPress={e => {
-                                      e.stopPropagation();
-                                      handleOpenHit(src);
-                                    }}
-                                    style={{
-                                      paddingHorizontal: 8,
-                                      paddingVertical: 3,
-                                      borderRadius: 8,
-                                      backgroundColor:
-                                        idx === 0 && g.sources.length > 1 ? theme.accentSoft : theme.glassStrong,
-                                    }}>
-                                    <Text style={{color: theme.text, fontSize: 11, fontWeight: '700'}}>
-                                      {src.providerName}
-                                    </Text>
-                                  </Pressable>
-                                ))}
-                              </View>
-                            </View>
-                            <ChevronRight size={18} color={theme.muted} />
-                          </GlassSurface>
-                        </Pressable>
-                      )}
-                    />
-                  </>
-                ) : (
-                  /* Vega-Style Per-Provider Horizontal Sliders */
-                  <View style={{gap: 20, marginTop: 6}}>
-                    {loadedWithHits.map(st => (
-                      <View key={st.value}>
-                        <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10}}>
-                          <Text style={{color: theme.text, fontSize: 16, fontWeight: '800'}}>
-                            {st.name}
-                          </Text>
-                          <Text style={{color: theme.muted, fontSize: 12, fontWeight: '600'}}>
-                            {st.posts.length} results
-                          </Text>
-                        </View>
-                        <FlatList
-                          horizontal
-                          data={st.posts}
-                          keyExtractor={(post, idx) => `${st.value}_${post.link}_${idx}`}
-                          getItemLayout={(_, index) => ({length: 122, offset: 122 * index, index})}
-                          initialNumToRender={4}
-                          maxToRenderPerBatch={4}
-                          windowSize={3}
-                          showsHorizontalScrollIndicator={false}
-                          style={{marginHorizontal: -18}}
-                          contentContainerStyle={{paddingHorizontal: 18, gap: 10}}
-                          renderItem={({item: post}) => (
-                            <PosterCard
-                              width={112}
-                              title={trTitleMap[post.title] || post.title}
-                              image={post.image}
-                              subtitle={post.year || post.tag}
-                              rating={post.rating}
-                              onPress={() => handleOpenHit(post)}
-                            />
-                          )}
-                        />
-                      </View>
-                    ))}
-                  </View>
-                )}
-              </>
-            ) : !isSearchingAny ? (
-              <GlassSurface radius={22} style={{padding: 20, alignItems: 'center', gap: 8, marginTop: 10}}>
-                <AlertCircle size={26} color={theme.muted} />
-                <Text style={{color: theme.text, fontSize: 15.5, fontWeight: '800'}}>
-                  No results found for “{submittedQuery}”
-                </Text>
-                <Text style={{color: theme.muted, fontSize: 12.5, textAlign: 'center'}}>
-                  Try another spelling, a shorter title, or retry any failed sources below.
-                </Text>
-              </GlassSurface>
-            ) : (
-              <View style={{paddingVertical: 32, alignItems: 'center', gap: 10}}>
-                <ActivityIndicator size="large" color={theme.amberEnd} />
-                <Text style={{color: theme.muted, fontSize: 13}}>{t('searchingSources')}</Text>
-              </View>
-            )}
-
-            {/* Failed & Empty Sources Diagnostics (Vega SearchResults parity) */}
-            {failedStates.length > 0 ? (
-              <GlassSurface radius={18} style={{marginTop: 18, padding: 14, gap: 10}}>
-                <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'}}>
-                  <Text style={{color: theme.text, fontSize: 13.5, fontWeight: '700'}}>
-                    {failedStates.length} source{failedStates.length === 1 ? '' : 's'} failed
-                  </Text>
-                  <Pressable
-                    onPress={retryFailedProviders}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 5,
-                      paddingHorizontal: 12,
-                      paddingVertical: 6,
-                      borderRadius: 14,
-                      backgroundColor: theme.amberEnd,
-                    }}>
-                    <RefreshCw size={13} color={theme.amberInk} />
-                    <Text style={{color: theme.amberInk, fontSize: 12, fontWeight: '800'}}>Retry</Text>
-                  </Pressable>
-                </View>
-                <Text numberOfLines={2} style={{color: theme.muted, fontSize: 11.5}}>
-                  {failedStates.map(f => `${f.name} (${f.error || 'Error'})`).join(' · ')}
-                </Text>
-              </GlassSurface>
-            ) : null}
-
-            {emptyStates.length > 0 ? (
-              <View style={{marginTop: 14}}>
-                <Pressable
-                  onPress={() => setShowEmptyProviders(v => !v)}
-                  style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 8}}>
-                  <Text style={{color: theme.muted, fontSize: 12.5, fontWeight: '700'}}>
-                    {emptyStates.length} source{emptyStates.length === 1 ? '' : 's'} with no matches
-                  </Text>
-                  {showEmptyProviders ? (
-                    <ChevronUp size={15} color={theme.muted} />
-                  ) : (
-                    <ChevronDown size={15} color={theme.muted} />
-                  )}
-                </Pressable>
-                {showEmptyProviders ? (
-                  <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center', marginTop: 4}}>
-                    {emptyStates.map(e => (
-                      <View
-                        key={e.value}
-                        style={{
-                          paddingHorizontal: 10,
-                          paddingVertical: 4,
-                          borderRadius: 10,
-                          backgroundColor: theme.glass,
-                        }}>
-                        <Text style={{color: theme.muted, fontSize: 11.5}}>{e.name}</Text>
-                      </View>
-                    ))}
-                  </View>
-                ) : null}
-              </View>
-            ) : null}
-          </View>
-        ) : query.trim() === '' ? (
-          <>
-            {recent.length > 0 ? (
-              <View style={{marginTop: 22}}>
-                <Text style={{color: theme.text, fontSize: 17, fontWeight: '700', marginBottom: 10}}>
-                  {t('recent')}
-                </Text>
-                <View style={{gap: 8}}>
-                  {recent.slice(0, 5).map(r => (
-                    <Pressable key={r} onPress={() => void runSearch(r)}>
-                      <GlassSurface
-                        radius={20}
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          paddingHorizontal: 16,
-                          paddingVertical: 14,
-                          gap: 12,
-                        }}>
-                        <Clock size={18} color={theme.muted} />
-                        <Text style={{color: theme.text, fontSize: 15, fontWeight: '600', flex: 1}}>
-                          {r}
-                        </Text>
-                        <ChevronRight size={18} color={theme.muted} />
-                      </GlassSurface>
-                    </Pressable>
-                  ))}
-                </View>
-              </View>
-            ) : null}
-
-            {trending.length > 0 ? (
-              <View style={{marginTop: 24}}>
-                <Text style={{color: theme.text, fontSize: 17, fontWeight: '700', marginBottom: 12}}>
-                  {t('trendingNow')}
-                </Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  style={{marginHorizontal: -18}}
-                  contentContainerStyle={{paddingHorizontal: 18, gap: 10}}>
-                  {trending.slice(0, 10).map((item, idx) => (
-                    <Pressable
-                      key={item.id}
-                      onPress={() => void runSearch(item.title)}
-                      style={{flexDirection: 'row', alignItems: 'flex-end', width: 144}}>
-                      <Text
-                        style={{
-                          fontSize: 80,
-                          fontWeight: '800',
-                          lineHeight: 70,
-                          color: theme.mode === 'dark' ? 'rgba(255,255,255,0.18)' : 'rgba(22,22,28,0.16)',
-                          marginRight: -16,
-                        }}>
-                        {idx + 1}
-                      </Text>
-                      <PosterCard
-                        width={92}
-                        title={trTitleMap[item.title] || item.title}
-                        image={item.poster}
-                        rating={item.rating}
-                        onPress={() => void runSearch(item.title)}
-                      />
-                    </Pressable>
-                  ))}
-                </ScrollView>
-              </View>
-            ) : null}
-          </>
-        ) : null}
-
-        <NonIntrusiveBanner />
-      </ScrollView>
+      <FlashList
+        data={unifiedListData}
+        keyExtractor={g => g.key}
+        drawDistance={450}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{
+          paddingHorizontal: 18,
+          paddingBottom: 130,
+        }}
+        ListHeaderComponent={searchListHeader}
+        ListFooterComponent={searchListFooter}
+        renderItem={({item: g}) => (
+          <SearchGroupRow
+            item={g}
+            displayTitle={trTitleMap[g.title] || g.title}
+            sourcesLabel={t('sourcesAvailable')}
+            textColor={theme.text}
+            mutedColor={theme.muted}
+            glassStrong={theme.glassStrong}
+            accentSoft={theme.accentSoft}
+            onPress={handleOpenSourceChooser}
+            onOpenHit={handleOpenHit}
+          />
+        )}
+      />
 
       {/* Multi-Source Chooser Sheet */}
       <GlassSheet
