@@ -28,8 +28,18 @@ export interface CachedDiscoveryHome {
 }
 
 const inFlightProvider = new Map<string, Promise<CachedProviderHome | null>>();
+const providerControllers = new Map<string, AbortController>();
 let inFlightDiscovery: Promise<CachedDiscoveryHome> | null = null;
 let initialPreloadPromise: Promise<void> | null = null;
+
+export function cancelProviderHomePrefetch(exceptProvider?: string): void {
+  for (const [prov, ctrl] of providerControllers.entries()) {
+    if (exceptProvider && prov === exceptProvider) continue;
+    ctrl.abort();
+    providerControllers.delete(prov);
+    inFlightProvider.delete(prov);
+  }
+}
 
 export function getCachedProviderHome(providerValue?: string): CachedProviderHome | null {
   if (!providerValue) return null;
@@ -47,12 +57,15 @@ export function saveCachedProviderHome(
 ): void {
   if (!providerValue || catalogs.length === 0) return;
   const slimRows: Record<string, Post[]> = {};
+  let totalPosts = 0;
   for (const c of catalogs.slice(0, 8)) {
     const list = rows[c.filter];
     if (Array.isArray(list) && list.length > 0) {
       slimRows[c.filter] = list.slice(0, 16);
+      totalPosts += list.length;
     }
   }
+  if (totalPosts === 0) return;
   cacheStorage.setJson(`${PROVIDER_CACHE_PREFIX}${providerValue}`, {
     catalogs,
     rows: slimRows,
@@ -100,69 +113,89 @@ export async function prefetchProviderHome(
   providerValue: string,
   options?: {
     force?: boolean;
+    signal?: AbortSignal;
     onRowLoaded?: (filter: string, posts: Post[]) => void;
     onCatalogLoaded?: (catalogs: Catalog[]) => void;
   },
 ): Promise<CachedProviderHome | null> {
   if (!providerValue) return null;
+  if (options?.signal?.aborted) return null;
   if (!options?.force && inFlightProvider.has(providerValue)) {
     return inFlightProvider.get(providerValue)!;
   }
 
+  // Cancel stale background loads for previous providers immediately so HTTP/sandbox lanes stay free.
+  cancelProviderHomePrefetch(providerValue);
+  if (options?.force) {
+    providerControllers.get(providerValue)?.abort();
+    providerControllers.delete(providerValue);
+  }
+
+  const controller = new AbortController();
+  providerControllers.set(providerValue, controller);
+  const externalSignal = options?.signal;
+  const onExternalAbort = () => controller.abort();
+  externalSignal?.addEventListener?.('abort', onExternalAbort, {once: true});
+
   const run = (async (): Promise<CachedProviderHome | null> => {
     try {
       await waitForNetworkReady(3000);
-      const {catalog} = await providerManager.getCatalog(providerValue);
+      if (controller.signal.aborted) return null;
+      const {catalog} = await providerManager.getCatalog(providerValue, controller.signal);
+      if (controller.signal.aborted) return null;
       options?.onCatalogLoaded?.(catalog);
       const nextRows: Record<string, Post[]> = {};
       const slice = catalog.slice(0, 6);
+      let cursor = 0;
+      let anySuccess = false;
 
-      await Promise.all(
-        slice.map(async (c, rowIdx) => {
+      // Match Vega's 2-worker concurrency pool so home loading never saturates ProviderHttpModule or rate limits hosts.
+      const worker = async () => {
+        while (cursor < slice.length) {
+          if (controller.signal.aborted) return;
+          const rowIdx = cursor++;
+          const c = slice[rowIdx];
           try {
             const posts = await providerManager.getPosts({
               providerValue,
               filter: c.filter,
               page: 1,
+              signal: controller.signal,
             });
+            if (controller.signal.aborted) return;
+            if (posts.length > 0) anySuccess = true;
             nextRows[c.filter] = posts;
             options?.onRowLoaded?.(c.filter, posts);
-            // Warm first row + top posters into native image pipeline behind splash
             if (rowIdx <= 1) {
               posts.slice(0, 6).forEach(p => {
                 if (p.image) void Image.prefetch(p.image).catch(() => {});
               });
             }
           } catch {
+            if (controller.signal.aborted) return;
             nextRows[c.filter] = [];
             options?.onRowLoaded?.(c.filter, []);
           }
-        }),
-      );
+        }
+      };
+
+      if (slice.length > 0) {
+        await Promise.all(Array.from({length: Math.min(2, slice.length)}, worker));
+      }
+      if (controller.signal.aborted) return null;
+      if (!anySuccess && slice.length > 0) {
+        return null;
+      }
 
       saveCachedProviderHome(providerValue, catalog, nextRows);
-      // Warm top 3 hero titles metadata + Season 1 episodes & streams quietly once rows finish loading
-      const firstRowPosts = catalog[0] ? nextRows[catalog[0].filter] || [] : [];
-      if (firstRowPosts.length > 0) {
-        setTimeout(() => {
-          void import('../metadata/titleCacheService').then(m => {
-            firstRowPosts.slice(0, 3).forEach((p, idx) => {
-              const targetProv = p.provider || providerValue;
-              if (!p.link || !targetProv) return;
-              setTimeout(() => {
-                void m.prefetchTitleMeta(targetProv, p.link, {
-                  warmupEpisodes: idx === 0,
-                  warmupStreams: idx === 0,
-                });
-              }, idx * 250);
-            });
-          });
-        }, 450);
-      }
       return {catalogs: catalog, rows: nextRows, updatedAt: Date.now()};
     } catch {
       return null;
     } finally {
+      externalSignal?.removeEventListener?.('abort', onExternalAbort);
+      if (providerControllers.get(providerValue) === controller) {
+        providerControllers.delete(providerValue);
+      }
       inFlightProvider.delete(providerValue);
     }
   })();

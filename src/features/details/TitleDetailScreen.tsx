@@ -232,6 +232,8 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
   );
   const [info, setInfo] = useState<MediaInfo | null>(() => initialWarmMeta?.data || null);
   const [loading, setLoading] = useState(() => !initialWarmMeta?.data);
+  const [metaError, setMetaError] = useState<string | null>(null);
+  const [metaRetryTick, setMetaRetryTick] = useState(0);
   const [selectedGroupIdx, setSelectedGroupIdx] = useState(0);
   const [showGroupPicker, setShowGroupPicker] = useState(false);
   const [episodes, setEpisodes] = useState<EpisodeLink[]>(() => {
@@ -274,6 +276,7 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
     const warm = getWarmTitleMeta(provider, link);
     setSelectedGroupIdx(0);
     setEpisodeQuery('');
+    setMetaError(null);
     setEpisodeError(null);
     setTrailerYoutubeId(undefined);
     setLocalizedExtraTitle(undefined);
@@ -297,18 +300,23 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
     }
   }, [provider, link]);
 
-  const loadMeta = useCallback(async () => {
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    let timedOut = false;
     const warm = getWarmTitleMeta(provider, link);
     if (warm?.data) {
       setInfo(warm.data);
+      setMetaError(null);
       setLoading(false);
-      if (isEntryFresh(warm.ts)) {
+      if (isEntryFresh(warm.ts) && metaRetryTick === 0) {
         if (warm.data.imdbId) {
           const mediaKind = warm.data.type === 'series' ? 'series' : 'movie';
           const imdbId = warm.data.imdbId;
           scheduleWhenIdle(() => {
             fetchTitleExtras(imdbId, mediaKind)
               .then(extra => {
+                if (!active) return;
                 if (extra.trailerYoutubeId) setTrailerYoutubeId(extra.trailerYoutubeId);
                 if (extra.title) setLocalizedExtraTitle(extra.title);
                 if (extra.description) setLocalizedExtraDesc(extra.description);
@@ -318,63 +326,85 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
               .catch(() => {});
           }, 40);
         }
-        return;
+        return () => {
+          active = false;
+          controller.abort();
+        };
       }
     } else {
+      setMetaError(null);
       setLoading(true);
     }
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 14_000);
-    try {
-      const data = await providerManager.getMetaData({
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 25_000);
+
+    providerManager
+      .getMetaData({
         providerValue: provider,
         link,
         signal: controller.signal,
         priority: 'high',
+      })
+      .then(data => {
+        if (!active || controller.signal.aborted) return;
+        saveCachedTitleMeta(provider, link, data);
+        setInfo(data);
+        setMetaError(null);
+        const effectiveTitle = cleanMediaTitle(data.title) || cleanMediaTitle(fallbackTitle) || '';
+        recordTasteSignal({
+          signal: 'open',
+          title: data.title || fallbackTitle,
+          tags: data.tags,
+          mediaType: data.type,
+          synopsis: data.synopsis,
+        });
+        appAnalytics.track('title_open', {
+          title: effectiveTitle || data.title || fallbackTitle || 'Unknown',
+          provider,
+          media_type: data.type || 'movie',
+          has_imdb: Boolean(data.imdbId),
+        });
+        if (data.imdbId) {
+          const mediaKind = data.type === 'series' ? 'series' : 'movie';
+          const imdbId = data.imdbId;
+          scheduleWhenIdle(() => {
+            fetchTitleExtras(imdbId, mediaKind)
+              .then(extra => {
+                if (!active) return;
+                if (extra.trailerYoutubeId) setTrailerYoutubeId(extra.trailerYoutubeId);
+                if (extra.title) setLocalizedExtraTitle(extra.title);
+                if (extra.description) setLocalizedExtraDesc(extra.description);
+                if (extra.backdrop) setExtraBackdrop(extra.backdrop);
+                if (Array.isArray(extra.videos)) setExtraVideos(extra.videos);
+              })
+              .catch(() => {});
+          }, 40);
+        }
+      })
+      .catch((e: any) => {
+        if (!active) return;
+        if (!warm?.data) {
+          const msg = timedOut
+            ? 'Source timed out loading details. Tap Retry or try another source.'
+            : e?.message || 'Could not load title details.';
+          setMetaError(msg);
+          showToast(timedOut ? 'Source timed out — tap Retry' : msg);
+        }
+      })
+      .finally(() => {
+        clearTimeout(timer);
+        if (active) setLoading(false);
       });
-      saveCachedTitleMeta(provider, link, data);
-      setInfo(data);
-      const effectiveTitle = cleanMediaTitle(data.title) || cleanMediaTitle(fallbackTitle) || '';
-      recordTasteSignal({
-        signal: 'open',
-        title: data.title || fallbackTitle,
-        tags: data.tags,
-        mediaType: data.type,
-        synopsis: data.synopsis,
-      });
-      appAnalytics.track('title_open', {
-        title: effectiveTitle || data.title || fallbackTitle || 'Unknown',
-        provider,
-        media_type: data.type || 'movie',
-        has_imdb: Boolean(data.imdbId),
-      });
-      if (data.imdbId) {
-        const mediaKind = data.type === 'series' ? 'series' : 'movie';
-        const imdbId = data.imdbId;
-        scheduleWhenIdle(() => {
-          fetchTitleExtras(imdbId, mediaKind)
-            .then(extra => {
-              if (extra.trailerYoutubeId) setTrailerYoutubeId(extra.trailerYoutubeId);
-              if (extra.title) setLocalizedExtraTitle(extra.title);
-              if (extra.description) setLocalizedExtraDesc(extra.description);
-              if (extra.backdrop) setExtraBackdrop(extra.backdrop);
-              if (Array.isArray(extra.videos)) setExtraVideos(extra.videos);
-            })
-            .catch(() => {});
-        }, 40);
-      }
-    } catch (e: any) {
-      if (!warm?.data) showToast(e?.message || 'Could not load title info');
-    } finally {
-      clearTimeout(timer);
-      setLoading(false);
-    }
-  }, [provider, link, fallbackTitle]);
 
-  useEffect(() => {
-    void loadMeta();
-  }, [loadMeta]);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [provider, link, fallbackTitle, metaRetryTick]);
 
   const linkGroups = useMemo(() => info?.linkList || [], [info?.linkList]);
   const safeGroupIdx =
@@ -389,23 +419,20 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
       return;
     }
 
+    let streamWarmTimer: ReturnType<typeof setTimeout> | null = null;
     const mediaKind = info?.type || 'movie';
     const warmupList = (eps: EpisodeLink[]) => {
+      if (streamWarmTimer) clearTimeout(streamWarmTimer);
       const currentHistory = useLibraryStore.getState().history;
       const targetResume = currentHistory.find(
         h => h.link === link && !h.watched && (h.position || 0) > 5,
       );
-      const resumeLink = targetResume?.episodeLink;
-      if (resumeLink) {
-        providerManager.prefetchStreams({providerValue: provider, link: resumeLink, type: mediaKind});
-      }
-      const maxWarm = mediaKind === 'series' ? 2 : Math.min(2, eps.length);
-      for (let i = 0; i < maxWarm; i++) {
-        const item = eps[i];
-        if (item?.link && item.link !== resumeLink) {
-          providerManager.prefetchStreams({providerValue: provider, link: item.link, type: mediaKind});
-        }
-      }
+      const primaryLink = targetResume?.episodeLink || eps[0]?.link;
+      if (!primaryLink) return;
+      // Warm only the primary/resume episode gently after active list settles so threads never clog.
+      streamWarmTimer = setTimeout(() => {
+        providerManager.prefetchStreams({providerValue: provider, link: primaryLink, type: mediaKind});
+      }, 600);
     };
 
     const direct = resolveDirectGroupEpisodes(activeGroup);
@@ -414,7 +441,9 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
       setEpisodeError(null);
       setLoadingEpisodes(false);
       warmupList(direct);
-      return;
+      return () => {
+        if (streamWarmTimer) clearTimeout(streamWarmTimer);
+      };
     }
 
     if (activeGroup.episodesLink) {
@@ -426,7 +455,9 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
         setLoadingEpisodes(false);
         warmupList(warmEp.data);
         if (isEntryFresh(warmEp.ts) && episodeRetryTick === 0) {
-          return;
+          return () => {
+            if (streamWarmTimer) clearTimeout(streamWarmTimer);
+          };
         }
       } else {
         setEpisodes([]);
@@ -435,7 +466,11 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
       }
 
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 14_000);
+      let epTimedOut = false;
+      const timer = setTimeout(() => {
+        epTimedOut = true;
+        controller.abort();
+      }, 25_000);
       providerManager
         .getEpisodeLinks({
           providerValue: provider,
@@ -451,19 +486,24 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
           warmupList(eps);
         })
         .catch(err => {
-          if (controller.signal.aborted) return;
+          if (controller.signal.aborted && !epTimedOut) return;
           if (!warmEp?.data?.length) {
             setEpisodes([]);
-            setEpisodeError(err?.message || 'Could not load links for this option');
+            setEpisodeError(
+              epTimedOut
+                ? 'Loading episodes timed out. Tap to retry.'
+                : err?.message || 'Could not load links for this option',
+            );
           }
         })
         .finally(() => {
           clearTimeout(timer);
-          if (!controller.signal.aborted) {
+          if (!controller.signal.aborted || epTimedOut) {
             setLoadingEpisodes(false);
           }
         });
       return () => {
+        if (streamWarmTimer) clearTimeout(streamWarmTimer);
         clearTimeout(timer);
         controller.abort();
       };
@@ -1052,6 +1092,58 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
               <ShimmerBox width="80%" height={14} borderRadius={7} />
               <ShimmerBox width="55%" height={14} borderRadius={7} />
             </View>
+          ) : metaError && !info ? (
+            <GlassSurface
+              radius={20}
+              style={{
+                marginTop: 20,
+                padding: 16,
+                gap: 12,
+              }}>
+              <Text style={{color: theme.text, fontSize: 14.5, fontWeight: '700'}}>
+                Could not load title details
+              </Text>
+              <Text style={{color: theme.muted, fontSize: 13, lineHeight: 19}}>
+                {metaError}
+              </Text>
+              <View style={{flexDirection: 'row', gap: 10}}>
+                <AnimatedPressable
+                  scaleTo={0.96}
+                  onPress={() => setMetaRetryTick(n => n + 1)}
+                  style={{
+                    flex: 1,
+                    height: 42,
+                    borderRadius: 14,
+                    backgroundColor: theme.amberEnd,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                  }}>
+                  <RefreshCw size={15} color={theme.amberInk} />
+                  <Text style={{color: theme.amberInk, fontSize: 13.5, fontWeight: '800'}}>
+                    Retry
+                  </Text>
+                </AnimatedPressable>
+                <AnimatedPressable
+                  scaleTo={0.96}
+                  onPress={() => void handleSwitchProvider()}
+                  style={{
+                    flex: 1,
+                    height: 42,
+                    borderRadius: 14,
+                    backgroundColor: theme.glassStrong,
+                    borderWidth: 1,
+                    borderColor: theme.border,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <Text style={{color: theme.text, fontSize: 13.5, fontWeight: '700'}}>
+                    Switch Source
+                  </Text>
+                </AnimatedPressable>
+              </View>
+            </GlassSurface>
           ) : displaySynopsis ? (
             <Text style={{color: theme.muted, fontSize: 14.5, lineHeight: 22, marginTop: 18}}>
               {displaySynopsis}

@@ -48,6 +48,9 @@ export function initializeNetworkStack(): Promise<void> {
     }
   }).finally(() => {
     startupSettled = true;
+    void import('../providers/urlCache')
+      .then(m => m.syncUrlsConfig(false))
+      .catch(() => {});
   });
 
   return startupPromise;

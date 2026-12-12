@@ -31,6 +31,7 @@ import {
   Sparkles,
   Star,
   User,
+  RefreshCw,
   X,
 } from 'lucide-react-native';
 import {AmbientCanvas} from '../../design-system/components/AmbientCanvas';
@@ -53,6 +54,7 @@ import {buildSmartPicks, type SmartPickCandidate} from '../../engine/recommendat
 import {useProfilesStore} from '../../engine/storage/profilesStore';
 import {settingsStorage} from '../../engine/storage/settingsStore';
 import {
+  cancelProviderHomePrefetch,
   getCachedDiscoveryHome,
   getCachedProviderHome,
   prefetchDiscoveryHome,
@@ -269,6 +271,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const initialDiscovery = useMemo(() => getCachedDiscoveryHome(), []);
 
   const [loadingRows, setLoadingRows] = useState(false);
+  const [providerError, setProviderError] = useState<string | null>(null);
   const [loadingDiscovery, setLoadingDiscovery] = useState(
     () => !(initialDiscovery && initialDiscovery.top10Movies.length > 0),
   );
@@ -308,11 +311,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   );
   const currentProviderRef = useRef<string>(activeProviderValue);
   currentProviderRef.current = activeProviderValue;
+  const homeLoadAbortRef = useRef<AbortController | null>(null);
   const checkForAppUpdates = useAppUpdateStore(s => s.checkForUpdates);
 
   useEffect(() => {
     void checkForAppUpdates();
     return () => {
+      homeLoadAbortRef.current?.abort();
       endUIInteraction('home-scroll');
       endUIInteraction('home-momentum');
     };
@@ -336,18 +341,26 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const loadProviderHome = useCallback(
     async (forceReload = false) => {
       const targetProvider = activeProviderValue;
+      homeLoadAbortRef.current?.abort();
       if (!targetProvider) {
+        cancelProviderHomePrefetch();
         loadedProviderRef.current = '';
         setCatalogs([]);
         setRows({});
+        setProviderError(null);
         setLoadingRows(false);
         return;
       }
+      cancelProviderHomePrefetch(targetProvider);
       const providerSwitched = loadedProviderRef.current !== targetProvider;
       const cached = getCachedProviderHome(targetProvider);
-      if (cached && cached.catalogs.length > 0 && Object.keys(cached.rows).length > 0) {
+      const cachedHasPosts = Boolean(
+        cached && Object.values(cached.rows).some(list => Array.isArray(list) && list.length > 0),
+      );
+      if (cached && cached.catalogs.length > 0 && cachedHasPosts) {
         setCatalogs(prev => (providerSwitched || prev.length === 0 ? cached.catalogs : prev));
         setRows(prev => (providerSwitched || Object.keys(prev).length === 0 ? cached.rows : prev));
+        setProviderError(null);
         if (!forceReload && Date.now() - cached.updatedAt < 45 * 1000) {
           loadedProviderRef.current = targetProvider;
           setLoadingRows(false);
@@ -356,27 +369,30 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       } else if (providerSwitched) {
         setCatalogs([]);
         setRows({});
+        setProviderError(null);
       }
 
-      if (!forceReload && !providerSwitched && loadedProviderRef.current === targetProvider && catalogs.length > 0) {
+      if (!forceReload && !providerSwitched && loadedProviderRef.current === targetProvider && catalogs.length > 0 && cachedHasPosts) {
         return;
       }
       loadedProviderRef.current = targetProvider;
-      const hasAnyRows = Boolean(cached && Object.keys(cached.rows).length > 0);
-      if (!hasAnyRows) {
+      setProviderError(null);
+      if (!cachedHasPosts || forceReload) {
         setLoadingRows(true);
       }
+      const controller = new AbortController();
+      homeLoadAbortRef.current = controller;
+      let flushTimer: ReturnType<typeof setTimeout> | null = null;
       try {
         const pendingBatch: Record<string, Post[]> = {};
-        let flushTimer: ReturnType<typeof setTimeout> | null = null;
         const flushBatch = () => {
           flushTimer = null;
-          if (currentProviderRef.current !== targetProvider) return;
+          if (currentProviderRef.current !== targetProvider || controller.signal.aborted) return;
           const entries = Object.entries(pendingBatch);
           if (entries.length === 0) return;
           for (const [k] of entries) delete pendingBatch[k];
           setRows(prev => {
-            if (currentProviderRef.current !== targetProvider) return prev;
+            if (currentProviderRef.current !== targetProvider || controller.signal.aborted) return prev;
             const next = {...prev};
             for (const [k, v] of entries) next[k] = v;
             return next;
@@ -385,13 +401,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
         const res = await prefetchProviderHome(targetProvider, {
           force: forceReload,
+          signal: controller.signal,
           onCatalogLoaded: nextCat => {
-            if (currentProviderRef.current === targetProvider) {
+            if (currentProviderRef.current === targetProvider && !controller.signal.aborted) {
               setCatalogs(nextCat);
             }
           },
           onRowLoaded: (filterKey, posts) => {
-            if (currentProviderRef.current !== targetProvider) return;
+            if (currentProviderRef.current !== targetProvider || controller.signal.aborted) return;
             pendingBatch[filterKey] = posts;
             if (!flushTimer) {
               flushTimer = setTimeout(flushBatch, 35);
@@ -399,19 +416,28 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           },
         });
         if (flushTimer) clearTimeout(flushTimer);
-        if (currentProviderRef.current !== targetProvider) return;
+        if (currentProviderRef.current !== targetProvider || controller.signal.aborted) return;
         flushBatch();
-        if (res && res.catalogs.length > 0) {
+        const gotAnyPosts = Boolean(
+          res && Object.values(res.rows).some(list => Array.isArray(list) && list.length > 0),
+        );
+        if (res && res.catalogs.length > 0 && gotAnyPosts) {
           setCatalogs(res.catalogs);
           setRows(prev => (providerSwitched ? res.rows : {...prev, ...res.rows}));
+          setProviderError(null);
+        } else if (!cachedHasPosts) {
+          loadedProviderRef.current = '';
+          setProviderError('Source took too long or returned no titles');
         }
       } catch {
-        if (!hasAnyRows && currentProviderRef.current === targetProvider) {
+        if (!cachedHasPosts && currentProviderRef.current === targetProvider && !controller.signal.aborted) {
           loadedProviderRef.current = '';
           setCatalogs([]);
+          setProviderError('Source connection timed out');
         }
       } finally {
-        if (currentProviderRef.current === targetProvider) {
+        if (flushTimer) clearTimeout(flushTimer);
+        if (currentProviderRef.current === targetProvider && !controller.signal.aborted) {
           setLoadingRows(false);
         }
       }
@@ -998,6 +1024,43 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <PosterRailSkeleton titleWidth={150} />
             <PosterRailSkeleton titleWidth={120} />
           </>
+        ) : activeProvider && providerError && heroItems.length === 0 ? (
+          <View style={{marginTop: 18}}>
+            <GlassSurface
+              radius={22}
+              style={{
+                padding: 16,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+              }}>
+              <View style={{flex: 1}}>
+                <Text style={{color: theme.text, fontSize: 14.5, fontWeight: '700'}}>
+                  {activeProvider.display_name} unavailable
+                </Text>
+                <Text style={{color: theme.muted, fontSize: 12.5, marginTop: 2}}>
+                  {providerError}
+                </Text>
+              </View>
+              <AnimatedPressable
+                scaleTo={0.95}
+                onPress={() => void loadProviderHome(true)}
+                style={{
+                  height: 36,
+                  paddingHorizontal: 14,
+                  borderRadius: 18,
+                  backgroundColor: theme.amberEnd,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                }}>
+                <RefreshCw size={14} color={theme.amberInk} />
+                <Text style={{color: theme.amberInk, fontSize: 12.5, fontWeight: '800'}}>
+                  Retry
+                </Text>
+              </AnimatedPressable>
+            </GlassSurface>
+          </View>
         ) : null}
     </View>
     ),
@@ -1011,6 +1074,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       heroItems.length,
       homeChipLabel,
       insets.top,
+      loadProviderHome,
       loadingRows,
       localizedHeroItems,
       onOpenLiveTv,
@@ -1020,8 +1084,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       onOpenTitle,
       openCardPreview,
       posterItemLayout,
+      providerError,
       showSkeletonRails,
       t,
+      theme.amberEnd,
+      theme.amberInk,
       theme.border,
       theme.glassStrong,
       theme.bg,

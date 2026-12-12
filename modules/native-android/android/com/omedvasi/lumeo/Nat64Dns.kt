@@ -49,26 +49,30 @@ internal object Nat64Dns {
     private val discoveryExecutor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "Vega-NAT64-discovery").apply { isDaemon = true }
     }
-    private var cachedPrefixes: List<Prefix> = emptyList()
-    private var refreshedAt: Long? = null
-    private var pending: java.util.concurrent.Future<List<Prefix>>? = null
+    @Volatile private var cachedPrefixes: List<Prefix> = emptyList()
+    @Volatile private var refreshedAt: Long = 0L
+    private var inFlight = false
 
-    @Synchronized
     fun networkAddresses(addresses: List<InetAddress>): List<InetAddress> {
         val now = System.nanoTime()
-        val refreshed = refreshedAt
-        if (refreshed == null || now - refreshed >= TimeUnit.SECONDS.toNanos(60)) {
-            // Reuse a pending system lookup rather than piling up work if DNS stalls.
-            val lookup = pending ?: discoveryExecutor.submit<List<Prefix>> {
-                InetAddress.getAllByName("ipv4only.arpa").mapNotNull { discover(it) }.distinct()
-            }.also { pending = it }
-            cachedPrefixes = try {
-                lookup.get(2, TimeUnit.SECONDS)
-            } catch (_: Exception) {
-                emptyList()
+        if (refreshedAt == 0L || now - refreshedAt >= TimeUnit.SECONDS.toNanos(60)) {
+            synchronized(this) {
+                if (!inFlight && (refreshedAt == 0L || now - refreshedAt >= TimeUnit.SECONDS.toNanos(60))) {
+                    inFlight = true
+                    discoveryExecutor.execute {
+                        try {
+                            cachedPrefixes = InetAddress.getAllByName("ipv4only.arpa")
+                                .mapNotNull { discover(it) }
+                                .distinct()
+                        } catch (_: Exception) {
+                            // Keep previous prefix list on discovery timeout/error.
+                        } finally {
+                            refreshedAt = System.nanoTime()
+                            inFlight = false
+                        }
+                    }
+                }
             }
-            if (lookup.isDone) pending = null
-            refreshedAt = System.nanoTime()
         }
         return order(addresses, cachedPrefixes)
     }

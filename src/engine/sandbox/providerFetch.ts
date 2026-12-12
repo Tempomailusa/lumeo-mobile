@@ -7,7 +7,12 @@ import {
   storeSetCookies,
   updateRedirectCookieHeader,
 } from './providerCookieJar';
-import {bytesToBase64, base64ToBytes} from './base64';
+import {
+  getCachedUrlsJsonText,
+  saveUrlsMapJson,
+  syncUrlsConfig,
+} from '../providers/urlCache';
+import {base64ToBytes, base64ToUtf8, bytesToBase64, utf8ToBase64} from './base64';
 import {
   MAX_RESPONSE_BYTES,
   type SerializedRequest,
@@ -17,11 +22,34 @@ import {providerRateLimiter} from './rateLimiter';
 import {isPrivateHostname, validateProviderUrl} from './urlGuard';
 
 let nextRequestId = 0;
+let inFlightUrlsFetch: Promise<SerializedResponse> | null = null;
 
-const REQUEST_TIMEOUT_MS = 30_000;
+const REQUEST_TIMEOUT_MS = 22_000;
 const MAX_REDIRECTS = 10;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const BLOCKED_REQUEST_HEADERS = new Set(['set-cookie', 'set-cookie2']);
+
+const isUrlsConfigRequest = (url: URL, method?: string): boolean =>
+  (method || 'GET').toUpperCase() === 'GET' && url.pathname.endsWith('/urls.json');
+
+const raceWithAbort = <T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> => {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.reject(new Error('Provider request aborted'));
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new Error('Provider request aborted'));
+    signal.addEventListener('abort', onAbort, {once: true});
+    promise.then(
+      val => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(val);
+      },
+      err => {
+        signal.removeEventListener('abort', onAbort);
+        reject(err);
+      },
+    );
+  });
+};
 
 const throwIfAborted = (signal?: AbortSignal): void => {
   if (signal?.aborted) {
@@ -92,8 +120,31 @@ export const providerFetch = async (
 ): Promise<SerializedResponse> => {
   throwIfAborted(signal);
   const url = validateProviderUrl(rawUrl);
+
+  // Instant shared MMKV cache for urls.json across all providers (prevents 20x redundant GitHub raw fetches during Search/Home)
+  if (isUrlsConfigRequest(url, request.method)) {
+    const cached = getCachedUrlsJsonText(true);
+    if (cached) {
+      if (!cached.fresh) {
+        void syncUrlsConfig(true).catch(() => {});
+      }
+      return {
+        status: 200,
+        statusText: 'OK',
+        url: url.toString(),
+        headers: [['content-type', 'application/json; charset=utf-8']],
+        bodyBase64: utf8ToBase64(cached.raw),
+      };
+    }
+    if (inFlightUrlsFetch) {
+      return raceWithAbort(inFlightUrlsFetch, signal);
+    }
+  }
+
   await waitForNetworkReady(3000);
   throwIfAborted(signal);
+  const isUrlsReq = isUrlsConfigRequest(url, request.method);
+  const executeNetworkFetch = async (): Promise<SerializedResponse> => {
   const release = await providerRateLimiter.acquire(url.hostname, signal);
   const abortController = new AbortController();
   const requestId = `provider-http-${++nextRequestId}`;
@@ -146,7 +197,10 @@ export const providerFetch = async (
           options.bodyText = hopBody.value;
         }
 
-        const res = await NativeModules.ProviderHttpModule.fetch(hopUrl.toString(), options);
+        const res = await raceWithAbort<any>(
+          NativeModules.ProviderHttpModule.fetch(hopUrl.toString(), options),
+          signal,
+        );
         throwIfAborted(signal);
 
         const finalUrl: string = res.url || hopUrl.toString();
@@ -170,13 +224,17 @@ export const providerFetch = async (
               }
             }
           }
-          return {
+          const outResp: SerializedResponse = {
             status: res.status,
             statusText: res.statusText || '',
             url: finalUrl,
             headers: outHeaders,
             bodyBase64: res.bodyBase64 || '',
           };
+          if (isUrlsReq && outResp.status >= 200 && outResp.status < 300 && outResp.bodyBase64) {
+            saveUrlsMapJson(base64ToUtf8(outResp.bodyBase64));
+          }
+          return outResp;
         }
 
         if (redirects >= MAX_REDIRECTS) {
@@ -301,15 +359,29 @@ export const providerFetch = async (
       resHeaders.push(['location', finalUrl]);
     }
 
-    return {
+    const outResp: SerializedResponse = {
       status: response.status,
       statusText: response.statusText ?? '',
       url: finalUrl,
       headers: resHeaders,
       bodyBase64: bytesToBase64(bytes),
     };
+    if (isUrlsReq && outResp.status >= 200 && outResp.status < 300 && outResp.bodyBase64) {
+      saveUrlsMapJson(base64ToUtf8(outResp.bodyBase64));
+    }
+    return outResp;
   } finally {
     signal?.removeEventListener('abort', onAbort);
     release();
   }
+  };
+
+  if (isUrlsReq) {
+    const shared = executeNetworkFetch().finally(() => {
+      if (inFlightUrlsFetch === shared) inFlightUrlsFetch = null;
+    });
+    inFlightUrlsFetch = shared;
+    return raceWithAbort(shared, signal);
+  }
+  return executeNetworkFetch();
 };

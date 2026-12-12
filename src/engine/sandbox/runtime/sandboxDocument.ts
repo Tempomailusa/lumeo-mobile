@@ -118,9 +118,11 @@ const handleHostMessage = (message: HostMessage): void => {
   }
 };
 
-(window as unknown as Record<string, unknown>).__sandboxReceive = (encoded: string) => {
+(window as unknown as Record<string, unknown>).__sandboxReceive = (encodedOrJson: string) => {
   try {
-    handleHostMessage(JSON.parse(base64ToUtf8(encoded)) as HostMessage);
+    const trimmed = encodedOrJson.trimStart();
+    const json = trimmed.startsWith('{') ? encodedOrJson : base64ToUtf8(encodedOrJson);
+    handleHostMessage(JSON.parse(json) as HostMessage);
   } catch (error) {
     send({
       type: 'log',

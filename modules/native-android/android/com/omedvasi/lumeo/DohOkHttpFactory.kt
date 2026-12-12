@@ -143,9 +143,9 @@ class DohOkHttpFactory(private val cacheDir: File) : OkHttpClientFactory {
                     Log.w(TAG, "Proxy connection failed for $uri: ${ioe?.message}")
                 }
             })
-            .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .writeTimeout(30, TimeUnit.SECONDS)
+            .connectTimeout(12, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .writeTimeout(25, TimeUnit.SECONDS)
             .build()
     }
 }
@@ -198,9 +198,14 @@ class ByeDpiSocket : Socket() {
             return
         }
 
+        val localTimeout = if (timeout > 0) minOf(timeout, 12_000) else 10_000
         try {
             // 1. Connect underlying socket to local ByeDPI proxy
-            super.connect(InetSocketAddress("127.0.0.1", byeDpiPort), timeout)
+            super.connect(InetSocketAddress("127.0.0.1", byeDpiPort), localTimeout)
+        } catch (e: java.net.ConnectException) {
+            Log.w(TAG, "ByeDPI local socket unavailable on port $byeDpiPort, connecting directly: ${e.message}")
+            super.connect(endpoint, timeout)
+            return
         } catch (e: Exception) {
             // ByeDpiModule clears byeDpiProxyPort only if process stops; never globally disable on one host failure.
             Log.w(TAG, "ByeDPI connection failed on port $byeDpiPort: ${e.message}")
@@ -208,7 +213,7 @@ class ByeDpiSocket : Socket() {
         }
 
         val oldSoTimeout = soTimeout
-        soTimeout = if (timeout > 0) timeout else 10000
+        soTimeout = localTimeout
 
         try {
             val input = getInputStream()

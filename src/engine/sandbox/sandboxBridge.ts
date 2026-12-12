@@ -4,7 +4,6 @@ import {
   type HostMessage,
   type SandboxMessage,
 } from './protocol';
-import {utf8ToBase64} from './base64';
 import {providerAuthor} from '../providers/providerScope';
 import {handleProviderRpc} from './providerRpc';
 
@@ -34,7 +33,7 @@ class SandboxBridge {
   private ready = false;
   private activeInvokes = 0;
   private activeNormalInvokes = 0;
-  private readonly maxActiveInvokes = 6;
+  private readonly maxActiveInvokes = 4;
   private readonly maxActiveNormal = 2;
   private readonly queue: HostMessage[] = [];
   private readonly invokeQueue: Array<Extract<HostMessage, {type: 'invoke'}>> = [];
@@ -83,8 +82,11 @@ class SandboxBridge {
       this.queue.push(message);
       return;
     }
-    const encoded = utf8ToBase64(JSON.stringify(message));
-    this.injector(`window.__sandboxReceive("${encoded}");true;`);
+    // Pass JSON string directly instead of Base64 encoding multi-hundred-KB HTML payloads on Hermes.
+    const frame = JSON.stringify(message)
+      .replace(/\u2028/g, '\\u2028')
+      .replace(/\u2029/g, '\\u2029');
+    this.injector(`window.__sandboxReceive(${JSON.stringify(frame)});true;`);
   }
 
   private releaseSlot(entry: PendingInvoke): void {
@@ -172,9 +174,11 @@ class SandboxBridge {
         entry.controller.signal,
       )
         .then(result => {
+          if (this.pending.get(msg.token) !== entry) return;
           this.post({type: 'rpc-result', token: msg.token, id: msg.id, result});
         })
         .catch(err => {
+          if (this.pending.get(msg.token) !== entry) return;
           this.post({
             type: 'rpc-result',
             token: msg.token,
