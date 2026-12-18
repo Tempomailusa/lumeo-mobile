@@ -27,6 +27,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import Video, {
+  BufferingStrategyType,
   ResizeMode,
   SelectedTrackType,
   SelectedVideoTrackType,
@@ -179,13 +180,22 @@ const isDirectMediaUri = (uri?: string): boolean =>
 const sanitizeHeaders = (raw?: Record<string, any>): Record<string, string> | undefined => {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const clean: Record<string, string> = {};
+  let hasUa = false;
   for (const [k, v] of Object.entries(raw)) {
     if (typeof k === 'string' && k.trim() && (typeof v === 'string' || typeof v === 'number')) {
       const s = String(v).trim();
-      if (s) clean[k.trim()] = s;
+      if (s) {
+        clean[k.trim()] = s;
+        if (k.trim().toLowerCase() === 'user-agent') hasUa = true;
+      }
     }
   }
-  return Object.keys(clean).length > 0 ? clean : undefined;
+  if (Object.keys(clean).length === 0) return undefined;
+  if (!hasUa) {
+    clean['User-Agent'] =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+  }
+  return clean;
 };
 
 export const PlayerScreen: React.FC<PlayerScreenProps> = ({
@@ -328,9 +338,14 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setPlayerToast(null), 1900);
   }, []);
-  useEffect(() => () => {
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    if (unlockTimerRef.current) clearTimeout(unlockTimerRef.current);
+  useEffect(() => {
+    if (Platform.OS === 'android') {
+      NativeModules.HttpDownloadModule?.setParallelStreaming?.(true);
+    }
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      if (unlockTimerRef.current) clearTimeout(unlockTimerRef.current);
+    };
   }, []);
   const positionRef = useRef(position);
   positionRef.current = position;
@@ -976,7 +991,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
     }
     if (!buffering && streamLoadedRef.current) return;
 
-    const stallMs = streamLoadedRef.current ? 18_000 : 14_000;
+    const stallMs = streamLoadedRef.current ? 18_000 : 12_000;
     const watchdog = setTimeout(() => {
       if (positionRef.current > 2) resumePosRef.current = positionRef.current;
       const updatedFailed = new Set(failedServersRef.current);
@@ -1226,7 +1241,7 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                   ...(streamMediaType ? {type: streamMediaType} : {}),
                   ...(cleanHeaders ? {headers: cleanHeaders} : {}),
                   ...(validTextTracks.length > 0 ? {textTracks: validTextTracks} : {}),
-                  shouldCache: false,
+                  shouldCache: !activeStream?.drm,
                   bufferConfig: {
                     minBufferMs: bufferTiming.minBufferMs,
                     maxBufferMs: 10 * 60 * 1000,
@@ -1235,15 +1250,16 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                     backBufferDurationMs: bufferTiming.backMB > 0 ? 10 * 60 * 1000 : 0,
                     forwardBufferMB: bufferTiming.forwardMB,
                     backBufferMB: bufferTiming.backMB,
-                    maxHeapAllocationPercent: 0.28,
-                    minBufferMemoryReservePercent: 0.12,
-                    minBackBufferMemoryReservePercent: 0.15,
+                    maxHeapAllocationPercent: 0.22,
+                    minBufferMemoryReservePercent: 0.18,
+                    minBackBufferMemoryReservePercent: 0.22,
                     cacheSizeMB: 0,
                   } as any,
                 }}
                 paused={paused}
                 rate={effectiveRate}
                 volume={effectiveVolume}
+                bufferingStrategy={BufferingStrategyType.DEPENDING_ON_MEMORY}
                 showNotificationControls={notifControls}
                 resizeMode={resizeEnum}
                 useTextureView={Platform.OS === 'android' ? useTexture : true}
@@ -1337,6 +1353,16 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                       matchesLanguagePref(tr, prefAudioLang),
                     );
                     if (matched) setSelectedAudioIdx(matched.index);
+                  }
+                  const tag = findNodeHandle(videoHostRef.current);
+                  if (tag && NativeModules.VideoDecoder?.getStatus) {
+                    void NativeModules.VideoDecoder.getStatus(tag)
+                      .then((st: any) => {
+                        if (st?.mode === 'software' || st?.mode === 'hardware') {
+                          setDecoderMode(st.mode);
+                        }
+                      })
+                      .catch(() => {});
                   }
                 }}
                 onProgress={p => {

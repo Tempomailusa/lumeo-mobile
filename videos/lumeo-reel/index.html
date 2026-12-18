@@ -1,0 +1,1529 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1080, height=1920" />
+  <title>Lumeo — Hindi Instagram Promo Reel</title>
+  <style>
+    @font-face {
+      font-family: 'Nirmala';
+      src: url('assets/fonts/Nirmala.ttc') format('truetype');
+      font-weight: 400 900;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: 'Roboto';
+      src: url('assets/fonts/Roboto-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: 'Roboto';
+      src: url('assets/fonts/Roboto-Black.ttf') format('truetype');
+      font-weight: 900;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: 'Inter';
+      src: url('assets/fonts/Inter-Bold-slnt=0.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+    }
+
+    :root {
+      --bg: #07070b;
+      --amber: #f59e0b;
+      --amber-hi: #fbbf24;
+      --red: #ef4444;
+      --emerald: #10b981;
+      --text: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', 'Roboto', 'Nirmala', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #root {
+      position: relative;
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+      background: #07070b;
+      perspective: 1600px;
+    }
+
+    /* Ambient engineered studio canvas */
+    .canvas-bg {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 80% 18%, rgba(245, 158, 11, 0.20) 0%, rgba(245, 158, 11, 0) 48%),
+        radial-gradient(circle at 18% 72%, rgba(139, 92, 246, 0.18) 0%, rgba(139, 92, 246, 0) 52%),
+        linear-gradient(170deg, #09090f 0%, #050508 100%);
+      z-index: 0;
+    }
+
+    .dot-grid {
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.12) 1.5px, transparent 1.5px);
+      background-size: 36px 36px;
+      mask-image: radial-gradient(ellipse 85% 75% at 48% 45%, black 35%, transparent 95%);
+      -webkit-mask-image: radial-gradient(ellipse 85% 75% at 48% 45%, black 35%, transparent 95%);
+      opacity: 0.45;
+      z-index: 1;
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(110px);
+      pointer-events: none;
+      z-index: 1;
+    }
+    .orb-amber {
+      width: 520px;
+      height: 520px;
+      top: 40px;
+      right: 40px;
+      background: rgba(245, 158, 11, 0.22);
+    }
+    .orb-violet {
+      width: 540px;
+      height: 540px;
+      bottom: 240px;
+      left: 20px;
+      background: rgba(99, 102, 241, 0.18);
+    }
+
+    /* Top HUD inside allow-safe-zone header band */
+    .reel-progress-track {
+      position: absolute;
+      top: 170px;
+      left: 86px;
+      right: 155px;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 9999px;
+      overflow: hidden;
+      z-index: 40;
+    }
+    .reel-progress-fill {
+      width: 100%;
+      height: 100%;
+      transform-origin: left center;
+      background: linear-gradient(90deg, var(--amber), var(--amber-hi), #ffffff);
+      border-radius: 9999px;
+    }
+
+    .top-hud {
+      position: absolute;
+      top: 196px;
+      left: 86px;
+      right: 155px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 40;
+    }
+    .brand-pill {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 22px 10px 14px;
+      border-radius: 9999px;
+      background: rgba(16, 16, 24, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .brand-pill-name {
+      font-family: 'Roboto', sans-serif;
+      font-weight: 900;
+      font-size: 28px;
+      letter-spacing: 0.06em;
+      color: #ffffff;
+    }
+    .brand-pill-ver {
+      font-family: 'Inter', sans-serif;
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--amber-hi);
+    }
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 20px;
+      border-radius: 9999px;
+      background: rgba(16, 16, 24, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-family: 'Inter', 'Nirmala', sans-serif;
+      font-size: 28px;
+      font-weight: 700;
+      color: #e4e4e7;
+    }
+    .live-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 9999px;
+      background: var(--emerald);
+      box-shadow: 0 0 12px var(--emerald);
+      flex-shrink: 0;
+    }
+
+    /* Clips & inner stage */
+    .clip.scene {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      overflow: hidden;
+    }
+    .scene-inner {
+      position: absolute;
+      inset: 0;
+      width: 1080px;
+      height: 1920px;
+      opacity: 0;
+    }
+
+    /* Universal vertical & horizontal safe box: top 288px .. 1165px, left 86px, right 155px (width = 839px) */
+    .safe-stage {
+      position: absolute;
+      top: 288px;
+      left: 86px;
+      width: 839px;
+      height: 880px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Shared typography & glass primitives (>= 28px floor!) */
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      align-self: flex-start;
+      padding: 10px 22px;
+      border-radius: 9999px;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: var(--amber-hi);
+      font-family: 'Inter', 'Nirmala', sans-serif;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+    .eyebrow-center {
+      align-self: center;
+    }
+
+    .h1-xl {
+      font-family: 'Roboto', 'Nirmala', sans-serif;
+      font-weight: 900;
+      font-size: 74px;
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+    .h2-lg {
+      font-family: 'Roboto', 'Nirmala', sans-serif;
+      font-weight: 900;
+      font-size: 56px;
+      line-height: 1.12;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+    .amber-text {
+      background: linear-gradient(135deg, #ffffff 0%, #fbbf24 55%, #f59e0b 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    /* ======================== SCENE 1: HOOK ======================== */
+    .s1-trap-wrap {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+    .s1-title {
+      text-align: center;
+      font-size: 68px;
+    }
+    .ott-stack {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin-top: 4px;
+    }
+    .ott-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 24px 30px;
+      border-radius: 24px;
+      background: rgba(30, 14, 18, 0.88);
+      border: 1.5px solid rgba(239, 68, 68, 0.5);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.52);
+    }
+    .ott-left {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .ott-badge {
+      width: 58px;
+      height: 58px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Roboto', sans-serif;
+      font-weight: 900;
+      font-size: 30px;
+      color: #ffffff;
+    }
+    .ott-name {
+      font-family: 'Roboto', 'Nirmala', sans-serif;
+      font-size: 32px;
+      font-weight: 900;
+      color: #f4f4f5;
+    }
+    .ott-price {
+      font-family: 'Roboto', sans-serif;
+      font-weight: 900;
+      font-size: 36px;
+      color: #fca5a5;
+    }
+    .total-stamp {
+      margin-top: 8px;
+      padding: 20px 38px;
+      border-radius: 24px;
+      background: linear-gradient(135deg, #b91c1c, #ef4444);
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-family: 'Roboto', 'Nirmala', sans-serif;
+      font-weight: 900;
+      font-size: 40px;
+      color: #ffffff;
+      box-shadow: 0 22px 54px rgba(239, 68, 68, 0.5);
+    }
+
+    .s1-reveal-wrap {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      opacity: 0;
+    }
+    .shockwave-ring {
+      position: absolute;
+      top: 150px;
+      left: 260px;
+      width: 310px;
+      height: 310px;
+      border-radius: 9999px;
+      border: 5px solid var(--amber-hi);
+      box-shadow: 0 0 80px rgba(251, 191, 36, 0.7);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .lumeo-crest {
+      width: 220px;
+      height: 220px;
+      border-radius: 52px;
+      padding: 14px;
+      background: rgba(24, 24, 34, 0.92);
+      border: 2px solid rgba(251, 191, 36, 0.6);
+      box-shadow: 0 0 85px rgba(245, 158, 11, 0.45), 0 30px 70px rgba(0, 0, 0, 0.68);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 24px;
+      margin-bottom: 26px;
+    }
+    .lumeo-crest img {
+      width: 100%;
+      height: 100%;
+      border-radius: 40px;
+      object-fit: cover;
+    }
+    .free-pill {
+      margin-top: 22px;
+      padding: 18px 38px;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, #f59e0b, #fbbf24);
+      color: #09090b;
+      font-family: 'Roboto', 'Nirmala', sans-serif;
+      font-weight: 900;
+      font-size: 34px;
+      box-shadow: 0 20px 52px rgba(245, 158, 11, 0.48);
+    }
+    .s1-mini-pills {
+      display: flex;
+      gap: 14px;
+      margin-top: 24px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .mini-chip {
+      padding: 12px 22px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: 28px;
+      font-weight: 700;
+      color: #f4f4f5;
+    }
+
+    /* ======================== SCENE 2: INTRO & UI ======================== */
+    .s2-stage {
+      position: relative;
+      height: 740px;
+      margin-top: 22px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .phone-frame-float {
+      position: relative;
+      width: 356px;
+      height: 735px;
+      flex-shrink: 0;
+      border-radius: 46px;
+      padding: 8px;
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.05));
+      box-shadow: 0 34px 78px rgba(0, 0, 0, 0.72), 0 0 54px rgba(245, 158, 11, 0.16);
+    }
+    .phone-frame-float img {
+      position: absolute;
+      inset: 8px;
+      width: calc(100% - 16px);
+      height: calc(100% - 16px);
+      border-radius: 38px;
+      object-fit: cover;
+      object-position: top center;
+    }
+    .s2-callouts {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      padding-top: 24px;
+    }
+    .callout-card {
+      padding: 22px 24px;
+      border-radius: 24px;
+      background: rgba(18, 18, 26, 0.90);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.55);
+    }
+    .callout-head {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 8px;
+    }
+    .callout-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.42);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--amber-hi);
+      flex-shrink: 0;
+    }
+    .callout-title {
+      font-family: 'Roboto', 'Nirmala', sans-serif;
+      font-weight: 900;
+      font-size: 32px;
+      color: #ffffff;
+    }
+    .callout-sub {
+      font-size: 28px;
+      line-height: 1.25;
+      color: #d4d4d8;
+    }
+
+    /* ======================== SCENE 3: 42+ PLUGINS ======================== */
+    .s3-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+    .counter-box {
+      padding: 14px 26px;
+      border-radius: 24px;
+      background: linear-gradient(145deg, rgba(245, 158, 11, 0.24), rgba(245, 158, 11, 0.08));
+      border: 1.5px solid rgba(251, 191, 36, 0.58);
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .counter-num {
+      font-family: 'Roboto', sans-serif;
+      font-weight: 900;
+      font-size: 62px;
+      line-height: 1;
+      color: var(--amber-hi);
+    }
+    .counter-lbl {
+      font-size: 28px;
+      font-weight: 700;
+      color: #fef3c7;
+      margin-top: 4px;
+    }
+    .s3-stage {
+      display: flex;
+      gap: 22px;
+      align-items: flex-start;
+      height: 705px;
+    }
+    .s3-phone {
+      width: 342px;
+      height: 705px;
+      border-radius: 44px;
+      padding: 8px;
+      background: linear-gradient(160deg, rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0.06));
+      box-shadow: 0 34px 76px rgba(0, 0, 0, 0.72);
+      position: relative;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .s3-phone img {
+      width: 100%;
+      height: 100%;
+      border-radius: 36px;
+      object-fit: cover;
+      object-position: top center;
+    }
+    .scan-beam {
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      height: 8px;
+      top: 30px;
+      background: linear-gradient(90deg, transparent, var(--amber-hi), transparent);
+      box-shadow: 0 0 26px var(--amber-hi);
+      opacity: 0.9;
+    }
+    .s3-cards {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .plugin-pill {
+      padding: 18px 22px;
+      border-radius: 22px;
+      background: rgba(18, 18, 28, 0.90);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .plugin-pill-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .plugin-name {
+      font-family: 'Roboto', sans-serif;
+      font-weight: 900;
+      font-size: 32px;
+      color: #ffffff;
+    }
+    .plugin-tag {
+      padding: 4px 12px;
+      border-radius: 9999px;
+      font-size: 28px;
+      font-weight: 700;
+      background: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+    .plugin-desc {
+      font-size: 28px;
+      color: #d4d4d8;
+    }
+
+    /* ======================== SCENE 4: SEARCH & EPISODES ======================== */
+    .search-sim-bar {
+      margin-top: 16px;
+      margin-bottom: 22px;
+      padding: 16px 26px;
+      border-radius: 9999px;
+      background: rgba(24, 24, 34, 0.92);
+      border: 1.5px solid rgba(251, 191, 36, 0.48);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .search-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-family: 'Inter', sans-serif;
+      font-size: 30px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+    .search-badge {
+      padding: 6px 18px;
+      border-radius: 9999px;
+      background: rgba(245, 158, 11, 0.22);
+      color: var(--amber-hi);
+      font-size: 28px;
+      font-weight: 700;
+    }
+    .s4-phones {
+      position: relative;
+      height: 675px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 26px;
+    }
+    .s4-phone-card {
+      position: relative;
+      width: 356px;
+      height: 670px;
+      border-radius: 42px;
+      padding: 8px;
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0.05));
+      box-shadow: 0 32px 72px rgba(0, 0, 0, 0.72);
+    }
+    .s4-phone-card img {
+      width: 100%;
+      height: 100%;
+      border-radius: 34px;
+      object-fit: cover;
+    }
+    .focus-ring {
+      position: absolute;
+      left: 20px;
+      right: 64px;
+      top: 343px;
+      height: 50px;
+      border-radius: 9999px;
+      border: 4px solid var(--amber-hi);
+      box-shadow: 0 0 28px rgba(251, 191, 36, 0.88);
+      pointer-events: none;
+    }
+    .ep-tag-float {
+      position: absolute;
+      right: 16px;
+      bottom: 22px;
+      padding: 8px 18px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #f59e0b, #fbbf24);
+      color: #09090b;
+      font-family: 'Roboto', sans-serif;
+      font-weight: 900;
+      font-size: 28px;
+      box-shadow: 0 14px 32px rgba(245, 158, 11, 0.45);
+    }
+
+    /* ======================== SCENE 5: SPEED & 4K PLAYER ======================== */
+    .cinema-box {
+      position: relative;
+      width: 100%;
+      height: 390px;
+      margin-top: 18px;
+      border-radius: 28px;
+      padding: 8px;
+      background: linear-gradient(145deg, rgba(251, 191, 36, 0.48), rgba(255, 255, 255, 0.1));
+      box-shadow: 0 30px 76px rgba(0, 0, 0, 0.75);
+      overflow: hidden;
+    }
+    .cinema-box img {
+      width: 114%;
+      height: 100%;
+      margin-left: -7%;
+      border-radius: 22px;
+      object-fit: cover;
+    }
+    .cinema-hud-bar {
+      position: absolute;
+      left: 18px;
+      right: 18px;
+      bottom: 18px;
+      padding: 14px 20px;
+      border-radius: 18px;
+      background: rgba(7, 7, 11, 0.95);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .cinema-scrub-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.2);
+      overflow: hidden;
+    }
+    .cinema-scrub-fill {
+      width: 100%;
+      height: 100%;
+      transform-origin: left center;
+      background: linear-gradient(90deg, #f59e0b, #fbbf24);
+      border-radius: 9999px;
+    }
+    .cinema-hud-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: 'Inter', sans-serif;
+      font-weight: 700;
+      font-size: 28px;
+      color: #f4f4f5;
+    }
+    .cinema-badge-tl {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      padding: 8px 18px;
+      border-radius: 9999px;
+      background: rgba(9, 9, 13, 0.88);
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      font-family: 'Roboto', sans-serif;
+      font-weight: 900;
+      font-size: 28px;
+      color: var(--amber-hi);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-top: 20px;
+    }
+    .tele-card {
+      padding: 20px 22px;
+      border-radius: 24px;
+      background: rgba(18, 18, 28, 0.90);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .tele-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: 'Roboto', 'Nirmala', sans-serif;
+      font-weight: 900;
+      font-size: 30px;
+      color: #ffffff;
+    }
+    .tele-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: rgba(245, 158, 11, 0.16);
+      color: var(--amber-hi);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .tele-sub {
+      font-size: 28px;
+      color: #d4d4d8;
+      line-height: 1.25;
+    }
+
+    /* ======================== SCENE 6: CTA COMMENT LINK ======================== */
+    .s6-center {
+      align-items: center;
+      text-align: center;
+    }
+    .cta-crest {
+      width: 168px;
+      height: 168px;
+      border-radius: 44px;
+      background: rgba(24, 24, 34, 0.94);
+      border: 2px solid rgba(251, 191, 36, 0.65);
+      box-shadow: 0 0 80px rgba(245, 158, 11, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 18px 0 22px 0;
+    }
+    .cta-steps {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin-top: 24px;
+    }
+    .cta-step-row {
+      padding: 20px 26px;
+      border-radius: 24px;
+      background: rgba(20, 20, 30, 0.90);
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-align: left;
+    }
+    .cta-step-left {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+    .cta-num {
+      width: 50px;
+      height: 50px;
+      border-radius: 9999px;
+      background: rgba(245, 158, 11, 0.22);
+      border: 1.5px solid var(--amber-hi);
+      color: var(--amber-hi);
+      font-family: 'Roboto', sans-serif;
+      font-weight: 900;
+      font-size: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .cta-step-title {
+      font-family: 'Roboto', 'Nirmala', sans-serif;
+      font-weight: 900;
+      font-size: 32px;
+      color: #ffffff;
+    }
+    .cta-step-sub {
+      font-size: 28px;
+      color: #a1a1aa;
+      margin-top: 2px;
+    }
+    .comment-input-box {
+      width: 100%;
+      margin-top: 20px;
+      padding: 18px 24px;
+      border-radius: 9999px;
+      background: #14141e;
+      border: 2px solid var(--amber-hi);
+      box-shadow: 0 0 46px rgba(245, 158, 11, 0.34);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .comment-typed {
+      font-family: 'Roboto', sans-serif;
+      font-weight: 900;
+      font-size: 36px;
+      letter-spacing: 0.14em;
+      color: var(--amber-hi);
+      padding-left: 14px;
+    }
+    .comment-send-btn {
+      padding: 14px 30px;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, #f59e0b, #fbbf24);
+      color: #09090b;
+      font-family: 'Roboto', sans-serif;
+      font-weight: 900;
+      font-size: 28px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .dm-toast {
+      margin-top: 18px;
+      padding: 16px 30px;
+      border-radius: 22px;
+      background: rgba(16, 185, 129, 0.18);
+      border: 1.5px solid rgba(16, 185, 129, 0.58);
+      color: #a7f3d0;
+      font-family: 'Roboto', 'Nirmala', sans-serif;
+      font-weight: 700;
+      font-size: 28px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* ======================== KINETIC SUBTITLES (SAFE ZONE y=1205..1310px) ======================== */
+    .subtitle-zone {
+      position: absolute;
+      top: 1205px;
+      left: 86px;
+      right: 155px;
+      height: 110px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 50;
+    }
+    .sub-pill {
+      position: absolute;
+      padding: 16px 32px;
+      border-radius: 26px;
+      background: rgba(8, 8, 12, 0.90);
+      border: 1.5px solid rgba(255, 255, 255, 0.20);
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      opacity: 0;
+    }
+    .sub-word {
+      font-family: 'Nirmala', 'Roboto', sans-serif;
+      font-weight: 900;
+      font-size: 44px;
+      line-height: 1.25;
+      color: #e4e4e7;
+    }
+  </style>
+</head>
+<body>
+  <div
+    id="root"
+    data-composition-id="main"
+    data-start="0"
+    data-duration="41.1"
+    data-width="1080"
+    data-height="1920"
+    data-fps="30"
+  >
+    <!-- Ambient Backdrop -->
+    <div class="canvas-bg"></div>
+    <div class="dot-grid"></div>
+    <div class="orb orb-amber" data-layout-allow-overflow></div>
+    <div class="orb orb-violet" data-layout-allow-overflow></div>
+
+    <!-- Top Reel Progress & Brand HUD -->
+    <div class="reel-progress-track" data-layout-allow-safe-zone>
+      <div class="reel-progress-fill" id="progress-fill"></div>
+    </div>
+    <div class="top-hud" data-layout-allow-safe-zone>
+      <div class="brand-pill" data-layout-allow-safe-zone>
+        <svg width="34" height="34" viewBox="0 0 64 64" fill="none">
+          <defs><linearGradient id="hstar" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fef3c7"/><stop offset="50%" stop-color="#fbbf24"/><stop offset="100%" stop-color="#d97706"/></linearGradient></defs>
+          <path d="M32 4C35 20 44 29 60 32C44 35 35 44 32 60C29 44 20 35 4 32C20 29 29 20 32 4Z" fill="url(#hstar)"/>
+        </svg>
+        <span class="brand-pill-name" data-layout-allow-safe-zone>LUMEO</span>
+        <span class="brand-pill-ver" data-layout-allow-safe-zone>HINDI · 4K</span>
+      </div>
+      <div class="status-pill" data-layout-allow-safe-zone>
+        <span class="live-dot"></span>
+        <span data-layout-allow-safe-zone>0 ADS · FREE</span>
+      </div>
+    </div>
+
+    <!-- ======================= SCENE 1: HOOK ======================= -->
+    <section class="clip scene" id="scene-1" data-start="0" data-duration="7.10">
+      <div class="scene-inner" id="s1-inner">
+        <div class="safe-stage">
+          <div class="s1-trap-wrap" id="s1-trap">
+            <div class="eyebrow eyebrow-center">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              <span>STOP OVERPAYING FOR APPS</span>
+            </div>
+            <h1 class="h1-xl s1-title">
+              महंगे <span class="amber-text">OTT Plans</span><br/>से परेशान?
+            </h1>
+            <div class="ott-stack">
+              <div class="ott-card" id="ott-1">
+                <div class="ott-left">
+                  <div class="ott-badge" style="background: linear-gradient(135deg,#dc2626,#991b1b);">N</div>
+                  <div class="ott-name">Ultra 4K Stream Plan</div>
+                </div>
+                <div class="ott-price">₹649/mo</div>
+              </div>
+              <div class="ott-card" id="ott-2">
+                <div class="ott-left">
+                  <div class="ott-badge" style="background: linear-gradient(135deg,#2563eb,#1e3a8a);">P</div>
+                  <div class="ott-name">Prime Video + Rent</div>
+                </div>
+                <div class="ott-price">₹299/mo</div>
+              </div>
+              <div class="ott-card" id="ott-3">
+                <div class="ott-left">
+                  <div class="ott-badge" style="background: linear-gradient(135deg,#7c3aed,#4c1d95);">H+</div>
+                  <div class="ott-name">Sports & Series Pack</div>
+                </div>
+                <div class="ott-price">₹1,499/yr</div>
+              </div>
+            </div>
+            <div class="total-stamp" id="s1-stamp">
+              <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+              <span>₹2,500+ WASTED!</span>
+            </div>
+          </div>
+
+          <div class="shockwave-ring" id="s1-ring"></div>
+          <div class="s1-reveal-wrap" id="s1-reveal">
+            <div class="eyebrow eyebrow-center">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+              <span>ONE APP · EVERYTHING</span>
+            </div>
+            <div class="lumeo-crest" id="s1-crest">
+              <img src="assets/images/play-icon-512.png" alt="Lumeo Icon" />
+            </div>
+            <h2 class="h1-xl" style="font-size: 76px;">
+              सब कुछ <span class="amber-text">LUMEO</span> पर
+            </h2>
+            <div class="free-pill" id="s1-free-pill">
+              MOVIES · SERIES · 100% FREE
+            </div>
+            <div class="s1-mini-pills">
+              <div class="mini-chip">Hindi Dubbed</div>
+              <div class="mini-chip">4K HDR</div>
+              <div class="mini-chip">Zero Login</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= SCENE 2: INTRO & FROSTED UI ======================= -->
+    <section class="clip scene" id="scene-2" data-start="7.10" data-duration="6.75">
+      <div class="scene-inner" id="s2-inner">
+        <div class="safe-stage">
+          <div>
+            <div class="eyebrow" style="margin-bottom: 14px;">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              <span>MEET LUMEO MOBILE</span>
+            </div>
+            <h2 class="h2-lg">
+              बिना विज्ञापन के <span class="amber-text">Glass UI</span>
+            </h2>
+          </div>
+
+          <div class="s2-stage">
+            <div class="phone-frame-float" id="s2-phone">
+              <img src="assets/images/phone_discover.png" id="s2-img-discover" alt="Discover UI" />
+              <img src="assets/images/home_clean.png" id="s2-img-home" alt="Movie of the Day" style="opacity: 0;" />
+            </div>
+
+            <div class="s2-callouts">
+              <div class="callout-card" id="s2-c1">
+                <div class="callout-head">
+                  <div class="callout-icon">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                  </div>
+                  <div class="callout-title">100% Zero Ads</div>
+                </div>
+                <div class="callout-sub">Zero popups or ad breaks</div>
+              </div>
+
+              <div class="callout-card" id="s2-c2">
+                <div class="callout-head">
+                  <div class="callout-icon">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                  </div>
+                  <div class="callout-title">Smart Picker</div>
+                </div>
+                <div class="callout-sub">Movie of the Day curated live</div>
+              </div>
+
+              <div class="callout-card" id="s2-c3">
+                <div class="callout-head">
+                  <div class="callout-icon">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="2" y="7" width="20" height="15" rx="2" ry="2"/><polyline points="17 2 12 7 7 2"/></svg>
+                  </div>
+                  <div class="callout-title">2026 Releases</div>
+                </div>
+                <div class="callout-sub">Fresh movies & web series</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= SCENE 3: 42+ MODULAR SOURCES ======================= -->
+    <section class="clip scene" id="scene-3" data-start="13.85" data-duration="6.10">
+      <div class="scene-inner" id="s3-inner">
+        <div class="safe-stage">
+          <div class="s3-top-row">
+            <div>
+              <div class="eyebrow" style="margin-bottom: 12px;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+                <span>MODULAR SOURCES</span>
+              </div>
+              <h2 class="h2-lg">
+                1 क्लिक में <span class="amber-text">42+ Plugins</span>
+              </h2>
+            </div>
+            <div class="counter-box" id="s3-counter-box">
+              <div class="counter-num"><span id="s3-num">0</span>+</div>
+              <div class="counter-lbl">SOURCES</div>
+            </div>
+          </div>
+
+          <div class="s3-stage">
+            <div class="s3-phone" id="s3-phone">
+              <img src="assets/images/prov_list.png" alt="42+ Providers" />
+              <div class="scan-beam" id="s3-beam"></div>
+            </div>
+
+            <div class="s3-cards">
+              <div class="plugin-pill" id="p-card-1">
+                <div class="plugin-pill-head">
+                  <span class="plugin-name">VMovies</span>
+                  <span class="plugin-tag">HINDI</span>
+                </div>
+                <div class="plugin-desc">Bollywood & OTT Series</div>
+              </div>
+
+              <div class="plugin-pill" id="p-card-2">
+                <div class="plugin-pill-head">
+                  <span class="plugin-name">MultiStream</span>
+                  <span class="plugin-tag">4K</span>
+                </div>
+                <div class="plugin-desc">Fast Multi-Server Feeds</div>
+              </div>
+
+              <div class="plugin-pill" id="p-card-3">
+                <div class="plugin-pill-head">
+                  <span class="plugin-name">MoviesDrive</span>
+                  <span class="plugin-tag">DUAL</span>
+                </div>
+                <div class="plugin-desc">Direct UHD & Anime</div>
+              </div>
+
+              <div class="plugin-pill" id="p-card-4">
+                <div class="plugin-pill-head">
+                  <span class="plugin-name">4khdHub</span>
+                  <span class="plugin-tag">HDR</span>
+                </div>
+                <div class="plugin-desc">2160p Cinema Prints</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= SCENE 4: UNIFIED SEARCH & EPISODES ======================= -->
+    <section class="clip scene" id="scene-4" data-start="19.95" data-duration="6.50">
+      <div class="scene-inner" id="s4-inner">
+        <div class="safe-stage">
+          <div>
+            <div class="eyebrow" style="margin-bottom: 12px;">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <span>UNIFIED SEARCH</span>
+            </div>
+            <h2 class="h2-lg">
+              सर्च करें, <span class="amber-text">तुरंत प्ले करें</span>
+            </h2>
+          </div>
+
+          <div class="search-sim-bar" id="s4-bar">
+            <div class="search-left">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2.6"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <span id="s4-query">Avengers</span>
+            </div>
+            <div class="search-badge">46 TITLES</div>
+          </div>
+
+          <div class="s4-phones">
+            <div class="s4-phone-card" id="s4-left">
+              <img src="assets/images/phone_search.png" alt="Unified Search" />
+            </div>
+
+            <div class="s4-phone-card" id="s4-right">
+              <img src="assets/images/phone_episodes.png" alt="Episodes & Source Switch" />
+              <div class="focus-ring" id="s4-focus"></div>
+              <div class="ep-tag-float" id="s4-ep-tag">26 EPISODES HD</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= SCENE 5: ANTI-DPI, OFFLINE & CAST ======================= -->
+    <section class="clip scene" id="scene-5" data-start="26.45" data-duration="6.95">
+      <div class="scene-inner" id="s5-inner">
+        <div class="safe-stage">
+          <div>
+            <div class="eyebrow" style="margin-bottom: 12px;">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+              <span>PRO CINEMA ENGINE</span>
+            </div>
+            <h2 class="h2-lg">
+              <span class="amber-text">Zero Buffering.</span> Full Speed.
+            </h2>
+          </div>
+
+          <div class="cinema-box" id="s5-cinema">
+            <img src="assets/images/playing_landscape.png" alt="2160p Pro Player Stream" />
+            <div class="cinema-badge-tl">
+              <span class="live-dot"></span>
+              <span>2160p 4K · STREAMING</span>
+            </div>
+            <div class="cinema-hud-bar">
+              <div class="cinema-scrub-track">
+                <div class="cinema-scrub-fill" id="s5-scrub"></div>
+              </div>
+              <div class="cinema-hud-row">
+                <span>HINDI / ENG · DUAL</span>
+                <span style="color:#fbbf24;">CAST · 1.5x · HDR</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="telemetry-grid">
+            <div class="tele-card" id="t-card-1">
+              <div class="tele-head">
+                <div class="tele-icon">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                </div>
+                <span>Anti-DPI Mode</span>
+              </div>
+              <div class="tele-sub">Bypass blocks · No VPN</div>
+            </div>
+
+            <div class="tele-card" id="t-card-2">
+              <div class="tele-head">
+                <div class="tele-icon">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                </div>
+                <span>WARP 1.1.1.1</span>
+              </div>
+              <div class="tele-sub">Encrypted instant load</div>
+            </div>
+
+            <div class="tele-card" id="t-card-3">
+              <div class="tele-head">
+                <div class="tele-icon">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                </div>
+                <span>Offline Save</span>
+              </div>
+              <div class="tele-sub">Pause & resume in 4K</div>
+            </div>
+
+            <div class="tele-card" id="t-card-4">
+              <div class="tele-head">
+                <div class="tele-icon">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M2 16.1A5 5 0 0 1 5.9 20M2 12.05A9 9 0 0 1 9.95 20M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><line x1="2" y1="20" x2="2.01" y2="20"/></svg>
+                </div>
+                <span>Direct TV Cast</span>
+              </div>
+              <div class="tele-sub">1-tap Smart TV stream</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= SCENE 6: COMMENT LINK CTA ======================= -->
+    <section class="clip scene" id="scene-6" data-start="33.40" data-duration="7.70">
+      <div class="scene-inner" id="s6-inner">
+        <div class="safe-stage s6-center">
+          <div class="eyebrow eyebrow-center">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span>GET THE SECRET APP NOW</span>
+          </div>
+
+          <div class="cta-crest" id="s6-crest">
+            <svg width="110" height="110" viewBox="0 0 64 64" fill="none">
+              <defs><linearGradient id="cstar" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fef3c7"/><stop offset="50%" stop-color="#fbbf24"/><stop offset="100%" stop-color="#d97706"/></linearGradient></defs>
+              <path d="M32 4C35 20 44 29 60 32C44 35 35 44 32 60C29 44 20 35 4 32C20 29 29 20 32 4Z" fill="url(#cstar)"/>
+            </svg>
+          </div>
+
+          <h2 class="h1-xl" style="font-size: 72px;" id="s6-headline">
+            COMMENT <span class="amber-text">"LINK"</span>
+          </h2>
+
+          <div class="cta-steps">
+            <div class="cta-step-row" id="cta-s1">
+              <div class="cta-step-left">
+                <div class="cta-num">1</div>
+                <div>
+                  <div class="cta-step-title">Save & Like This Reel</div>
+                  <div class="cta-step-sub">Keep the app post handy</div>
+                </div>
+              </div>
+              <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2.4"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+            </div>
+
+            <div class="cta-step-row" id="cta-s2">
+              <div class="cta-step-left">
+                <div class="cta-num">2</div>
+                <div>
+                  <div class="cta-step-title">Type "LINK" Below</div>
+                  <div class="cta-step-sub">Instant download link in DM</div>
+                </div>
+              </div>
+              <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2.4"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            </div>
+          </div>
+
+          <div class="comment-input-box" id="s6-comment-box">
+            <span class="comment-typed" id="s6-typed">_</span>
+            <div class="comment-send-btn" id="s6-send">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              <span>POST</span>
+            </div>
+          </div>
+
+          <div class="dm-toast" id="s6-dm">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Lumeo App Link Sent to DM!</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ambient Audio Equalizer Texture (below safe zone) -->
+    <div id="eq-bars" data-layout-ignore style="position:absolute; top:1355px; left:86px; right:155px; height:48px; display:flex; align-items:flex-end; justify-content:center; gap:10px; opacity:0.42; z-index:20;"></div>
+
+    <!-- Kinetic Hindi Word-Synced Subtitles -->
+    <div class="subtitle-zone" id="subtitle-zone"></div>
+
+    <!-- Broadcast Master Audio Track -->
+    <audio id="master-audio" src="assets/audio/master_audio.wav" data-start="0" data-duration="41.1"></audio>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+  <script>
+    (function () {
+      const CAPTIONS = [
+        {"start":0.22,"end":1.673,"words":[{"t":"महंगे","s":0.22,"e":0.616},{"t":"ओटीटी","s":0.621,"e":0.996},{"t":"सब्सक्रिप्शन","s":0.996,"e":1.673}]},
+        {"start":1.673,"end":2.626,"words":[{"t":"से","s":1.673,"e":1.819},{"t":"परेशान","s":1.819,"e":2.257},{"t":"हो?","s":2.257,"e":2.486}]},
+        {"start":3.217,"end":3.988,"words":[{"t":"अब","s":3.217,"e":3.373},{"t":"सारी","s":3.384,"e":3.728},{"t":"नई","s":3.728,"e":3.967}]},
+        {"start":3.988,"end":4.853,"words":[{"t":"मूवीज़","s":3.988,"e":4.405},{"t":"और","s":4.425,"e":4.603},{"t":"वेब","s":4.603,"e":4.853}]},
+        {"start":4.853,"end":5.863,"words":[{"t":"सीरीज़","s":4.853,"e":5.311},{"t":"एक","s":5.457,"e":5.665},{"t":"ही","s":5.665,"e":5.8}]},
+        {"start":5.863,"end":6.686,"words":[{"t":"ऐप","s":5.863,"e":6.082},{"t":"में","s":6.082,"e":6.28},{"t":"बिल्कुल","s":6.321,"e":6.686}]},
+        {"start":6.686,"end":7.10,"words":[{"t":"फ़्री!","s":6.686,"e":6.967}]},
+
+        {"start":7.38,"end":8.442,"words":[{"t":"मिलिए","s":7.38,"e":7.703},{"t":"Lumeo","s":7.698,"e":8.052},{"t":"से","s":8.052,"e":8.302}]},
+        {"start":9.075,"end":9.867,"words":[{"t":"बिना","s":9.075,"e":9.367},{"t":"एक","s":9.46,"e":9.658},{"t":"भी","s":9.658,"e":9.867}]},
+        {"start":9.867,"end":11.221,"words":[{"t":"विज्ञापन","s":9.867,"e":10.367},{"t":"के","s":10.408,"e":10.606},{"t":"प्रीमियम","s":10.794,"e":11.221}]},
+        {"start":11.221,"end":12.252,"words":[{"t":"ग्लास","s":11.221,"e":11.544},{"t":"डिज़ाइन","s":11.544,"e":11.939},{"t":"वाला","s":11.95,"e":12.252}]},
+        {"start":12.252,"end":13.252,"words":[{"t":"सबसे","s":12.252,"e":12.627},{"t":"तेज़","s":12.627,"e":12.908},{"t":"मीडिया","s":12.908,"e":13.252}]},
+        {"start":13.252,"end":13.757,"words":[{"t":"प्लेयर!","s":13.252,"e":13.617}]},
+
+        {"start":14.12,"end":14.663,"words":[{"t":"एक","s":14.12,"e":14.307},{"t":"क्लिक","s":14.278,"e":14.507},{"t":"में","s":14.507,"e":14.663}]},
+        {"start":14.663,"end":15.715,"words":[{"t":"42+","s":14.663,"e":15.184},{"t":"से","s":15.184,"e":15.34},{"t":"ज़्यादा","s":15.34,"e":15.715}]},
+        {"start":15.715,"end":17.069,"words":[{"t":"सोर्स जोड़ें","s":15.715,"e":16.371},{"t":"बॉलीवुड","s":16.444,"e":16.944}]},
+        {"start":17.069,"end":18.205,"words":[{"t":"हॉलीवुड","s":17.069,"e":17.528},{"t":"हिंदी डब्ड","s":17.621,"e":18.184}]},
+        {"start":18.205,"end":18.83,"words":[{"t":"और","s":18.205,"e":18.361},{"t":"4K","s":18.371,"e":18.809}]},
+        {"start":18.83,"end":19.90,"words":[{"t":"एनीमे","s":18.83,"e":19.205},{"t":"सब कुछ!","s":19.205,"e":19.778}]},
+
+        {"start":20.22,"end":20.923,"words":[{"t":"कोई भी","s":20.22,"e":20.579},{"t":"मूवी","s":20.579,"e":20.902}]},
+        {"start":20.923,"end":21.757,"words":[{"t":"या","s":20.923,"e":21.09},{"t":"सीरीज़","s":21.09,"e":21.507},{"t":"सर्च","s":21.507,"e":21.725}]},
+        {"start":21.757,"end":23.261,"words":[{"t":"करें","s":21.757,"e":22.121},{"t":"सारे","s":22.329,"e":22.642},{"t":"सर्वर्स","s":22.642,"e":23.121}]},
+        {"start":23.309,"end":24.517,"words":[{"t":"सारे","s":23.309,"e":23.632},{"t":"एपिसोड","s":23.684,"e":24.194},{"t":"और","s":24.277,"e":24.423}]},
+        {"start":24.517,"end":25.611,"words":[{"t":"HD","s":24.517,"e":24.84},{"t":"क्वालिटी","s":24.84,"e":25.267},{"t":"तुरंत","s":25.277,"e":25.6}]},
+        {"start":25.611,"end":26.386,"words":[{"t":"मिल","s":25.611,"e":25.809},{"t":"जाएगी!","s":25.819,"e":26.246}]},
+
+        {"start":26.72,"end":27.799,"words":[{"t":"बफ़रिंग का","s":26.72,"e":27.206},{"t":"नामोनिशान","s":27.206,"e":27.799}]},
+        {"start":27.799,"end":29.697,"words":[{"t":"नहीं!","s":27.799,"e":28.164},{"t":"इनबिल्ट","s":28.979,"e":29.333},{"t":"Anti-DPI","s":29.395,"e":29.69}]},
+        {"start":29.697,"end":31.51,"words":[{"t":"ऑफ़लाइन","s":30.499,"e":30.927},{"t":"डाउनलोड","s":30.927,"e":31.437}]},
+        {"start":31.51,"end":32.354,"words":[{"t":"और","s":31.51,"e":31.656},{"t":"डायरेक्ट","s":31.656,"e":32.062},{"t":"TV Cast","s":32.093,"e":32.343}]},
+        {"start":32.354,"end":33.264,"words":[{"t":"के","s":32.677,"e":32.802},{"t":"साथ!","s":32.802,"e":33.124}]},
+
+        {"start":33.68,"end":34.473,"words":[{"t":"अगर","s":33.68,"e":33.888},{"t":"आपको","s":33.91,"e":34.296},{"t":"भी","s":34.296,"e":34.473}]},
+        {"start":34.473,"end":35.369,"words":[{"t":"ये","s":34.473,"e":34.681},{"t":"सीक्रेट ऐप","s":34.681,"e":35.358}]},
+        {"start":35.369,"end":36.494,"words":[{"t":"चाहिए तो","s":35.369,"e":36.119},{"t":"वीडियो","s":36.119,"e":36.494}]},
+        {"start":36.494,"end":37.41,"words":[{"t":"सेव करें","s":36.494,"e":37.14},{"t":"और","s":37.223,"e":37.39}]},
+        {"start":37.41,"end":38.119,"words":[{"t":"कॉमेंट में","s":37.41,"e":37.921},{"t":"LINK","s":37.931,"e":38.108}]},
+        {"start":38.119,"end":39.077,"words":[{"t":"लिखें","s":38.119,"e":38.504},{"t":"मैं अभी","s":38.556,"e":39.056}]},
+        {"start":39.077,"end":40.90,"words":[{"t":"DM","s":39.077,"e":39.379},{"t":"भेज दूंगा!","s":39.379,"e":40.025}]}
+      ];
+
+      const subZone = document.getElementById("subtitle-zone");
+      const tl = gsap.timeline({ paused: true });
+
+      // Decorative rhythmic waveform texture
+      const eqHost = document.getElementById("eq-bars");
+      for (let b = 0; b < 24; b++) {
+        const bar = document.createElement("div");
+        bar.style.width = "10px";
+        bar.style.height = "44px";
+        bar.style.borderRadius = "9999px";
+        bar.style.transformOrigin = "bottom center";
+        bar.style.background = b % 3 === 0 ? "#fbbf24" : "rgba(255,255,255,0.45)";
+        eqHost.appendChild(bar);
+        tl.fromTo(
+          bar,
+          { scaleY: 0.22 + (b % 4) * 0.14 },
+          { scaleY: 0.85 - (b % 3) * 0.15, duration: 0.242, yoyo: true, repeat: 168, ease: "sine.inOut" },
+          (b % 5) * 0.04
+        );
+      }
+
+      tl.fromTo("#progress-fill", { scaleX: 0 }, { scaleX: 1, duration: 41.1, ease: "none" }, 0);
+      tl.fromTo(".orb-amber", { x: 0, y: 0, scale: 1 }, { x: -120, y: 180, scale: 1.15, duration: 20, yoyo: true, repeat: 1, ease: "sine.inOut" }, 0);
+      tl.fromTo(".orb-violet", { x: 0, y: 0, scale: 1 }, { x: 140, y: -160, scale: 1.12, duration: 20, yoyo: true, repeat: 1, ease: "sine.inOut" }, 0);
+
+      CAPTIONS.forEach((cue, ci) => {
+        const pill = document.createElement("div");
+        pill.className = "sub-pill";
+        pill.id = `sub-${ci}`;
+        const wordEls = cue.words.map((w) => {
+          const sp = document.createElement("span");
+          sp.className = "sub-word";
+          sp.textContent = w.t;
+          pill.appendChild(sp);
+          return { el: sp, s: w.s, e: w.e };
+        });
+        subZone.appendChild(pill);
+
+        tl.fromTo(pill, { opacity: 0, y: 20, scale: 0.92 }, { opacity: 1, y: 0, scale: 1, duration: 0.14, ease: "back.out(1.8)" }, cue.start);
+        tl.to(pill, { opacity: 0, y: -10, scale: 0.96, duration: 0.12, ease: "power2.in" }, Math.max(cue.start + 0.16, cue.end - 0.12));
+
+        wordEls.forEach((wObj) => {
+          tl.to(wObj.el, { color: "#fbbf24", scale: 1.07, duration: 0.08, ease: "power1.out" }, wObj.s);
+          tl.to(wObj.el, { color: "#e4e4e7", scale: 1.0, duration: 0.08, ease: "power1.in" }, wObj.e);
+        });
+      });
+
+      // ===================== SCENE 1 (0.00 -> 7.10) =====================
+      tl.fromTo("#s1-inner", { opacity: 0 }, { opacity: 1, duration: 0.12 }, 0);
+      tl.fromTo("#ott-1", { x: -120, opacity: 0, rotationZ: -3 }, { x: 0, opacity: 1, rotationZ: -1.1, duration: 0.36, ease: "back.out(1.4)" }, 0.10);
+      tl.fromTo("#ott-2", { x: 120, opacity: 0, rotationZ: 3 }, { x: 0, opacity: 1, rotationZ: 1.0, duration: 0.36, ease: "back.out(1.4)" }, 0.28);
+      tl.fromTo("#ott-3", { x: -120, opacity: 0, rotationZ: -2 }, { x: 0, opacity: 1, rotationZ: -0.7, duration: 0.36, ease: "back.out(1.4)" }, 0.46);
+      tl.fromTo("#s1-stamp", { scale: 2.1, opacity: 0, rotationZ: -10 }, { scale: 1, opacity: 1, rotationZ: -2.5, duration: 0.32, ease: "power4.out" }, 1.45);
+
+      tl.to("#ott-1", { x: -420, y: -180, rotationZ: -24, opacity: 0, scale: 1.18, duration: 0.42, ease: "power3.in" }, 3.04);
+      tl.to("#ott-2", { x: 420, y: 80, rotationZ: 20, opacity: 0, scale: 1.18, duration: 0.42, ease: "power3.in" }, 3.06);
+      tl.to("#ott-3", { x: -380, y: 200, rotationZ: -16, opacity: 0, scale: 1.18, duration: 0.42, ease: "power3.in" }, 3.08);
+      tl.to("#s1-trap", { opacity: 0, scale: 1.12, duration: 0.30, ease: "power2.in" }, 3.12);
+
+      tl.fromTo("#s1-ring", { scale: 0.3, opacity: 0.95 }, { scale: 3.6, opacity: 0, duration: 0.80, ease: "power2.out", immediateRender: false }, 3.18);
+      tl.fromTo("#s1-reveal", { opacity: 0, scale: 0.84, y: 36 }, { opacity: 1, scale: 1, y: 0, duration: 0.50, ease: "back.out(1.5)" }, 3.24);
+      tl.fromTo("#s1-crest", { rotationY: -35, scale: 0.78 }, { rotationY: 0, scale: 1, duration: 0.62, ease: "back.out(1.7)" }, 3.26);
+      tl.fromTo("#s1-free-pill", { y: 30, opacity: 0, scale: 0.86 }, { y: 0, opacity: 1, scale: 1, duration: 0.42, ease: "back.out(1.6)" }, 3.65);
+      tl.to("#s1-inner", { opacity: 0, scale: 1.05, duration: 0.24 }, 6.86);
+
+      // ===================== SCENE 2 (7.10 -> 13.85) =====================
+      tl.fromTo("#s2-inner", { opacity: 0, x: 70 }, { opacity: 1, x: 0, duration: 0.36, ease: "power3.out" }, 7.10);
+      tl.fromTo("#s2-phone", { y: 150, rotationY: 20, scale: 0.88, opacity: 0 }, { y: 0, rotationY: -5, scale: 1, opacity: 1, duration: 0.68, ease: "power3.out" }, 7.18);
+      tl.to("#s2-phone", { rotationY: 4, y: -12, duration: 5.4, ease: "sine.inOut" }, 7.88);
+
+      tl.fromTo("#s2-c1", { x: 110, opacity: 0 }, { x: 0, opacity: 1, duration: 0.45, ease: "back.out(1.4)" }, 8.65);
+      tl.fromTo("#s2-c2", { x: 110, opacity: 0 }, { x: 0, opacity: 1, duration: 0.45, ease: "back.out(1.4)" }, 9.55);
+      tl.fromTo("#s2-c3", { x: 110, opacity: 0 }, { x: 0, opacity: 1, duration: 0.45, ease: "back.out(1.4)" }, 10.45);
+      tl.to("#s2-img-home", { opacity: 1, duration: 0.45, ease: "power2.inOut" }, 10.70);
+      tl.to("#s2-inner", { opacity: 0, x: -60, duration: 0.24 }, 13.61);
+
+      // ===================== SCENE 3 (13.85 -> 19.95) =====================
+      tl.fromTo("#s3-inner", { opacity: 0, x: 70 }, { opacity: 1, x: 0, duration: 0.34, ease: "power3.out" }, 13.85);
+      tl.fromTo("#s3-phone", { y: 140, opacity: 0, scale: 0.90 }, { y: 0, opacity: 1, scale: 1, duration: 0.52, ease: "power3.out" }, 13.95);
+      // Use GPU y transform (zero top layout reflow!)
+      tl.fromTo("#s3-beam", { y: 0, opacity: 0.95 }, { y: 610, duration: 2.5, yoyo: true, repeat: 1, ease: "sine.inOut" }, 14.30);
+
+      const countProxy = { val: 0 };
+      const countEl = document.getElementById("s3-num");
+      tl.to(countProxy, {
+        val: 42,
+        duration: 1.25,
+        ease: "power2.out",
+        onUpdate: function () {
+          countEl.textContent = Math.round(countProxy.val);
+        }
+      }, 14.35);
+
+      tl.fromTo("#p-card-1", { x: 110, opacity: 0 }, { x: 0, opacity: 1, duration: 0.40, ease: "back.out(1.4)" }, 15.05);
+      tl.fromTo("#p-card-2", { x: 110, opacity: 0 }, { x: 0, opacity: 1, duration: 0.40, ease: "back.out(1.4)" }, 15.75);
+      tl.fromTo("#p-card-3", { x: 110, opacity: 0 }, { x: 0, opacity: 1, duration: 0.40, ease: "back.out(1.4)" }, 16.45);
+      tl.fromTo("#p-card-4", { x: 110, opacity: 0 }, { x: 0, opacity: 1, duration: 0.40, ease: "back.out(1.4)" }, 17.15);
+      tl.to("#s3-inner", { opacity: 0, scale: 0.96, duration: 0.24 }, 19.71);
+
+      // ===================== SCENE 4 (19.95 -> 26.45) =====================
+      tl.fromTo("#s4-inner", { opacity: 0, y: 45 }, { opacity: 1, y: 0, duration: 0.34, ease: "power3.out" }, 19.95);
+      tl.fromTo("#s4-bar", { scaleX: 0.65, opacity: 0 }, { scaleX: 1, opacity: 1, duration: 0.40, ease: "back.out(1.5)" }, 20.12);
+
+      const queryEl = document.getElementById("s4-query");
+      const queryWord = "Avengers";
+      const typeProxy = { len: 0 };
+      tl.to(typeProxy, {
+        len: queryWord.length,
+        duration: 0.85,
+        ease: "none",
+        onUpdate: function () {
+          const k = Math.max(1, Math.round(typeProxy.len));
+          queryEl.textContent = queryWord.slice(0, k);
+        }
+      }, 20.55);
+
+      tl.fromTo("#s4-left", { x: -90, opacity: 0, scale: 0.92 }, { x: 0, opacity: 1, scale: 1.02, duration: 0.50, ease: "power3.out" }, 20.25);
+      tl.fromTo("#s4-right", { x: 90, opacity: 0, scale: 0.88 }, { x: 0, opacity: 0.72, scale: 0.94, duration: 0.50, ease: "power3.out" }, 20.55);
+
+      tl.to("#s4-left", { scale: 0.92, opacity: 0.55, duration: 0.42, ease: "power2.inOut" }, 22.85);
+      tl.to("#s4-right", { scale: 1.05, opacity: 1, y: -12, duration: 0.42, ease: "back.out(1.5)" }, 22.85);
+      tl.fromTo("#s4-focus", { opacity: 0, scale: 0.85 }, { opacity: 1, scale: 1, duration: 0.34, ease: "back.out(1.8)" }, 23.25);
+      tl.fromTo("#s4-ep-tag", { y: -20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.34, ease: "back.out(1.6)" }, 23.45);
+      tl.to("#s4-inner", { opacity: 0, y: -36, duration: 0.24 }, 26.21);
+
+      // ===================== SCENE 5 (26.45 -> 33.40) =====================
+      tl.fromTo("#s5-inner", { opacity: 0, scale: 1.05 }, { opacity: 1, scale: 1, duration: 0.36, ease: "power3.out" }, 26.45);
+      tl.fromTo("#s5-cinema", { y: 50, opacity: 0, scale: 0.93 }, { y: 0, opacity: 1, scale: 1, duration: 0.52, ease: "back.out(1.3)" }, 26.60);
+      tl.fromTo("#s5-scrub", { scaleX: 0.25 }, { scaleX: 0.88, duration: 6.1, ease: "none" }, 26.65);
+      tl.fromTo("#t-card-1", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.38, ease: "back.out(1.4)" }, 27.35);
+      tl.fromTo("#t-card-2", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.38, ease: "back.out(1.4)" }, 27.80);
+      tl.fromTo("#t-card-3", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.38, ease: "back.out(1.4)" }, 28.25);
+      tl.fromTo("#t-card-4", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.38, ease: "back.out(1.4)" }, 28.70);
+      tl.to("#s5-inner", { opacity: 0, scale: 0.96, duration: 0.24 }, 33.16);
+
+      // ===================== SCENE 6 (33.40 -> 41.10) =====================
+      tl.fromTo("#s6-inner", { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.38, ease: "power3.out" }, 33.40);
+      tl.fromTo("#s6-crest", { scale: 0.68, rotationZ: -14, opacity: 0 }, { scale: 1, rotationZ: 0, opacity: 1, duration: 0.52, ease: "back.out(1.6)" }, 33.50);
+      tl.fromTo("#s6-headline", { scale: 0.86, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.42, ease: "back.out(1.5)" }, 33.95);
+      tl.fromTo("#cta-s1", { x: -80, opacity: 0 }, { x: 0, opacity: 1, duration: 0.40, ease: "back.out(1.4)" }, 35.40);
+      tl.fromTo("#cta-s2", { x: 80, opacity: 0 }, { x: 0, opacity: 1, duration: 0.40, ease: "back.out(1.4)" }, 36.05);
+      tl.fromTo("#s6-comment-box", { y: 36, opacity: 0 }, { y: 0, opacity: 1, duration: 0.40, ease: "back.out(1.4)" }, 36.45);
+
+      const linkWord = "LINK";
+      const linkEl = document.getElementById("s6-typed");
+      const linkProxy = { n: 0 };
+      tl.to(linkProxy, {
+        n: linkWord.length,
+        duration: 0.75,
+        ease: "none",
+        onUpdate: function () {
+          const k = Math.round(linkProxy.n);
+          linkEl.textContent = k === 0 ? "_" : linkWord.slice(0, k);
+        }
+      }, 37.05);
+
+      tl.to("#s6-send", { scale: 0.90, duration: 0.12, yoyo: true, repeat: 1 }, 38.05);
+      tl.fromTo("#s6-dm", { y: 32, opacity: 0, scale: 0.88 }, { y: 0, opacity: 1, scale: 1, duration: 0.45, ease: "back.out(1.6)" }, 38.25);
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "historyId": "d9004139-065a-44f6-af92-21a5398b4624",
+  "currentRevision": null,
+  "pendingChanges": false,
+  "files": {
+    "assets/fonts/InstrumentItalic.woff2": {
+      "hash": "5a51946dfffa82972bc98745359c46761515641fda557c25116459a9f83da4a7",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\d9004139-065a-44f6-af92-21a5398b4624\\blobs\\5a\\5a51946dfffa82972bc98745359c46761515641fda557c25116459a9f83da4a7"
+    },
+    "assets/fonts/PlusJakarta800.woff2": {
+      "hash": "5f301a8ef9c266c8b596e6793d3cc826daeff9849c5af035f5386439137955ad",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\d9004139-065a-44f6-af92-21a5398b4624\\blobs\\5f\\5f301a8ef9c266c8b596e6793d3cc826daeff9849c5af035f5386439137955ad"
+    },
+    "assets/fonts/RobotoBlack.ttf": {
+      "hash": "354fb9e77252254f3b3b6224cf9a131ac8ed798e13015176125a2c697a19f801",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\d9004139-065a-44f6-af92-21a5398b4624\\blobs\\35\\354fb9e77252254f3b3b6224cf9a131ac8ed798e13015176125a2c697a19f801"
+    },
+    "assets/images/phone_episodes.png": {
+      "hash": "03a399172b8109200297576edb4ed4c13e9d17a5747d60007815a3e77af528cd",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\d9004139-065a-44f6-af92-21a5398b4624\\blobs\\03\\03a399172b8109200297576edb4ed4c13e9d17a5747d60007815a3e77af528cd"
+    },
+    "assets/images/prov_list.png": {
+      "hash": "9524bca96e0c41a25e01c40e151cd8a97c99a961b95b5985c4a9f690ae28dca1",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\d9004139-065a-44f6-af92-21a5398b4624\\blobs\\95\\9524bca96e0c41a25e01c40e151cd8a97c99a961b95b5985c4a9f690ae28dca1"
+    },
+    "hyperframes.json": {
+      "hash": "61153c6f06150f46572f78833e12ee65d1a5fb9845f08106689404581df8aa02",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\d9004139-065a-44f6-af92-21a5398b4624\\blobs\\61\\61153c6f06150f46572f78833e12ee65d1a5fb9845f08106689404581df8aa02"
+    },
+    "index.html": {
+      "hash": "42f912f05b74f7ba7b5ad70a3e65dd28fb0d22bdc3ed6d9add016ed9f82f62eb",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\d9004139-065a-44f6-af92-21a5398b4624\\blobs\\42\\42f912f05b74f7ba7b5ad70a3e65dd28fb0d22bdc3ed6d9add016ed9f82f62eb"
+    },
+    "package.json": {
+      "hash": "9f9de40bd83bb21774084ec91f4e65fe05abe9a8f4e128658e0f436cc90d965a",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\d9004139-065a-44f6-af92-21a5398b4624\\blobs\\9f\\9f9de40bd83bb21774084ec91f4e65fe05abe9a8f4e128658e0f436cc90d965a"
+    },
+    "assets/audio/master.wav": {
+      "hash": "efb7801f2f052291bc770743984857ecada656ad5eee50a9131dc6bd129be917",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\d9004139-065a-44f6-af92-21a5398b4624\\blobs\\ef\\efb7801f2f052291bc770743984857ecada656ad5eee50a9131dc6bd129be917"
+    },
+    "assets/clips/avengers.mp4": {
+      "hash": "09ec9b3a915a16c294ec40f88456c29ddbf40488aaf919083e2543fbc2ea0d1f",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\d9004139-065a-44f6-af92-21a5398b4624\\blobs\\09\\09ec9b3a915a16c294ec40f88456c29ddbf40488aaf919083e2543fbc2ea0d1f"
+    }
+  },
+  "revisions": {},
+  "checks": {
+    "latest": null,
+    "revisions": {},
+    "unversioned": []
+  },
+  "snapshots": {
+    "latest": {
+      "revision": null,
+      "id": "75d08fb6-60e8-4427-8236-b682965b9642-3"
+    },
+    "revisions": {},
+    "unversioned": [
+      {
+        "scope": "full",
+        "id": "75d08fb6-60e8-4427-8236-b682965b9642-0",
+        "image": "C:\\Users\\91958\\Downloads\\lumeo\\lumeo-mobile\\videos\\lumeo-ae-02-founder\\.hyperframes\\snaps\\frame-00-at-2.5s.png",
+        "time": 2.5,
+        "metadata": {
+          "width": 1080,
+          "height": 1920,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1796026910413,
+        "contentHash": "521c6bebbea6ffbacd89ca88733893089fc85d1248ea2183a780af6e12909713",
+        "revision": null,
+        "inputFingerprint": "35a8987f7bf1fb7929ad81ac36d35703259afb8526c5b5c03a5960f7412a3511",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "scope": "full",
+        "id": "75d08fb6-60e8-4427-8236-b682965b9642-1",
+        "image": "C:\\Users\\91958\\Downloads\\lumeo\\lumeo-mobile\\videos\\lumeo-ae-02-founder\\.hyperframes\\snaps\\frame-01-at-8.5s.png",
+        "time": 8.5,
+        "metadata": {
+          "width": 1080,
+          "height": 1920,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1796026910413,
+        "contentHash": "a4ce5dd10ca4d36b1d3f5ef522e08530e5f6cd0c2b7419939e3f597e3e9bbe76",
+        "revision": null,
+        "inputFingerprint": "35a8987f7bf1fb7929ad81ac36d35703259afb8526c5b5c03a5960f7412a3511",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "scope": "full",
+        "id": "75d08fb6-60e8-4427-8236-b682965b9642-2",
+        "image": "C:\\Users\\91958\\Downloads\\lumeo\\lumeo-mobile\\videos\\lumeo-ae-02-founder\\.hyperframes\\snaps\\frame-02-at-15.5s.png",
+        "time": 15.5,
+        "metadata": {
+          "width": 1080,
+          "height": 1920,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1796026910413,
+        "contentHash": "67d1e08f51015f0bb6a6111ff73fe43fff1f652626e49947239a4081b0a8c78b",
+        "revision": null,
+        "inputFingerprint": "35a8987f7bf1fb7929ad81ac36d35703259afb8526c5b5c03a5960f7412a3511",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "scope": "full",
+        "id": "75d08fb6-60e8-4427-8236-b682965b9642-3",
+        "image": "C:\\Users\\91958\\Downloads\\lumeo\\lumeo-mobile\\videos\\lumeo-ae-02-founder\\.hyperframes\\snaps\\frame-03-at-18.65s.png",
+        "time": 18.65,
+        "metadata": {
+          "width": 1080,
+          "height": 1920,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1796026910414,
+        "contentHash": "e2dea965e8fbc7c7bb032fd4ed4680abf5c11853697290e42ebb001d0b3e5eaa",
+        "revision": null,
+        "inputFingerprint": "35a8987f7bf1fb7929ad81ac36d35703259afb8526c5b5c03a5960f7412a3511",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      }
+    ]
+  },
+  "renders": {
+    "latest": {
+      "id": "5f18a1aa-4ca3-43cb-8006-57793991c312",
+      "completedAt": 1796027287747,
+      "output": "C:\\Users\\91958\\Downloads\\Lumeo-PlayStore-Assets\\Lumeo-AE-Reel-02-FounderBuild-Avengers.mp4",
+      "status": "completed",
+      "revision": null
+    },
+    "retainedRevisions": []
+  },
+  "pendingArtifactCleanup": []
+}

@@ -151,6 +151,8 @@ export const CatalogGridScreen: React.FC<CatalogGridScreenProps> = ({
         data={filteredPosts}
         numColumns={3}
         keyExtractor={(item, i) => `${item.link}_${i}`}
+        extraData={`${filter}_${provider}_${filteredPosts.length}_${loading}`}
+        removeClippedSubviews={false}
         contentContainerStyle={{paddingHorizontal: 14, paddingBottom: 110}}
         drawDistance={400}
         onEndReached={handleEndReached}

@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1080, height=1920" />
+  <title>Lumeo Reel 05 — Pop-Editorial Kinetic Flip</title>
+  <style>
+    @font-face {
+      font-family: 'Inter';
+      src: url('assets/fonts/Inter-Bold-slnt=0.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: 'Roboto';
+      src: url('assets/fonts/Roboto-Black.ttf') format('truetype');
+      font-weight: 900;
+      font-style: normal;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+      background: #0F0F13;
+      color: #FFFBEB;
+      font-family: 'Roboto', 'Inter', sans-serif;
+    }
+    #root {
+      position: relative;
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+      background: #0F0F13;
+    }
+
+    .bg-polarity {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+    }
+
+    .clip.scene {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+    }
+    .stage {
+      position: absolute;
+      top: 250px;
+      left: 76px;
+      right: 145px;
+      height: 920px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      opacity: 0;
+    }
+
+    .pop-giant {
+      font-family: 'Roboto', sans-serif;
+      font-weight: 900;
+      font-size: 112px;
+      line-height: 0.96;
+      letter-spacing: -0.04em;
+    }
+    .pop-pill {
+      padding: 14px 32px;
+      border-radius: 9999px;
+      background: #FF5500;
+      color: #FFFBEB;
+      font-size: 34px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+    }
+
+    /* Scene 2: Fanned 3D Physical Poster/UI Deck */
+    .fan-deck {
+      position: relative;
+      width: 100%;
+      height: 580px;
+      margin-top: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .fan-card {
+      position: absolute;
+      width: 300px;
+      height: 540px;
+      border-radius: 36px;
+      padding: 6px;
+      background: #FFFBEB;
+      border: 3px solid #111115;
+      box-shadow: 0 28px 60px rgba(0,0,0,0.45);
+      overflow: hidden;
+    }
+    .fan-card img {
+      width: 100%;
+      height: 100%;
+      border-radius: 30px;
+      object-fit: cover;
+    }
+
+    /* Scene 3: Cream Editorial CTA */
+    .cream-btn {
+      padding: 26px 56px;
+      border-radius: 9999px;
+      background: #111115;
+      color: #FFFBEB;
+      font-size: 42px;
+      font-weight: 900;
+      border: 3px solid #FF5500;
+      box-shadow: 0 20px 50px rgba(255, 85, 0, 0.28);
+    }
+
+    .sub-wrap {
+      position: absolute;
+      top: 1235px;
+      left: 76px;
+      right: 145px;
+      height: 110px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 60;
+    }
+    .sub-pill {
+      position: absolute;
+      padding: 14px 28px;
+      background: #111115;
+      border: 2px solid #FF5500;
+      border-radius: 9999px;
+      display: flex;
+      gap: 12px;
+      opacity: 0;
+    }
+    .sub-w {
+      font-family: 'Roboto', sans-serif;
+      font-size: 38px;
+      font-weight: 900;
+      color: #FFFBEB;
+    }
+  </style>
+</head>
+<body>
+  <div id="root" data-composition-id="main" data-start="0" data-duration="16.91" data-width="1080" data-height="1920" data-fps="30">
+    <!-- Background layers that flip polarity cleanly on beats -->
+    <div class="bg-polarity" id="bg-dark" style="background: #0F0F13;"></div>
+    <div class="bg-polarity" id="bg-cream" style="background: #FFFBEB; opacity: 0;"></div>
+
+    <!-- Top Brand Strip -->
+    <div style="position:absolute;top:156px;left:76px;right:145px;display:flex;justify-content:space-between;align-items:center;z-index:40;" data-layout-allow-safe-zone>
+      <span id="hdr-brand" style="font-size:30px;font-weight:900;letter-spacing:0.06em;color:#FFFBEB;" data-layout-allow-safe-zone>LUMEO</span>
+      <span style="padding:8px 20px;border-radius:999px;background:#FF5500;color:#FFFBEB;font-size:28px;font-weight:900;" data-layout-allow-safe-zone>NO ADS</span>
+    </div>
+
+    <!-- SCENE 1: KINETIC POP HOOK -->
+    <section class="clip scene" id="sc-1" data-start="0" data-duration="8.20">
+      <div class="stage" id="st-1" style="justify-content: center; gap: 28px;">
+        <div class="pop-pill" id="s1-tag">STOP STREAMING LIKE 2019</div>
+        <div class="pop-giant" id="s1-w1" style="color: #FFFBEB;">ADS <span style="color:#FF5500;">DEKH KE</span></div>
+        <div class="pop-giant" id="s1-w2" style="font-size:88px;color:#FFFBEB;">BORED HO?</div>
+        <div class="pop-giant" id="s1-w3" style="font-size:74px;color:#111115;opacity:0;">MISS OUT MAT KARO!</div>
+      </div>
+    </section>
+
+    <!-- SCENE 2: FANNED 3D GENRE DECK -->
+    <section class="clip scene" id="sc-2" data-start="8.20" data-duration="4.55">
+      <div class="stage" id="st-2">
+        <div class="pop-pill" style="margin-bottom: 18px;">BOLLYWOOD · K-DRAMA · 4K ANIME</div>
+        <div class="pop-giant" style="font-size: 74px; color: #FFFBEB;">ALL IN <span style="color:#FF5500;">ONE PLACE</span></div>
+        <div class="fan-deck">
+          <div class="fan-card" id="fan-l"><img src="assets/images/phone_search.png" alt="Search" /></div>
+          <div class="fan-card" id="fan-r"><img src="assets/images/prov_list.png" alt="Sources" /></div>
+          <div class="fan-card" id="fan-c" style="width: 330px; height: 575px; z-index: 4;"><img src="assets/images/phone_discover.png" alt="Discover" /></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCENE 3: CREAM POLARITY LINK CTA -->
+    <section class="clip scene" id="sc-3" data-start="12.75" data-duration="4.16">
+      <div class="stage" id="st-3" style="justify-content: center; gap: 28px;">
+        <img src="assets/images/play-icon-512.png" alt="Lumeo Crest" style="width:180px;height:180px;border-radius:42px;border:3px solid #111115;" id="s3-logo" />
+        <div class="pop-giant" style="font-size: 80px; color: #111115;">SAVE REEL.<br/><span style="color:#FF5500;">TYPE "LINK"</span></div>
+        <div class="cream-btn" id="s3-cta">INSTANT DM SENT ✓</div>
+      </div>
+    </section>
+
+    <div class="sub-wrap" id="sub-wrap"></div>
+    <audio id="master-audio" src="assets/audio/master.wav" data-start="0" data-duration="16.91"></audio>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+  <script>
+    (function () {
+      const WORDS = [
+        {"w":"Wait—","s":0.0,"e":0.8},{"w":"abhi bhi","s":0.88,"e":1.7},{"w":"ads dekh ke","s":1.76,"e":2.9},
+        {"w":"movies","s":2.96,"e":3.55},{"w":"chala rahe ho?","s":3.6,"e":4.9},
+        {"w":"Seriously","s":5.18,"e":5.3},{"w":"miss out","s":5.3,"e":6.65},{"w":"kar rahe ho!","s":6.72,"e":7.9},
+        {"w":"Bollywood,","s":8.32,"e":8.7},{"w":"K-Dramas,","s":8.72,"e":9.35},{"w":"4K Anime—","s":9.36,"e":10.2},
+        {"w":"Lumeo pe","s":10.28,"e":10.64},{"w":"sab FREE,","s":10.64,"e":12.1},{"w":"Zero Ads!","s":12.3,"e":12.75},
+        {"w":"Reel save karo,","s":12.84,"e":14.05},{"w":"comment LINK,","s":14.12,"e":14.8},{"w":"DM aa jayega!","s":14.86,"e":16.1}
+      ];
+
+      const tl = gsap.timeline({ paused: true });
+      const subWrap = document.getElementById("sub-wrap");
+      for (let i = 0; i < WORDS.length; i += 3) {
+        const chunk = WORDS.slice(i, i + 3);
+        const s0 = chunk[0].s;
+        const e0 = chunk[chunk.length - 1].e + 0.12;
+        const pill = document.createElement("div");
+        pill.className = "sub-pill";
+        const spans = chunk.map((w) => {
+          const sp = document.createElement("span");
+          sp.className = "sub-w";
+          sp.textContent = w.w;
+          pill.appendChild(sp);
+          return { el: sp, s: w.s, e: w.e };
+        });
+        subWrap.appendChild(pill);
+        tl.fromTo(pill, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.12, ease: "back.out(1.6)" }, s0);
+        tl.to(pill, { opacity: 0, y: -10, duration: 0.10 }, Math.max(s0 + 0.15, e0));
+        spans.forEach((o) => {
+          tl.to(o.el, { color: "#FF5500", duration: 0.05 }, o.s);
+          tl.to(o.el, { color: "#FFFBEB", duration: 0.05 }, o.e);
+        });
+      }
+
+      // Scene 1 + cream polarity flip at 5.15s
+      tl.fromTo("#st-1", { opacity: 0 }, { opacity: 1, duration: 0.1 }, 0);
+      tl.fromTo("#s1-w1", { scale: 1.4, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.35, ease: "expo.out" }, 0.1);
+      tl.fromTo("#s1-w2", { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.38, ease: "back.out(1.5)" }, 1.65);
+
+      // Polarity flip -> Cream at 5.15s
+      tl.to("#bg-cream", { opacity: 1, duration: 0.12 }, 5.15);
+      tl.to("#hdr-brand", { color: "#111115", duration: 0.12 }, 5.15);
+      tl.to("#s1-w1, #s1-w2, #s1-tag", { opacity: 0, duration: 0.10 }, 5.12);
+      tl.fromTo("#s1-w3", { scale: 0.78, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.35, ease: "back.out(1.8)", immediateRender: false }, 5.18);
+      tl.to("#st-1", { opacity: 0, duration: 0.15 }, 8.05);
+
+      // Scene 2 polarity flip back -> Dark + Fan Deck spring out
+      tl.to("#bg-cream", { opacity: 0, duration: 0.12 }, 8.20);
+      tl.to("#hdr-brand", { color: "#FFFBEB", duration: 0.12 }, 8.20);
+      tl.fromTo("#st-2", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.32, ease: "expo.out" }, 8.22);
+      tl.fromTo("#fan-c", { scale: 0.72, y: 80, opacity: 0 }, { scale: 1, y: 0, opacity: 1, duration: 0.45, ease: "back.out(1.6)" }, 8.35);
+      tl.fromTo("#fan-l", { x: 0, rotationZ: 0, opacity: 0 }, { x: -230, rotationZ: -12, opacity: 1, duration: 0.52, ease: "back.out(1.5)" }, 8.65);
+      tl.fromTo("#fan-r", { x: 0, rotationZ: 0, opacity: 0 }, { x: 230, rotationZ: 12, opacity: 1, duration: 0.52, ease: "back.out(1.5)" }, 8.65);
+      tl.to("#st-2", { opacity: 0, scale: 0.9, duration: 0.18 }, 12.56);
+
+      // Scene 3 polarity flip -> Warm Cream Finale
+      tl.to("#bg-cream", { opacity: 1, duration: 0.12 }, 12.75);
+      tl.to("#hdr-brand", { color: "#111115", duration: 0.12 }, 12.75);
+      tl.fromTo("#st-3", { opacity: 0, scale: 0.88 }, { opacity: 1, scale: 1, duration: 0.36, ease: "back.out(1.5)" }, 12.76);
+      tl.fromTo("#s3-logo", { rotationZ: -18, scale: 0.7 }, { rotationZ: 0, scale: 1, duration: 0.45, ease: "back.out(1.7)" }, 12.80);
+      tl.fromTo("#s3-cta", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.38, ease: "back.out(1.5)" }, 14.10);
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    })();
+  </script>
+</body>
+</html>

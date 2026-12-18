@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1080, height=1920" />
+  <title>lumeo-new-02-bill-shredder</title>
+  <style>
+    
+@font-face {
+  font-family: 'Jakarta';
+  src: url('assets/fonts/PlusJakarta800.woff2') format('woff2');
+  font-weight: 800;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'InstrumentSerif';
+  src: url('assets/fonts/InstrumentItalic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+}
+@font-face {
+  font-family: 'RobotoBlack';
+  src: url('assets/fonts/RobotoBlack.ttf') format('truetype');
+  font-weight: 900;
+  font-style: normal;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Jakarta', 'RobotoBlack', sans-serif; }
+#root { position: relative; width: 100%; height: 100%; overflow: hidden; perspective: 1400px; }
+
+    body, #root { background: #F5F3EE; color: #16161C; }
+    .paper-grid {
+      position: absolute; inset: 0; z-index: 1; pointer-events: none;
+      background-image: linear-gradient(rgba(22,22,28,0.045) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(22,22,28,0.045) 1px, transparent 1px);
+      background-size: 48px 48px;
+    }
+    #b1-bill {
+      position: absolute; inset: 0; z-index: 10;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 150px 80px 360px 80px; gap: 22px;
+    }
+    .receipt-card {
+      width: 820px; background: #FFFFFF; border-radius: 30px; padding: 36px 40px;
+      border: 2px solid rgba(22,22,28,0.10); box-shadow: 0 32px 80px rgba(22,22,28,0.12);
+      position: relative;
+    }
+    .r-head { font-size: 24px; color: #71717A; letter-spacing: 0.08em; margin-bottom: 20px; }
+    .r-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 16px 0; border-bottom: 1.5px dashed rgba(22,22,28,0.14);
+      font-size: 32px; color: #18181B;
+    }
+    .r-total {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-top: 22px; font-size: 42px; color: #DC2626;
+    }
+    .void-stamp {
+      position: absolute; top: 150px; right: 40px;
+      padding: 16px 44px; border: 7px solid #DC2626; border-radius: 18px;
+      color: #DC2626; font-size: 58px; letter-spacing: 0.08em;
+      background: rgba(255,255,255,0.92); opacity: 0;
+    }
+
+    #b2-lumeo {
+      position: absolute; inset: 0; z-index: 20; opacity: 0;
+      background: #F5F3EE;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 150px 70px 350px 70px; gap: 24px;
+    }
+    .drishyam-card {
+      width: 890px; height: 500px; border-radius: 28px; overflow: hidden;
+      border: 3px solid #16161C; background: #0B0C10;
+      box-shadow: 0 28px 70px rgba(22,22,28,0.22); position: relative;
+    }
+    .drishyam-card video { width: 100%; height: 100%; object-fit: cover; }
+    .price-flip {
+      display: flex; align-items: center; gap: 20px;
+      background: #16161C; color: #FFFFFF; padding: 18px 34px; border-radius: 22px;
+    }
+    .desk-row { display: flex; gap: 24px; align-items: center; justify-content: center; }
+    .desk-phone {
+      width: 280px; height: 550px; border-radius: 34px; overflow: hidden;
+      border: 4px solid #16161C; box-shadow: 0 26px 60px rgba(22,22,28,0.20);
+    }
+    .desk-phone img { width: 100%; height: 100%; object-fit: cover; }
+
+    #b3-light-cta {
+      position: absolute; inset: 0; z-index: 30; opacity: 0;
+      background: #F5F3EE;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 160px 80px 360px 80px; gap: 26px; text-align: center;
+    }
+    .app-icon-box {
+      width: 140px; height: 140px; border-radius: 34px; overflow: hidden;
+      box-shadow: 0 24px 55px rgba(22,22,28,0.18);
+    }
+    .app-icon-box img { width: 100%; height: 100%; }
+    .light-h1 { font-size: 84px; line-height: 1.02; letter-spacing: -0.03em; color: #16161C; }
+    .light-serif { font-family: 'InstrumentSerif', serif; font-style: italic; font-weight: 400; font-size: 98px; color: #D97706; display: block; }
+    .light-btn { padding: 22px 54px; border-radius: 999px; background: #16161C; color: #FFFFFF; font-size: 36px; }
+
+    .sub-zone {
+      position: absolute; bottom: 245px; left: 70px; right: 115px; height: 110px;
+      display: flex; justify-content: center; align-items: center; z-index: 90; pointer-events: none;
+    }
+    .sub-row { position: absolute; display: flex; justify-content: center; align-items: center; gap: 12px; flex-wrap: wrap; opacity: 0; }
+    .sub-w { font-size: 42px; padding: 5px 14px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); }
+  </style>
+</head>
+<body>
+  <div id="root" data-composition-id="main" data-start="0" data-duration="17.86" data-width="1080" data-height="1920" data-fps="30">
+    <div class="paper-grid"></div>
+
+    <div id="b1-bill">
+      <div style="font-size:32px;color:#52525B;letter-spacing:0.04em;">MONTHLY OTT RECEIPT</div>
+      <div class="receipt-card" id="rcard">
+        <div class="r-head">AUTO-DEBIT SUMMARY</div>
+        <div class="r-row" id="rr1"><span>Netflix 4K</span><span>₹649/mo</span></div>
+        <div class="r-row" id="rr2"><span>Prime Video</span><span>₹299/mo</span></div>
+        <div class="r-row" id="rr3"><span>JioHotstar</span><span>₹499/mo</span></div>
+        <div class="r-row" id="rr4"><span>SonyLIV + Zee5</span><span>₹953/mo</span></div>
+        <div class="r-total" id="rrt"><span>ANNUAL LOSS</span><span>₹28,800/YR</span></div>
+        <div class="void-stamp" id="vstamp">VOID · ₹0</div>
+      </div>
+    </div>
+
+    <div id="b2-lumeo">
+      <div class="price-flip" id="pflip">
+        <span style="font-size:28px;color:#A1A1AA;text-decoration:line-through;">₹28,800</span>
+        <span style="font-size:34px;color:#FBBF24;">-> ₹0 ON LUMEO</span>
+      </div>
+      <div class="drishyam-card" id="dcard">
+        <video id="bg-video" src="assets/clips/drishyam_3_land.mp4" data-start="0" data-duration="17.86" muted playsinline></video>
+      </div>
+      <div class="desk-row">
+        <div class="desk-phone" id="dp1"><img src="assets/images/prov_list.png" alt="42+ Sources" /></div>
+        <div class="desk-phone" id="dp2"><img src="assets/images/home_clean.png" alt="Lumeo Home" /></div>
+      </div>
+    </div>
+
+    <div id="b3-light-cta">
+      <div class="app-icon-box" id="licon"><img src="assets/images/play-icon-512.png" alt="Lumeo" /></div>
+      <div class="light-h1" id="lcta-t">42+ SOURCES<span class="light-serif">Comment "LUMEO"</span></div>
+      <div class="light-btn" id="lcta-b">DIRECT APK LINK IN DM</div>
+    </div>
+
+    <div class="sub-zone" id="sub-zone"></div>
+    <audio id="master-audio" src="assets/audio/master.wav" data-start="0" data-duration="17.86"></audio>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+  <script>
+    
+function buildKineticCaptions(tl, words, highlightBg, highlightFg, idleBg, idleFg, zoneId) {
+  const subZone = document.getElementById(zoneId || "sub-zone");
+  for (let i = 0; i < words.length; i += 3) {
+    const chunk = words.slice(i, i + 3);
+    const s0 = chunk[0].s;
+    const e0 = chunk[chunk.length - 1].e + 0.14;
+    const row = document.createElement("div");
+    row.className = "sub-row";
+    const wels = chunk.map((w) => {
+      const sp = document.createElement("span");
+      sp.className = "sub-w";
+      sp.textContent = w.w;
+      sp.style.backgroundColor = idleBg;
+      sp.style.color = idleFg;
+      row.appendChild(sp);
+      return { el: sp, s: w.s, e: w.e };
+    });
+    subZone.appendChild(row);
+    tl.fromTo(row, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.08 }, s0);
+    tl.to(row, { opacity: 0, duration: 0.08 }, Math.max(s0 + 0.12, e0));
+    wels.forEach((wo) => {
+      tl.to(wo.el, { backgroundColor: highlightBg, color: highlightFg, scale: 1.07, duration: 0.05 }, wo.s);
+      tl.to(wo.el, { backgroundColor: idleBg, color: idleFg, scale: 1.0, duration: 0.05 }, wo.e);
+    });
+  }
+}
+
+    (function () {
+      const WORDS = [{"w": "1 Sec!", "s": 0.0, "e": 0.22}, {"w": "Netflix,", "s": 1.08, "e": 1.5}, {"w": "Prime,", "s": 1.5, "e": 1.98}, {"w": "Hotstar—", "s": 3.12, "e": 3.7}, {"w": "saal ke", "s": 3.82, "e": 5.14}, {"w": "₹28,800", "s": 5.14, "e": 5.38}, {"w": "sirf", "s": 6.06, "e": 6.38}, {"w": "subscriptions", "s": 7.92, "e": 8.44}, {"w": "me jaa rahe?", "s": 8.44, "e": 8.58}, {"w": "Ruk jao!", "s": 8.86, "e": 9.02}, {"w": "Drishyam 3", "s": 9.22, "e": 9.5}, {"w": "ho ya", "s": 9.5, "e": 9.64}, {"w": "koi bhi", "s": 10.26, "e": 10.52}, {"w": "nayi", "s": 10.88, "e": 11.04}, {"w": "movie,", "s": 11.04, "e": 11.24}, {"w": "Lumeo pe", "s": 11.98, "e": 12.32}, {"w": "42+", "s": 12.88, "e": 13.2}, {"w": "sources", "s": 13.2, "e": 13.44}, {"w": "jodo,", "s": 13.52, "e": 13.76}, {"w": "ek app", "s": 13.86, "e": 14.0}, {"w": "me", "s": 13.96, "e": 14.1}, {"w": "FREE", "s": 14.7, "e": 14.86}, {"w": "dekho!", "s": 15.38, "e": 15.54}, {"w": "Comment", "s": 15.54, "e": 15.76}, {"w": "LUMEO!", "s": 16.16, "e": 16.34}];
+      const tl = gsap.timeline({ paused: true });
+
+      tl.fromTo("#rcard", { y: 80, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: "power3.out" }, 0.1);
+      tl.fromTo("#rr1", { x: -25, opacity: 0 }, { x: 0, opacity: 1, duration: 0.2 }, 0.45);
+      tl.fromTo("#rr2", { x: -25, opacity: 0 }, { x: 0, opacity: 1, duration: 0.2 }, 0.85);
+      tl.fromTo("#rr3", { x: -25, opacity: 0 }, { x: 0, opacity: 1, duration: 0.2 }, 1.25);
+      tl.fromTo("#rr4", { x: -25, opacity: 0 }, { x: 0, opacity: 1, duration: 0.2 }, 1.65);
+      tl.fromTo("#rrt", { scale: 0.9, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.25 }, 2.25);
+
+      // Stamp VOID slam
+      tl.fromTo("#vstamp", { scale: 2.2, rotation: -18, opacity: 0 }, { scale: 1, rotation: -11, opacity: 1, duration: 0.24, ease: "back.out(2)" }, 4.85);
+      tl.to("#b1-bill", { y: -90, opacity: 0, duration: 0.28, ease: "power2.in" }, 5.35);
+
+      // Reveal Drishyam 3 + Lumeo sources
+      tl.fromTo("#b2-lumeo", { opacity: 0 }, { opacity: 1, duration: 0.22, immediateRender: false }, 5.45);
+      tl.fromTo("#pflip", { scale: 0.85, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.35, ease: "back.out(1.4)", immediateRender: false }, 5.5);
+      tl.fromTo("#dcard", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.42, ease: "power3.out", immediateRender: false }, 5.62);
+      tl.fromTo("#dp1", { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.42, ease: "back.out(1.3)", immediateRender: false }, 5.90);
+      tl.fromTo("#dp2", { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.42, ease: "back.out(1.3)", immediateRender: false }, 6.08);
+      tl.to("#b2-lumeo", { opacity: 0, duration: 0.22 }, 12.45);
+
+      // Light finale
+      tl.fromTo("#b3-light-cta", { opacity: 0 }, { opacity: 1, duration: 0.25, immediateRender: false }, 12.55);
+      tl.fromTo("#licon", { scale: 0.7, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.38, ease: "back.out(1.6)", immediateRender: false }, 12.62);
+      tl.fromTo("#lcta-t", { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.38, immediateRender: false }, 12.80);
+      tl.fromTo("#lcta-b", { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.34, ease: "back.out(1.5)", immediateRender: false }, 13.05);
+
+      buildKineticCaptions(tl, WORDS, "#16161C", "#FBBF24", "rgba(255,255,255,0.92)", "#16161C");
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    })();
+  </script>
+</body>
+</html>

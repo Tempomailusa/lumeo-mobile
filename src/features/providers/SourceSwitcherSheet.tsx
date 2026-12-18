@@ -67,9 +67,11 @@ export const SourceSwitcherSheet: React.FC<SourceSwitcherSheetProps> = ({
                 key={`${p.source?.author}:${p.value}`}
                 scaleTo={0.94}
                 onPress={() => {
-                  setActive(p.value);
                   onClose();
                   showToast(`Source: ${p.display_name}`);
+                  setTimeout(() => {
+                    setActive(p.value);
+                  }, 95);
                 }}
                 style={{
                   width: '31%',

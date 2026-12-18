@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "historyId": "b55a4b5d-3cbf-489a-a0be-8dba5111ff41",
+  "currentRevision": null,
+  "pendingChanges": false,
+  "files": {
+    "assets/fonts/InstrumentItalic.woff2": {
+      "hash": "5a51946dfffa82972bc98745359c46761515641fda557c25116459a9f83da4a7",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b55a4b5d-3cbf-489a-a0be-8dba5111ff41\\blobs\\5a\\5a51946dfffa82972bc98745359c46761515641fda557c25116459a9f83da4a7"
+    },
+    "assets/fonts/PlusJakarta800.woff2": {
+      "hash": "5f301a8ef9c266c8b596e6793d3cc826daeff9849c5af035f5386439137955ad",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b55a4b5d-3cbf-489a-a0be-8dba5111ff41\\blobs\\5f\\5f301a8ef9c266c8b596e6793d3cc826daeff9849c5af035f5386439137955ad"
+    },
+    "assets/fonts/RobotoBlack.ttf": {
+      "hash": "354fb9e77252254f3b3b6224cf9a131ac8ed798e13015176125a2c697a19f801",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b55a4b5d-3cbf-489a-a0be-8dba5111ff41\\blobs\\35\\354fb9e77252254f3b3b6224cf9a131ac8ed798e13015176125a2c697a19f801"
+    },
+    "assets/images/downloads_tab.png": {
+      "hash": "e666c5caa763afa091597babc35fe3e1127befa09bed699b10bf2d2788fc5eb3",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b55a4b5d-3cbf-489a-a0be-8dba5111ff41\\blobs\\e6\\e666c5caa763afa091597babc35fe3e1127befa09bed699b10bf2d2788fc5eb3"
+    },
+    "assets/images/home_clean.png": {
+      "hash": "30651dc2336fd90ba1c74b083bf2f62f8fc4db30fbc305429c0d2345fae3ae0f",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b55a4b5d-3cbf-489a-a0be-8dba5111ff41\\blobs\\30\\30651dc2336fd90ba1c74b083bf2f62f8fc4db30fbc305429c0d2345fae3ae0f"
+    },
+    "assets/images/phone_discover.png": {
+      "hash": "a735d89a05534e96f9e47238e39964f979c4f50901f94c2aa21d0d0ac09d7539",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b55a4b5d-3cbf-489a-a0be-8dba5111ff41\\blobs\\a7\\a735d89a05534e96f9e47238e39964f979c4f50901f94c2aa21d0d0ac09d7539"
+    },
+    "assets/images/phone_episodes.png": {
+      "hash": "03a399172b8109200297576edb4ed4c13e9d17a5747d60007815a3e77af528cd",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b55a4b5d-3cbf-489a-a0be-8dba5111ff41\\blobs\\03\\03a399172b8109200297576edb4ed4c13e9d17a5747d60007815a3e77af528cd"
+    },
+    "assets/images/phone_search.png": {
+      "hash": "3a4f1367ceea0f9c6856e31074c724e3e46d7ca2b67c7350094c96cdb8647a59",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b55a4b5d-3cbf-489a-a0be-8dba5111ff41\\blobs\\3a\\3a4f1367ceea0f9c6856e31074c724e3e46d7ca2b67c7350094c96cdb8647a59"
+    },
+    "assets/images/play-icon-512.png": {
+      "hash": "ed2a39ac8faa54a60e8296a70e95aca908deae98ccdece1b50de68d488107b95",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b55a4b5d-3cbf-489a-a0be-8dba5111ff41\\blobs\\ed\\ed2a39ac8faa54a60e8296a70e95aca908deae98ccdece1b50de68d488107b95"
+    },
+    "assets/images/prov_list.png": {
+      "hash": "9524bca96e0c41a25e01c40e151cd8a97c99a961b95b5985c4a9f690ae28dca1",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b55a4b5d-3cbf-489a-a0be-8dba5111ff41\\blobs\\95\\9524bca96e0c41a25e01c40e151cd8a97c99a961b95b5985c4a9f690ae28dca1"
+    },
+    "hyperframes.json": {
+      "hash": "61153c6f06150f46572f78833e12ee65d1a5fb9845f08106689404581df8aa02",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b55a4b5d-3cbf-489a-a0be-8dba5111ff41\\blobs\\61\\61153c6f06150f46572f78833e12ee65d1a5fb9845f08106689404581df8aa02"
+    },
+    "index.html": {
+      "hash": "ec8b4944666a99b1bc3dc19f8420bc94b00aa7d72ce19c34bd3281f94b3f4a59",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b55a4b5d-3cbf-489a-a0be-8dba5111ff41\\blobs\\ec\\ec8b4944666a99b1bc3dc19f8420bc94b00aa7d72ce19c34bd3281f94b3f4a59"
+    },
+    "package.json": {
+      "hash": "60106c458abc4385d70d2385d233a7f6063bf2d6f4e16908e512031391fdd7e2",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b55a4b5d-3cbf-489a-a0be-8dba5111ff41\\blobs\\60\\60106c458abc4385d70d2385d233a7f6063bf2d6f4e16908e512031391fdd7e2"
+    },
+    "assets/audio/master.wav": {
+      "hash": "cce2079076161ef86725cde6b7ab06ec63016c1396fa14e73ca24fa2361ad438",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b55a4b5d-3cbf-489a-a0be-8dba5111ff41\\blobs\\cc\\cce2079076161ef86725cde6b7ab06ec63016c1396fa14e73ca24fa2361ad438"
+    },
+    "assets/clips/drishyam_3_land.mp4": {
+      "hash": "0df7f263a9438c4f3e3405da54b0866c491ac502d39c1cf23d0a7c27aac9b2ff",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b55a4b5d-3cbf-489a-a0be-8dba5111ff41\\blobs\\0d\\0df7f263a9438c4f3e3405da54b0866c491ac502d39c1cf23d0a7c27aac9b2ff"
+    }
+  },
+  "revisions": {},
+  "checks": {
+    "latest": {
+      "revision": null,
+      "id": "54e0abbd-7e1f-45b7-ad56-49563ebdeaae"
+    },
+    "revisions": {},
+    "unversioned": [
+      {
+        "id": "54e0abbd-7e1f-45b7-ad56-49563ebdeaae",
+        "scope": "project",
+        "report": "C:\\Users\\91958\\Downloads\\lumeo\\lumeo-mobile\\videos\\lumeo-new-02-bill-shredder\\.hyperframes\\artifacts\\checks\\54e0abbd-7e1f-45b7-ad56-49563ebdeaae.json",
+        "metadata": {
+          "ok": false,
+          "browserSkipped": false,
+          "options": {
+            "samples": 9,
+            "atTransitions": false,
+            "maxIssues": 80,
+            "collapseStatic": true,
+            "tolerance": 2,
+            "timeout": 45000,
+            "cache": true,
+            "contrast": true,
+            "craft": true,
+            "strict": false,
+            "snapshots": false,
+            "safeZones": [
+              "tiktok",
+              "reels",
+              "shorts"
+            ],
+            "browserGpuMode": "auto",
+            "includeUnmounted": false
+          }
+        },
+        "createdAt": 1796389833278,
+        "contentHash": "7ba5fd9e31b445f2e32c265d72ee52e0c90cd91ece69f2bc698fdcfdfc6602b6",
+        "revision": null,
+        "inputFingerprint": "27d28904004c5474a016080e9a51b5754a447f2bb14ac0f9dc4a45e0c3835b5b",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      }
+    ]
+  },
+  "snapshots": {
+    "latest": null,
+    "revisions": {},
+    "unversioned": []
+  },
+  "renders": {
+    "latest": {
+      "id": "8e7d54d7-3916-4ecc-8a1a-b11454588ba9",
+      "completedAt": 1796389898313,
+      "output": "C:\\Users\\91958\\Downloads\\Lumeo-PlayStore-Assets\\Lumeo-New-Reel-02-BillShredder-Drishyam3.mp4",
+      "status": "completed",
+      "revision": null
+    },
+    "retainedRevisions": []
+  },
+  "pendingArtifactCleanup": []
+}

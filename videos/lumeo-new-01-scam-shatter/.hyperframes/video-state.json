@@ -1,0 +1,185 @@
+{
+  "version": 1,
+  "historyId": "b5254aa0-5e03-42cd-a7d5-ab8f6671a7e8",
+  "currentRevision": "12c4e634-5bec-48aa-ba92-875cbd4fedac",
+  "pendingChanges": false,
+  "files": {
+    "assets/fonts/InstrumentItalic.woff2": {
+      "hash": "5a51946dfffa82972bc98745359c46761515641fda557c25116459a9f83da4a7",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b5254aa0-5e03-42cd-a7d5-ab8f6671a7e8\\blobs\\5a\\5a51946dfffa82972bc98745359c46761515641fda557c25116459a9f83da4a7"
+    },
+    "assets/fonts/PlusJakarta800.woff2": {
+      "hash": "5f301a8ef9c266c8b596e6793d3cc826daeff9849c5af035f5386439137955ad",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b5254aa0-5e03-42cd-a7d5-ab8f6671a7e8\\blobs\\5f\\5f301a8ef9c266c8b596e6793d3cc826daeff9849c5af035f5386439137955ad"
+    },
+    "assets/fonts/RobotoBlack.ttf": {
+      "hash": "354fb9e77252254f3b3b6224cf9a131ac8ed798e13015176125a2c697a19f801",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b5254aa0-5e03-42cd-a7d5-ab8f6671a7e8\\blobs\\35\\354fb9e77252254f3b3b6224cf9a131ac8ed798e13015176125a2c697a19f801"
+    },
+    "assets/images/downloads_tab.png": {
+      "hash": "e666c5caa763afa091597babc35fe3e1127befa09bed699b10bf2d2788fc5eb3",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b5254aa0-5e03-42cd-a7d5-ab8f6671a7e8\\blobs\\e6\\e666c5caa763afa091597babc35fe3e1127befa09bed699b10bf2d2788fc5eb3"
+    },
+    "assets/images/home_clean.png": {
+      "hash": "30651dc2336fd90ba1c74b083bf2f62f8fc4db30fbc305429c0d2345fae3ae0f",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b5254aa0-5e03-42cd-a7d5-ab8f6671a7e8\\blobs\\30\\30651dc2336fd90ba1c74b083bf2f62f8fc4db30fbc305429c0d2345fae3ae0f"
+    },
+    "assets/images/phone_discover.png": {
+      "hash": "a735d89a05534e96f9e47238e39964f979c4f50901f94c2aa21d0d0ac09d7539",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b5254aa0-5e03-42cd-a7d5-ab8f6671a7e8\\blobs\\a7\\a735d89a05534e96f9e47238e39964f979c4f50901f94c2aa21d0d0ac09d7539"
+    },
+    "assets/images/phone_episodes.png": {
+      "hash": "03a399172b8109200297576edb4ed4c13e9d17a5747d60007815a3e77af528cd",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b5254aa0-5e03-42cd-a7d5-ab8f6671a7e8\\blobs\\03\\03a399172b8109200297576edb4ed4c13e9d17a5747d60007815a3e77af528cd"
+    },
+    "assets/images/phone_search.png": {
+      "hash": "3a4f1367ceea0f9c6856e31074c724e3e46d7ca2b67c7350094c96cdb8647a59",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b5254aa0-5e03-42cd-a7d5-ab8f6671a7e8\\blobs\\3a\\3a4f1367ceea0f9c6856e31074c724e3e46d7ca2b67c7350094c96cdb8647a59"
+    },
+    "assets/images/play-icon-512.png": {
+      "hash": "ed2a39ac8faa54a60e8296a70e95aca908deae98ccdece1b50de68d488107b95",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b5254aa0-5e03-42cd-a7d5-ab8f6671a7e8\\blobs\\ed\\ed2a39ac8faa54a60e8296a70e95aca908deae98ccdece1b50de68d488107b95"
+    },
+    "assets/images/prov_list.png": {
+      "hash": "9524bca96e0c41a25e01c40e151cd8a97c99a961b95b5985c4a9f690ae28dca1",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b5254aa0-5e03-42cd-a7d5-ab8f6671a7e8\\blobs\\95\\9524bca96e0c41a25e01c40e151cd8a97c99a961b95b5985c4a9f690ae28dca1"
+    },
+    "hyperframes.json": {
+      "hash": "61153c6f06150f46572f78833e12ee65d1a5fb9845f08106689404581df8aa02",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b5254aa0-5e03-42cd-a7d5-ab8f6671a7e8\\blobs\\61\\61153c6f06150f46572f78833e12ee65d1a5fb9845f08106689404581df8aa02"
+    },
+    "index.html": {
+      "hash": "66d47636daa709ddb480feede149365647dc2177d51c60a3f23eb9d78c11848f",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b5254aa0-5e03-42cd-a7d5-ab8f6671a7e8\\blobs\\66\\66d47636daa709ddb480feede149365647dc2177d51c60a3f23eb9d78c11848f"
+    },
+    "package.json": {
+      "hash": "580ab24b16b5750565a9c4fdc43c6d37445e5efd3e1b0af7f84c35f377e8dd9a",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b5254aa0-5e03-42cd-a7d5-ab8f6671a7e8\\blobs\\58\\580ab24b16b5750565a9c4fdc43c6d37445e5efd3e1b0af7f84c35f377e8dd9a"
+    },
+    "assets/audio/master.wav": {
+      "hash": "06276ece0af722883e46bde1c5a4709a30074cce64c47df50b684885388f561c",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b5254aa0-5e03-42cd-a7d5-ab8f6671a7e8\\blobs\\06\\06276ece0af722883e46bde1c5a4709a30074cce64c47df50b684885388f561c"
+    },
+    "assets/clips/panchayat_s5_land.mp4": {
+      "hash": "2a34aceaf5e52123238b9023e0cdcaa8db199f546fa75de6a13417538c225723",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b5254aa0-5e03-42cd-a7d5-ab8f6671a7e8\\blobs\\2a\\2a34aceaf5e52123238b9023e0cdcaa8db199f546fa75de6a13417538c225723"
+    }
+  },
+  "revisions": {
+    "12c4e634-5bec-48aa-ba92-875cbd4fedac": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1796390547306,
+      "endedAt": 1796390547313,
+      "files": {
+        "index.html": {
+          "before": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b5254aa0-5e03-42cd-a7d5-ab8f6671a7e8\\blobs\\d9\\d9f19d37e5b321c099889a45327f281b2f248a0de592e66d920e397e3c59760f",
+          "after": "C:\\Users\\91958\\.cache\\hyperframes\\history\\b5254aa0-5e03-42cd-a7d5-ab8f6671a7e8\\blobs\\66\\66d47636daa709ddb480feede149365647dc2177d51c60a3f23eb9d78c11848f"
+        }
+      }
+    }
+  },
+  "checks": {
+    "latest": {
+      "revision": "12c4e634-5bec-48aa-ba92-875cbd4fedac",
+      "id": "81925c05-6f8c-41ee-9b89-6475c4425438"
+    },
+    "revisions": {
+      "12c4e634-5bec-48aa-ba92-875cbd4fedac": [
+        {
+          "id": "81925c05-6f8c-41ee-9b89-6475c4425438",
+          "scope": "project",
+          "report": "C:\\Users\\91958\\Downloads\\lumeo\\lumeo-mobile\\videos\\lumeo-new-01-scam-shatter\\.hyperframes\\artifacts\\checks\\81925c05-6f8c-41ee-9b89-6475c4425438.json",
+          "metadata": {
+            "ok": false,
+            "browserSkipped": false,
+            "options": {
+              "samples": 9,
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 45000,
+              "cache": true,
+              "contrast": true,
+              "craft": true,
+              "strict": false,
+              "snapshots": false,
+              "safeZones": [
+                "tiktok",
+                "reels",
+                "shorts"
+              ],
+              "browserGpuMode": "auto",
+              "includeUnmounted": false
+            }
+          },
+          "createdAt": 1796390572535,
+          "contentHash": "aa65a61995f1d2faeb0636ce36356e8f39f22e5313d470ca42c8588c60fbe4b0",
+          "revision": "12c4e634-5bec-48aa-ba92-875cbd4fedac",
+          "inputFingerprint": "03e49f4791dc6b99df1672b0c89a290c76352236b85be57fe594d8afe077b7fb",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ]
+    },
+    "unversioned": [
+      {
+        "id": "dd96d599-28a7-4d20-b955-6eb8c7a3d0f2",
+        "scope": "project",
+        "report": "C:\\Users\\91958\\Downloads\\lumeo\\lumeo-mobile\\videos\\lumeo-new-01-scam-shatter\\.hyperframes\\artifacts\\checks\\dd96d599-28a7-4d20-b955-6eb8c7a3d0f2.json",
+        "metadata": {
+          "ok": false,
+          "browserSkipped": false,
+          "options": {
+            "samples": 9,
+            "atTransitions": false,
+            "maxIssues": 80,
+            "collapseStatic": true,
+            "tolerance": 2,
+            "timeout": 45000,
+            "cache": true,
+            "contrast": true,
+            "craft": true,
+            "strict": false,
+            "snapshots": false,
+            "safeZones": [
+              "tiktok",
+              "reels",
+              "shorts"
+            ],
+            "browserGpuMode": "auto",
+            "includeUnmounted": false
+          }
+        },
+        "createdAt": 1796389719032,
+        "contentHash": "0772f37f4b4a5c774a4a820542f208b7d5b20ef91c949594b259e6db9c173351",
+        "revision": null,
+        "inputFingerprint": "65d1203cdb456802f19581ebda504478626c7f10cb93f05e2a3f7042ffe10644",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      }
+    ]
+  },
+  "snapshots": {
+    "latest": null,
+    "revisions": {},
+    "unversioned": []
+  },
+  "renders": {
+    "latest": {
+      "id": "7bee5898-2ddc-4dd6-95a6-6fe941b6bb7e",
+      "completedAt": 1796390647527,
+      "output": "C:\\Users\\91958\\Downloads\\Lumeo-PlayStore-Assets\\Lumeo-New-Reel-01-ScamShatter-PanchayatS5.mp4",
+      "status": "completed",
+      "revision": "12c4e634-5bec-48aa-ba92-875cbd4fedac"
+    },
+    "retainedRevisions": [
+      "12c4e634-5bec-48aa-ba92-875cbd4fedac"
+    ]
+  },
+  "pendingArtifactCleanup": []
+}

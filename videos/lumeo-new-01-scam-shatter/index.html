@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1080, height=1920" />
+  <title>lumeo-new-01-scam-shatter</title>
+  <style>
+    
+@font-face {
+  font-family: 'Jakarta';
+  src: url('assets/fonts/PlusJakarta800.woff2') format('woff2');
+  font-weight: 800;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'InstrumentSerif';
+  src: url('assets/fonts/InstrumentItalic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+}
+@font-face {
+  font-family: 'RobotoBlack';
+  src: url('assets/fonts/RobotoBlack.ttf') format('truetype');
+  font-weight: 900;
+  font-style: normal;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Jakarta', 'RobotoBlack', sans-serif; }
+#root { position: relative; width: 100%; height: 100%; overflow: hidden; perspective: 1400px; }
+
+    body, #root { background: #070B0A; color: #FFFFFF; }
+    #scam-stage {
+      position: absolute; inset: 0; z-index: 15;
+      background: radial-gradient(circle at 50% 35%, #2D0B12 0%, #090608 70%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
+      padding: 160px 80px 360px 80px;
+    }
+    .tg-card {
+      width: 820px; border-radius: 26px; background: rgba(25, 16, 20, 0.94);
+      border: 2px solid rgba(244, 63, 94, 0.55); padding: 26px 30px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+    }
+    .tg-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .tg-name { font-size: 28px; color: #FDA4AF; letter-spacing: -0.02em; }
+    .err-pill { background: #E11D48; color: #FFF; font-size: 20px; padding: 8px 18px; border-radius: 999px; }
+    .tg-link { font-size: 26px; color: rgba(255,255,255,0.72); }
+    .popup-alert {
+      width: 780px; padding: 28px 32px; border-radius: 24px;
+      background: #BE123C; border: 3px solid #FDA4AF;
+      text-align: center; font-size: 38px; color: #FFFFFF; letter-spacing: -0.02em;
+      box-shadow: 0 28px 70px rgba(225, 29, 72, 0.55);
+    }
+
+    /* Glass Shatter Shards overlay - hidden until fracture beat at 4.60s so Beat 1 is 100% visible! */
+    .shard { position: absolute; inset: 0; background: linear-gradient(135deg, rgba(244,63,94,0.42), rgba(20,5,9,0.92)); border: 2px solid rgba(255,255,255,0.45); z-index: 26; pointer-events: none; opacity: 0; }
+    #s1 { clip-path: polygon(0 0, 58% 0, 38% 52%, 0 42%); }
+    #s2 { clip-path: polygon(58% 0, 100% 0, 100% 48%, 38% 52%); }
+    #s3 { clip-path: polygon(0 42%, 38% 52%, 52% 100%, 0 100%); }
+    #s4 { clip-path: polygon(38% 52%, 100% 48%, 100% 100%, 52% 100%); }
+
+    #real-stage {
+      position: absolute; inset: 0; z-index: 10;
+      background: radial-gradient(circle at 50% 28%, #06382B 0%, #050809 68%);
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+      padding: 150px 70px 360px 70px; gap: 26px;
+    }
+    .live-badge {
+      display: inline-flex; align-items: center; gap: 12px;
+      padding: 12px 26px; border-radius: 999px;
+      background: rgba(16, 185, 129, 0.16); border: 1.5px solid #34D399;
+      color: #6EE7B7; font-size: 24px; letter-spacing: 0.06em;
+    }
+    .vid-frame {
+      width: 890px; height: 500px; border-radius: 28px; overflow: hidden;
+      border: 2px solid rgba(52, 211, 153, 0.45);
+      box-shadow: 0 32px 80px rgba(0, 0, 0, 0.72), 0 0 60px rgba(16, 185, 129, 0.18);
+      position: relative; background: #000;
+    }
+    .vid-frame video { width: 100%; height: 100%; object-fit: cover; }
+    .vid-tag {
+      position: absolute; top: 18px; left: 18px;
+      background: rgba(5, 10, 8, 0.78); border: 1px solid rgba(255,255,255,0.2);
+      padding: 8px 18px; border-radius: 12px; font-size: 22px; color: #34D399;
+    }
+    .ui-pair {
+      display: flex; gap: 28px; align-items: center; justify-content: center; margin-top: 6px;
+    }
+    .mini-phone {
+      width: 300px; height: 610px; border-radius: 38px; overflow: hidden;
+      border: 3px solid rgba(255,255,255,0.22); background: #0B0C10;
+      box-shadow: 0 34px 70px rgba(0,0,0,0.8);
+    }
+    .mini-phone img { width: 100%; height: 100%; object-fit: cover; }
+
+    #cta-stage {
+      position: absolute; inset: 0; z-index: 30;
+      background: radial-gradient(circle at 50% 45%, rgba(6, 48, 36, 0.96) 0%, #050809 82%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 160px 90px 380px 90px; gap: 28px; opacity: 0;
+    }
+    .dm-toast {
+      width: 790px; padding: 24px 30px; border-radius: 26px;
+      background: rgba(255, 255, 255, 0.08); border: 1.5px solid rgba(255,255,255,0.2);
+      display: flex; align-items: center; gap: 20px;
+    }
+    .dm-toast img { width: 76px; height: 76px; border-radius: 20px; }
+    .cta-big {
+      font-size: 86px; text-align: center; line-height: 1.02; letter-spacing: -0.03em;
+    }
+    .cta-serif {
+      font-family: 'InstrumentSerif', serif; font-style: italic; font-weight: 400;
+      font-size: 98px; color: #34D399; display: block;
+    }
+    .cta-btn {
+      padding: 22px 54px; border-radius: 999px; background: #34D399; color: #052016;
+      font-size: 38px; letter-spacing: 0.03em; box-shadow: 0 18px 50px rgba(52, 211, 153, 0.45);
+    }
+
+    .sub-zone {
+      position: absolute; bottom: 250px; left: 70px; right: 115px; height: 110px;
+      display: flex; justify-content: center; align-items: center; z-index: 90; pointer-events: none;
+    }
+    .sub-row { position: absolute; display: flex; justify-content: center; align-items: center; gap: 12px; flex-wrap: wrap; opacity: 0; }
+    .sub-w { font-size: 42px; padding: 5px 14px; border-radius: 12px; }
+  </style>
+</head>
+<body>
+  <div id="root" data-composition-id="main" data-start="0" data-duration="17.47" data-width="1080" data-height="1920" data-fps="30">
+    <!-- Stage 2 Live App & Panchayat Trailer -->
+    <div id="real-stage">
+      <div class="live-badge" id="r1-badge">PANCHAYAT S5 · ZERO ADS HD</div>
+      <div class="vid-frame" id="r1-vid-card">
+        <video id="bg-video" src="assets/clips/panchayat_s5_land.mp4" data-start="0" data-duration="17.47" muted playsinline></video>
+        <div class="vid-tag">PLAYING ON LUMEO · 1080P</div>
+      </div>
+      <div class="ui-pair">
+        <div class="mini-phone" id="r1-p1"><img src="assets/images/phone_search.png" alt="Search" /></div>
+        <div class="mini-phone" id="r1-p2"><img src="assets/images/phone_episodes.png" alt="Episodes" /></div>
+      </div>
+    </div>
+
+    <!-- Stage 1 Telegram Fake Link Scam -->
+    <div id="scam-stage">
+      <div class="tg-card" id="tg1">
+        <div class="tg-top"><span class="tg-name">@Panchayat_S5_Leak_Free</span><span class="err-pill">EXPIRED</span></div>
+        <div class="tg-link">bit.ly/watch-ep1-popup-ad-404</div>
+      </div>
+      <div class="tg-card" id="tg2">
+        <div class="tg-top"><span class="tg-name">@Serial_Hub_Mirror9</span><span class="err-pill">AD SPAM</span></div>
+        <div class="tg-link">Redirecting to 12 unknown tabs...</div>
+      </div>
+      <div class="popup-alert" id="tg-alert">FAKE LINKS BAND KARO!</div>
+    </div>
+
+    <!-- Glass Shatter Wipe -->
+    <div class="shard" id="s1"></div>
+    <div class="shard" id="s2"></div>
+    <div class="shard" id="s3"></div>
+    <div class="shard" id="s4"></div>
+
+    <!-- Stage 3 CTA -->
+    <div id="cta-stage">
+      <div class="dm-toast" id="r1-dm">
+        <img src="assets/images/play-icon-512.png" alt="Lumeo" />
+        <div>
+          <div style="font-size:28px;color:#34D399;">Lumeo Official</div>
+          <div style="font-size:24px;color:rgba(255,255,255,0.82);margin-top:4px;">Direct APK Link Sent in DM</div>
+        </div>
+      </div>
+      <div class="cta-big" id="r1-cta-t">NO FAKE LINKS<span class="cta-serif">Comment "LINK"</span></div>
+      <div class="cta-btn" id="r1-cta-b">DM MEIN ABHI AAYEGA</div>
+    </div>
+
+    <div class="sub-zone" id="sub-zone"></div>
+    <audio id="master-audio" src="assets/audio/master.wav" data-start="0" data-duration="17.47"></audio>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+  <script>
+    
+function buildKineticCaptions(tl, words, highlightBg, highlightFg, idleBg, idleFg, zoneId) {
+  const subZone = document.getElementById(zoneId || "sub-zone");
+  for (let i = 0; i < words.length; i += 3) {
+    const chunk = words.slice(i, i + 3);
+    const s0 = chunk[0].s;
+    const e0 = chunk[chunk.length - 1].e + 0.14;
+    const row = document.createElement("div");
+    row.className = "sub-row";
+    const wels = chunk.map((w) => {
+      const sp = document.createElement("span");
+      sp.className = "sub-w";
+      sp.textContent = w.w;
+      sp.style.backgroundColor = idleBg;
+      sp.style.color = idleFg;
+      row.appendChild(sp);
+      return { el: sp, s: w.s, e: w.e };
+    });
+    subZone.appendChild(row);
+    tl.fromTo(row, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.08 }, s0);
+    tl.to(row, { opacity: 0, duration: 0.08 }, Math.max(s0 + 0.12, e0));
+    wels.forEach((wo) => {
+      tl.to(wo.el, { backgroundColor: highlightBg, color: highlightFg, scale: 1.07, duration: 0.05 }, wo.s);
+      tl.to(wo.el, { backgroundColor: idleBg, color: idleFg, scale: 1.0, duration: 0.05 }, wo.e);
+    });
+  }
+}
+
+    (function () {
+      const WORDS = [{"w": "Kal", "s": 0.0, "e": 0.14}, {"w": "Panchayat S5", "s": 0.66, "e": 0.88}, {"w": "dekhte time", "s": 0.88, "e": 1.06}, {"w": "10 fake", "s": 1.46, "e": 1.64}, {"w": "Telegram", "s": 2.06, "e": 2.48}, {"w": "links", "s": 2.48, "e": 2.98}, {"w": "aur", "s": 3.24, "e": 3.38}, {"w": "popups", "s": 3.72, "e": 3.98}, {"w": "ne dimaag", "s": 3.98, "e": 4.12}, {"w": "kharab", "s": 4.6, "e": 4.78}, {"w": "kiya?", "s": 4.88, "e": 5.08}, {"w": "Bas", "s": 5.78, "e": 6.06}, {"w": "1 sec!", "s": 6.34, "e": 6.68}, {"w": "Ye Lumeo", "s": 7.16, "e": 7.54}, {"w": "app", "s": 7.74, "e": 8.02}, {"w": "kholo—", "s": 8.02, "e": 8.56}, {"w": "search", "s": 8.86, "e": 9.06}, {"w": "kiya,", "s": 9.3, "e": 9.9}, {"w": "poora", "s": 9.9, "e": 10.34}, {"w": "season", "s": 10.68, "e": 10.9}, {"w": "HD ready!", "s": 11.0, "e": 11.28}, {"w": "No", "s": 11.28, "e": 11.82}, {"w": "login,", "s": 12.06, "e": 12.38}, {"w": "zero", "s": 12.6, "e": 13.06}, {"w": "ads.", "s": 13.06, "e": 13.3}, {"w": "Comment", "s": 13.54, "e": 14.34}, {"w": "LINK", "s": 14.54, "e": 15.12}, {"w": "for", "s": 15.12, "e": 15.28}, {"w": "app!", "s": 15.66, "e": 15.84}];
+      const tl = gsap.timeline({ paused: true });
+
+      // Beat 1: Scam cards shaking
+      tl.fromTo("#tg1", { y: -40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "back.out(1.4)" }, 0.15);
+      tl.fromTo("#tg2", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "back.out(1.4)" }, 1.15);
+      tl.fromTo("#tg-alert", { scale: 0.75, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.3, ease: "back.out(1.7)" }, 2.15);
+      tl.to("#tg-alert", { x: -12, duration: 0.06, repeat: 9, yoyo: true }, 2.55);
+
+      // Beat 2 Trigger: Flash crack shards then shatter offscreen revealing real app
+      tl.set(["#s1", "#s2", "#s3", "#s4"], { opacity: 0.96 }, 4.60);
+      tl.set("#scam-stage", { opacity: 0 }, 4.68);
+      tl.to("#s1", { x: -720, y: -620, rotation: -24, opacity: 0, duration: 0.52, ease: "power3.out" }, 4.68);
+      tl.to("#s2", { x: 740, y: -560, rotation: 26, opacity: 0, duration: 0.52, ease: "power3.out" }, 4.68);
+      tl.to("#s3", { x: -680, y: 680, rotation: -22, opacity: 0, duration: 0.52, ease: "power3.out" }, 4.68);
+      tl.to("#s4", { x: 720, y: 640, rotation: 20, opacity: 0, duration: 0.52, ease: "power3.out" }, 4.68);
+
+      tl.fromTo("#r1-badge", { y: -20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35 }, 4.82);
+      tl.fromTo("#r1-vid-card", { scale: 0.88, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.45, ease: "back.out(1.3)" }, 4.88);
+      tl.fromTo("#r1-p1", { y: 90, rotationZ: -5, opacity: 0 }, { y: 0, rotationZ: -3, opacity: 1, duration: 0.45, ease: "back.out(1.4)" }, 5.15);
+      tl.fromTo("#r1-p2", { y: 90, rotationZ: 5, opacity: 0 }, { y: 0, rotationZ: 3, opacity: 1, duration: 0.45, ease: "back.out(1.4)" }, 5.32);
+
+      // Beat 3 Finale DM CTA
+      tl.fromTo("#cta-stage", { opacity: 0 }, { opacity: 1, duration: 0.25, immediateRender: false }, 13.35);
+      tl.fromTo("#r1-dm", { y: -50, opacity: 0 }, { y: 0, opacity: 1, duration: 0.42, ease: "back.out(1.5)", immediateRender: false }, 13.45);
+      tl.fromTo("#r1-cta-t", { scale: 0.86, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.40, ease: "back.out(1.4)", immediateRender: false }, 13.68);
+      tl.fromTo("#r1-cta-b", { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.36, ease: "back.out(1.6)", immediateRender: false }, 14.0);
+
+      buildKineticCaptions(tl, WORDS, "#34D399", "#052016", "rgba(0,0,0,0.68)", "#FFFFFF");
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    })();
+  </script>
+</body>
+</html>

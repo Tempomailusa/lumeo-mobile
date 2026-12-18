@@ -63,18 +63,41 @@ class ProviderManager {
   }
 
   private withJarCookies(author: string, streams: Stream[]): Stream[] {
-    return streams.map(stream => {
-      const headers =
-        stream.headers && typeof stream.headers === 'object' ? stream.headers : {};
-      if (
-        !/^https?:/i.test(stream.link ?? '') ||
-        Object.keys(headers).some(k => k.toLowerCase() === 'cookie')
-      ) {
-        return stream;
-      }
-      const cookie = getJarCookieHeader(author, stream.link);
-      return cookie ? {...stream, headers: {...headers, Cookie: cookie}} : stream;
-    });
+    return streams
+      .filter(stream =>
+        Boolean(stream?.link && /^(https?:\/\/|file:\/\/|content:\/\/|\/)/i.test(stream.link.trim())),
+      )
+      .map(stream => {
+        const headers =
+          stream.headers && typeof stream.headers === 'object' ? stream.headers : {};
+        if (
+          !/^https?:/i.test(stream.link ?? '') ||
+          Object.keys(headers).some(k => k.toLowerCase() === 'cookie')
+        ) {
+          return stream;
+        }
+        const cookie = getJarCookieHeader(author, stream.link);
+        return cookie ? {...stream, headers: {...headers, Cookie: cookie}} : stream;
+      });
+  }
+
+  private orderStreams(streams: Stream[], isDownload?: boolean): Stream[] {
+    if (isDownload || streams.length <= 1) return streams;
+    const isDownloadOnly = (s: Stream) => {
+      const name = (s.server || '').toLowerCase();
+      return (
+        name.includes('google cdn') ||
+        name.includes('download only') ||
+        name.includes('gdrive')
+      );
+    };
+    const playable: Stream[] = [];
+    const downloadOnly: Stream[] = [];
+    for (const s of streams) {
+      if (isDownloadOnly(s)) downloadOnly.push(s);
+      else playable.push(s);
+    }
+    return playable.length > 0 ? [...playable, ...downloadOnly] : streams;
   }
 
   async getCatalog(providerValue: string, signal?: AbortSignal): Promise<{
@@ -285,7 +308,9 @@ class ProviderManager {
         params.signal,
         'high',
       );
-      const list = Array.isArray(res) ? this.withJarCookies(author, res) : [];
+      const list = Array.isArray(res)
+        ? this.orderStreams(this.withJarCookies(author, res), params.isDownload)
+        : [];
       if (list.length > 0) {
         this.streamCache.set(cacheKey, {streams: list, ts: Date.now()});
       }
@@ -321,7 +346,9 @@ class ProviderManager {
           undefined,
           'normal',
         );
-        const list = Array.isArray(res) ? this.withJarCookies(author, res) : [];
+        const list = Array.isArray(res)
+          ? this.orderStreams(this.withJarCookies(author, res), false)
+          : [];
         if (list.length > 0) {
           this.streamCache.set(cacheKey, {streams: list, ts: Date.now()});
         }

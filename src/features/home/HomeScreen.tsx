@@ -693,7 +693,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     if (moodMatches.length > 0) {
       out.push({
         kind: 'mood',
-        key: `mood_${chip}`,
+        key: `mood_${activeProviderValue}_${chip}`,
         title: `${homeChipLabel(chip)}`,
         items: moodMatches,
       });
@@ -705,7 +705,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       if (posts.length > 0) {
         out.push({
           kind: 'catalog',
-          key: `cat_${cat.filter}`,
+          key: `cat_${activeProviderValue}_${cat.filter}`,
           title: cat.title,
           filter: cat.filter,
           posts,
@@ -755,6 +755,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     rows,
     smartPicks,
     activeProvider,
+    activeProviderValue,
     top10Movies.length,
     chip,
     animeTrending.length,
@@ -922,6 +923,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
             {/* 3D Layered Hero Deck (auto-renders shimmer skeleton while empty) */}
             <HeroDeck
+              key={`hero_${activeProviderValue}`}
               items={localizedHeroItems}
               loading={loadingRows}
               onActiveChange={handleActiveHeroChange}
@@ -1066,6 +1068,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     ),
       [
       activeProvider,
+      activeProviderValue,
       activeProfile.name,
       chip,
       dismissHoldPreview,
@@ -1106,6 +1109,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         data={homeSections}
         keyExtractor={item => item.key}
         getItemType={item => item.kind}
+        extraData={`${activeProviderValue}_${chip}_${Object.keys(rows).length}_${heroItems.length}_${loadingRows}`}
+        removeClippedSubviews={false}
         drawDistance={420}
         maxItemsInRecyclePool={8}
         overScrollMode="never"
@@ -1141,6 +1146,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   </Text>
                 </View>
                 <FlatList
+                  key={`rail_${sec.key}`}
                   horizontal
                   data={sec.items}
                   keyExtractor={m => `${sec.key}_${m.id}`}
@@ -1148,9 +1154,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   showsHorizontalScrollIndicator={false}
                   overScrollMode="never"
                   decelerationRate="fast"
-                  initialNumToRender={4}
-                  maxToRenderPerBatch={4}
-                  windowSize={3}
+                  removeClippedSubviews={false}
+                  initialNumToRender={6}
+                  maxToRenderPerBatch={6}
+                  windowSize={5}
                   style={{marginHorizontal: -18}}
                   contentContainerStyle={{paddingHorizontal: 18, gap: 13}}
                   renderItem={({item: m}) => (
@@ -1206,16 +1213,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </View>
 
                 <FlatList
+                  key={`rail_${sec.key}`}
                   horizontal
                   data={sec.posts}
-                  keyExtractor={(p, idx) => `${p.link}_${idx}`}
+                  keyExtractor={(p, idx) => `${sec.key}_${p.link}_${idx}`}
                   getItemLayout={posterItemLayout}
                   showsHorizontalScrollIndicator={false}
                   overScrollMode="never"
                   decelerationRate="fast"
-                  initialNumToRender={4}
-                  maxToRenderPerBatch={4}
-                  windowSize={3}
+                  removeClippedSubviews={false}
+                  initialNumToRender={6}
+                  maxToRenderPerBatch={6}
+                  windowSize={5}
                   style={{marginHorizontal: -18}}
                   contentContainerStyle={{paddingHorizontal: 18, gap: 13}}
                   ListFooterComponent={
@@ -1401,6 +1410,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       </Text>
                     </View>
                     <FlatList
+                      key={`rail_${sec.key}`}
                       horizontal
                       data={sec.picks}
                       keyExtractor={p => `smart_${p.id}`}
@@ -1408,9 +1418,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       showsHorizontalScrollIndicator={false}
                       overScrollMode="never"
                       decelerationRate="fast"
-                      initialNumToRender={4}
-                      maxToRenderPerBatch={4}
-                      windowSize={3}
+                      removeClippedSubviews={false}
+                      initialNumToRender={6}
+                      maxToRenderPerBatch={6}
+                      windowSize={5}
                       style={{marginHorizontal: -18}}
                       contentContainerStyle={{paddingHorizontal: 18, gap: 13}}
                       renderItem={({item: pick}) => (
@@ -1477,6 +1488,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   </Pressable>
                 </View>
                 <FlatList
+                  key={`rail_${sec.key}`}
                   horizontal
                   data={top10Movies}
                   keyExtractor={item => item.id}
@@ -1484,9 +1496,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   showsHorizontalScrollIndicator={false}
                   overScrollMode="never"
                   decelerationRate="fast"
-                  initialNumToRender={4}
-                  maxToRenderPerBatch={4}
-                  windowSize={3}
+                  removeClippedSubviews={false}
+                  initialNumToRender={6}
+                  maxToRenderPerBatch={6}
+                  windowSize={5}
                   style={{marginHorizontal: -18}}
                   contentContainerStyle={{paddingHorizontal: 18, gap: 10}}
                   ListFooterComponent={
@@ -1596,6 +1609,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   </Pressable>
                 </View>
                 <FlatList
+                  key={`rail_${sec.key}`}
                   horizontal
                   data={animeTrending}
                   keyExtractor={a => a.id}
@@ -1603,9 +1617,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   showsHorizontalScrollIndicator={false}
                   overScrollMode="never"
                   decelerationRate="fast"
-                  initialNumToRender={4}
-                  maxToRenderPerBatch={4}
-                  windowSize={3}
+                  removeClippedSubviews={false}
+                  initialNumToRender={6}
+                  maxToRenderPerBatch={6}
+                  windowSize={5}
                   style={{marginHorizontal: -18}}
                   contentContainerStyle={{paddingHorizontal: 18, gap: 13}}
                   ListFooterComponent={
@@ -1688,6 +1703,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </Pressable>
               </View>
               <FlatList
+                key={`rail_${sec.key}`}
                 horizontal
                 data={sec.items}
                 keyExtractor={item => item.link}
@@ -1695,9 +1711,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 showsHorizontalScrollIndicator={false}
                 overScrollMode="never"
                 decelerationRate="fast"
-                initialNumToRender={4}
-                maxToRenderPerBatch={4}
-                windowSize={3}
+                removeClippedSubviews={false}
+                initialNumToRender={6}
+                maxToRenderPerBatch={6}
+                windowSize={5}
                 style={{marginHorizontal: -18}}
                 contentContainerStyle={{paddingHorizontal: 18, gap: 13}}
                 ListFooterComponent={

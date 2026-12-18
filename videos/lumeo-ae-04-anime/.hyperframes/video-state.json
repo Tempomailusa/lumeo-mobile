@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "historyId": "90d12032-7f48-4c86-bbb8-6804df168def",
+  "currentRevision": null,
+  "pendingChanges": false,
+  "files": {
+    "assets/fonts/InstrumentItalic.woff2": {
+      "hash": "5a51946dfffa82972bc98745359c46761515641fda557c25116459a9f83da4a7",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\90d12032-7f48-4c86-bbb8-6804df168def\\blobs\\5a\\5a51946dfffa82972bc98745359c46761515641fda557c25116459a9f83da4a7"
+    },
+    "assets/fonts/PlusJakarta800.woff2": {
+      "hash": "5f301a8ef9c266c8b596e6793d3cc826daeff9849c5af035f5386439137955ad",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\90d12032-7f48-4c86-bbb8-6804df168def\\blobs\\5f\\5f301a8ef9c266c8b596e6793d3cc826daeff9849c5af035f5386439137955ad"
+    },
+    "assets/fonts/RobotoBlack.ttf": {
+      "hash": "354fb9e77252254f3b3b6224cf9a131ac8ed798e13015176125a2c697a19f801",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\90d12032-7f48-4c86-bbb8-6804df168def\\blobs\\35\\354fb9e77252254f3b3b6224cf9a131ac8ed798e13015176125a2c697a19f801"
+    },
+    "assets/images/phone_discover.png": {
+      "hash": "a735d89a05534e96f9e47238e39964f979c4f50901f94c2aa21d0d0ac09d7539",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\90d12032-7f48-4c86-bbb8-6804df168def\\blobs\\a7\\a735d89a05534e96f9e47238e39964f979c4f50901f94c2aa21d0d0ac09d7539"
+    },
+    "assets/images/phone_settings.png": {
+      "hash": "65dd6aa0033645b8b40a539747aafa444125148f3dcb7d61f0d7a6b5f6e985a1",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\90d12032-7f48-4c86-bbb8-6804df168def\\blobs\\65\\65dd6aa0033645b8b40a539747aafa444125148f3dcb7d61f0d7a6b5f6e985a1"
+    },
+    "hyperframes.json": {
+      "hash": "61153c6f06150f46572f78833e12ee65d1a5fb9845f08106689404581df8aa02",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\90d12032-7f48-4c86-bbb8-6804df168def\\blobs\\61\\61153c6f06150f46572f78833e12ee65d1a5fb9845f08106689404581df8aa02"
+    },
+    "index.html": {
+      "hash": "1a24daf09bc345621a95a9ee56daa5a735e23f0298f8927cd2d63fd1f2670e93",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\90d12032-7f48-4c86-bbb8-6804df168def\\blobs\\1a\\1a24daf09bc345621a95a9ee56daa5a735e23f0298f8927cd2d63fd1f2670e93"
+    },
+    "package.json": {
+      "hash": "fc9777a0a3187a4511141c55db03545617f25c87f1b6198db4e47f6129403479",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\90d12032-7f48-4c86-bbb8-6804df168def\\blobs\\fc\\fc9777a0a3187a4511141c55db03545617f25c87f1b6198db4e47f6129403479"
+    },
+    "assets/audio/master.wav": {
+      "hash": "b8f49ff4f721db9b608e4534280eecd95638259ae433a3653c2dd9935e78933d",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\90d12032-7f48-4c86-bbb8-6804df168def\\blobs\\b8\\b8f49ff4f721db9b608e4534280eecd95638259ae433a3653c2dd9935e78933d"
+    },
+    "assets/clips/sololeveling.mp4": {
+      "hash": "41a033fca42151541b183e086d4bdd418fbc6fa23756fd1cf3496b98c42e55a9",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\90d12032-7f48-4c86-bbb8-6804df168def\\blobs\\41\\41a033fca42151541b183e086d4bdd418fbc6fa23756fd1cf3496b98c42e55a9"
+    }
+  },
+  "revisions": {},
+  "checks": {
+    "latest": null,
+    "revisions": {},
+    "unversioned": []
+  },
+  "snapshots": {
+    "latest": null,
+    "revisions": {},
+    "unversioned": []
+  },
+  "renders": {
+    "latest": {
+      "id": "420f98f4-28e4-4d84-a734-5fc3d038b599",
+      "completedAt": 1796027451408,
+      "output": "C:\\Users\\91958\\Downloads\\Lumeo-PlayStore-Assets\\Lumeo-AE-Reel-04-AnimeAMV-SoloLeveling.mp4",
+      "status": "completed",
+      "revision": null
+    },
+    "retainedRevisions": []
+  },
+  "pendingArtifactCleanup": []
+}

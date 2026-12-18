@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1080, height=1920" />
+  <title>lumeo-new-04-tv-cast-cinema</title>
+  <style>
+    
+@font-face {
+  font-family: 'Jakarta';
+  src: url('assets/fonts/PlusJakarta800.woff2') format('woff2');
+  font-weight: 800;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'InstrumentSerif';
+  src: url('assets/fonts/InstrumentItalic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+}
+@font-face {
+  font-family: 'RobotoBlack';
+  src: url('assets/fonts/RobotoBlack.ttf') format('truetype');
+  font-weight: 900;
+  font-style: normal;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Jakarta', 'RobotoBlack', sans-serif; }
+#root { position: relative; width: 100%; height: 100%; overflow: hidden; perspective: 1400px; }
+
+    body, #root { background: radial-gradient(circle at 50% 35%, #241908 0%, #070608 75%); color: #FFFFFF; }
+    #tkt-stage {
+      position: absolute; inset: 0; z-index: 25;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 180px 80px 360px 80px; gap: 24px;
+    }
+    .ticket-box {
+      width: 780px; padding: 38px 42px; border-radius: 28px;
+      background: linear-gradient(135deg, #272016, #14110D);
+      border: 2.5px dashed #F59E0B; text-align: center;
+      box-shadow: 0 32px 80px rgba(0,0,0,0.75);
+    }
+    .tkt-price { font-size: 92px; color: #FBBF24; letter-spacing: -0.03em; }
+    .tkt-sub { font-size: 32px; color: rgba(255,255,255,0.75); margin-top: 8px; }
+
+    #tv-stage {
+      position: absolute; inset: 0; z-index: 15; opacity: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+      padding: 175px 60px 350px 60px; gap: 28px;
+    }
+    .tv-glow {
+      position: absolute; top: 200px; left: 80px; right: 80px; height: 520px;
+      background: radial-gradient(circle, rgba(245,158,11,0.34), transparent 70%);
+      z-index: 1; pointer-events: none;
+    }
+    .tv-bezel {
+      width: 930px; height: 524px; border-radius: 26px; overflow: hidden;
+      border: 6px solid #27272A; background: #000; position: relative; z-index: 5;
+      box-shadow: 0 40px 100px rgba(0,0,0,0.85), 0 0 80px rgba(245,158,11,0.22);
+    }
+    .tv-bezel video { width: 100%; height: 100%; object-fit: cover; }
+    .tv-chip {
+      position: absolute; top: 18px; right: 20px; padding: 8px 18px; border-radius: 10px;
+      background: rgba(0,0,0,0.75); border: 1px solid #FBBF24; color: #FBBF24; font-size: 21px;
+    }
+    .bottom-cast-row {
+      display: flex; align-items: center; justify-content: center; gap: 36px; z-index: 6; margin-top: 10px;
+    }
+    .ctrl-phone {
+      width: 280px; height: 560px; border-radius: 36px; overflow: hidden;
+      border: 3px solid rgba(251,191,36,0.5); box-shadow: 0 30px 70px rgba(0,0,0,0.8);
+    }
+    .ctrl-phone img { width: 100%; height: 100%; object-fit: cover; }
+    .cast-specs {
+      width: 440px; padding: 28px; border-radius: 26px;
+      background: rgba(255,255,255,0.06); border: 1.5px solid rgba(251,191,36,0.35);
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    .viz-row { display: flex; align-items: flex-end; gap: 8px; height: 48px; }
+    .vbar { width: 14px; height: 46px; border-radius: 6px; background: #FBBF24; transform-origin: bottom; }
+
+    #tv-cta {
+      position: absolute; inset: 0; z-index: 35; opacity: 0;
+      background: radial-gradient(circle at 50% 45%, rgba(36,24,8,0.94), #070608);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 160px 80px 360px 80px; gap: 24px; text-align: center;
+    }
+    .tv-h1 { font-size: 82px; line-height: 1.02; }
+    .tv-serif { font-family: 'InstrumentSerif', serif; font-style: italic; font-weight: 400; font-size: 98px; color: #FBBF24; display: block; }
+    .tv-btn { padding: 22px 54px; border-radius: 999px; background: #FBBF24; color: #181002; font-size: 36px; }
+
+    .sub-zone {
+      position: absolute; bottom: 245px; left: 70px; right: 115px; height: 110px;
+      display: flex; justify-content: center; align-items: center; z-index: 90; pointer-events: none;
+    }
+    .sub-row { position: absolute; display: flex; justify-content: center; align-items: center; gap: 12px; flex-wrap: wrap; opacity: 0; }
+    .sub-w { font-size: 42px; padding: 5px 14px; border-radius: 12px; }
+  </style>
+</head>
+<body>
+  <div id="root" data-composition-id="main" data-start="0" data-duration="15.0" data-width="1080" data-height="1920" data-fps="30">
+    <div id="tkt-stage">
+      <div class="ticket-box" id="tbox">
+        <div style="font-size:26px;color:#A1A1AA;letter-spacing:0.1em;margin-bottom:10px;">MULTIPLEX WEEKEND</div>
+        <div class="tkt-price">₹500+</div>
+        <div class="tkt-sub">Ticket + Travel + Popcorn = ₹1,000+</div>
+      </div>
+    </div>
+
+    <div id="tv-stage">
+      <div class="tv-glow" data-layout-allow-overflow></div>
+      <div class="tv-bezel" id="tvbezel">
+        <video id="bg-video" src="assets/clips/mirzapur_movie_land.mp4" data-start="0" data-duration="15.0" muted playsinline></video>
+        <div class="tv-chip">SMART TV CAST · 4K HDR</div>
+      </div>
+      <div class="bottom-cast-row">
+        <div class="ctrl-phone" id="cphone"><img src="assets/images/phone_discover.png" alt="Lumeo Cast" /></div>
+        <div class="cast-specs" id="cspecs">
+          <div style="font-size:28px;color:#FBBF24;">MIRZAPUR THE MOVIE</div>
+          <div style="font-size:23px;color:rgba(255,255,255,0.82);line-height:1.35;">1-Tap Smart TV Cast &amp; Offline Pocket Save</div>
+          <div class="viz-row">
+            <div class="vbar" id="vb1"></div><div class="vbar" id="vb2"></div><div class="vbar" id="vb3"></div>
+            <div class="vbar" id="vb4"></div><div class="vbar" id="vb5"></div><div class="vbar" id="vb6"></div>
+            <div class="vbar" id="vb7"></div><div class="vbar" id="vb8"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="tv-cta">
+      <div class="tv-h1" id="tv-t">HOME CINEMA<span class="tv-serif">Comment "TV"</span></div>
+      <div class="tv-btn" id="tv-b">CAST 4K + OFFLINE LINK</div>
+    </div>
+
+    <div class="sub-zone" id="sub-zone"></div>
+    <audio id="master-audio" src="assets/audio/master.wav" data-start="0" data-duration="15.0"></audio>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+  <script>
+    
+function buildKineticCaptions(tl, words, highlightBg, highlightFg, idleBg, idleFg, zoneId) {
+  const subZone = document.getElementById(zoneId || "sub-zone");
+  for (let i = 0; i < words.length; i += 3) {
+    const chunk = words.slice(i, i + 3);
+    const s0 = chunk[0].s;
+    const e0 = chunk[chunk.length - 1].e + 0.14;
+    const row = document.createElement("div");
+    row.className = "sub-row";
+    const wels = chunk.map((w) => {
+      const sp = document.createElement("span");
+      sp.className = "sub-w";
+      sp.textContent = w.w;
+      sp.style.backgroundColor = idleBg;
+      sp.style.color = idleFg;
+      row.appendChild(sp);
+      return { el: sp, s: w.s, e: w.e };
+    });
+    subZone.appendChild(row);
+    tl.fromTo(row, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.08 }, s0);
+    tl.to(row, { opacity: 0, duration: 0.08 }, Math.max(s0 + 0.12, e0));
+    wels.forEach((wo) => {
+      tl.to(wo.el, { backgroundColor: highlightBg, color: highlightFg, scale: 1.07, duration: 0.05 }, wo.s);
+      tl.to(wo.el, { backgroundColor: idleBg, color: idleFg, scale: 1.0, duration: 0.05 }, wo.e);
+    });
+  }
+}
+
+    (function () {
+      const WORDS = [{"w": "Dost", "s": 0.0, "e": 0.26}, {"w": "₹500", "s": 0.72, "e": 0.86}, {"w": "ticket", "s": 1.12, "e": 1.26}, {"w": "leke", "s": 1.5, "e": 1.78}, {"w": "theatre", "s": 2.14, "e": 2.28}, {"w": "jaa rahe...", "s": 2.54, "e": 2.8}, {"w": "Aur", "s": 3.04, "e": 3.22}, {"w": "maine", "s": 3.44, "e": 3.62}, {"w": "ghar ke", "s": 4.2, "e": 4.34}, {"w": "Smart TV", "s": 4.74, "e": 4.88}, {"w": "pe", "s": 5.28, "e": 5.6}, {"w": "Mirzapur", "s": 6.18, "e": 6.44}, {"w": "Movie", "s": 6.72, "e": 6.9}, {"w": "4K me", "s": 7.0, "e": 7.32}, {"w": "CAST", "s": 7.42, "e": 7.56}, {"w": "kar li!", "s": 8.54, "e": 8.74}, {"w": "1 tap", "s": 8.84, "e": 9.1}, {"w": "TV cast", "s": 9.2, "e": 9.36}, {"w": "ya", "s": 9.82, "e": 10.24}, {"w": "offline", "s": 10.48, "e": 10.66}, {"w": "save.", "s": 11.24, "e": 11.38}, {"w": "Comment", "s": 12.04, "e": 12.4}, {"w": "TV!", "s": 12.58, "e": 12.72}];
+      const tl = gsap.timeline({ paused: true });
+
+      tl.fromTo("#tbox", { scale: 0.85, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.42, ease: "back.out(1.4)" }, 0.12);
+      tl.to("#tkt-stage", { scale: 0.86, opacity: 0, duration: 0.28 }, 4.05);
+
+      tl.fromTo("#tv-stage", { opacity: 0 }, { opacity: 1, duration: 0.28, immediateRender: false }, 4.18);
+      tl.fromTo("#tvbezel", { y: -40, scale: 0.92, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: 0.46, ease: "back.out(1.3)", immediateRender: false }, 4.22);
+      tl.fromTo("#cphone", { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.42, ease: "back.out(1.4)", immediateRender: false }, 4.55);
+      tl.fromTo("#cspecs", { x: 40, opacity: 0 }, { x: 0, opacity: 1, duration: 0.42, ease: "power3.out", immediateRender: false }, 4.70);
+
+      for (let i = 1; i <= 8; i++) {
+        tl.fromTo("#vb" + i, { scaleY: 0.25 }, { scaleY: 0.4 + (i % 3) * 0.28, duration: 0.24 + (i % 4) * 0.06, repeat: 28, yoyo: true, ease: "sine.inOut" }, 4.75 + i * 0.04);
+      }
+
+      tl.to("#tv-stage", { opacity: 0, duration: 0.24 }, 12.75);
+      tl.fromTo("#tv-cta", { opacity: 0 }, { opacity: 1, duration: 0.25, immediateRender: false }, 12.88);
+      tl.fromTo("#tv-t", { scale: 0.86, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.36, ease: "back.out(1.4)", immediateRender: false }, 12.96);
+      tl.fromTo("#tv-b", { y: 22, opacity: 0 }, { y: 0, opacity: 1, duration: 0.34, ease: "back.out(1.5)", immediateRender: false }, 13.18);
+
+      buildKineticCaptions(tl, WORDS, "#FBBF24", "#181002", "rgba(0,0,0,0.72)", "#FFFFFF");
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    })();
+  </script>
+</body>
+</html>

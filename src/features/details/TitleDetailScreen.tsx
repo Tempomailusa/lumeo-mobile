@@ -662,7 +662,10 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
         type: info?.type || 'movie',
         isDownload: true,
       });
-      const chosen = streams[0];
+      const downloadable = streams.filter(
+        s => s?.link && !s.drm && s.type !== 'torrent' && !/^magnet:/i.test(s.link),
+      );
+      const chosen = downloadable[0] || streams[0];
       if (!chosen?.link) {
         showToast('No downloadable stream available');
         return;
@@ -690,6 +693,7 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
         quality: chosen.quality || 'HD',
         kind: info?.type === 'series' ? 'series' : 'movie',
         headers: chosen.headers,
+        candidateStreams: downloadable.length > 0 ? downloadable : streams,
       });
       maybeShowDownloadInterstitial();
       showToast('Added to Downloads');

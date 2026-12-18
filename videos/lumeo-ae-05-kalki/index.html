@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1080, height=1920" />
+  <title>lumeo-ae-05-kalki</title>
+  <style>
+    @font-face {
+      font-family: 'Jakarta';
+      src: url('assets/fonts/PlusJakarta800.woff2') format('woff2');
+      font-weight: 800;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: 'InstrumentSerif';
+      src: url('assets/fonts/InstrumentItalic.woff2') format('woff2');
+      font-weight: 400;
+      font-style: italic;
+    }
+    @font-face {
+      font-family: 'Roboto';
+      src: url('assets/fonts/RobotoBlack.ttf') format('truetype');
+      font-weight: 900;
+      font-style: normal;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+      background: #050508;
+      color: #FFFFFF;
+      font-family: 'Jakarta', 'Roboto', sans-serif;
+    }
+    #root {
+      position: relative;
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+      background: #050508;
+      perspective: 1400px;
+    }
+
+    /* Full-bleed Cinema Video Backdrop */
+    #cinema-wrap {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      overflow: hidden;
+    }
+    #bg-video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    #scrim {
+      position: absolute;
+      inset: 0;
+      background: #050508;
+      opacity: 0.14;
+      z-index: 2;
+    }
+
+    /* Optical Halation Corner Glow & Anamorphic Vignette */
+    .vignette {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 44%, transparent 44%, rgba(0,0,0,0.74) 100%);
+      pointer-events: none;
+      z-index: 18;
+    }
+    #halation {
+      position: absolute;
+      top: -90px;
+      right: -110px;
+      width: 560px;
+      height: 560px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, #F59E0B 0%, transparent 65%);
+      opacity: 0.22;
+      pointer-events: none;
+      z-index: 19;
+    }
+
+    /* Anamorphic Cinema Bars */
+    .bar-top {
+      position: absolute; top: 0; left: 0; right: 0; height: 92px;
+      background: #050508; border-bottom: 2px solid #F59E0B; z-index: 22;
+    }
+    .bar-bot {
+      position: absolute; bottom: 0; left: 0; right: 0; height: 105px;
+      background: #050508; border-top: 2px solid #F59E0B; z-index: 22;
+    }
+
+    /* Impact Flash Overlay */
+    #impact-flash {
+      position: absolute; inset: 0; background: #FDE68A; opacity: 0; pointer-events: none; z-index: 80;
+    }
+
+    .stage {
+      position: absolute;
+      top: 230px;
+      left: 72px;
+      right: 120px;
+      height: 1020px;
+      z-index: 30;
+    }
+
+    .tag-chip {
+      display: inline-block;
+      padding: 8px 18px;
+      background: #F59E0B;
+      color: #09090B;
+      font-family: 'Jakarta', sans-serif;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      margin-bottom: 18px;
+    }
+
+    /* Chromatic RGB Split Title */
+    .rgb-wrap {
+      position: relative;
+      display: inline-block;
+    }
+    .rgb-layer {
+      font-family: 'Jakarta', 'Roboto', sans-serif;
+      font-weight: 800;
+      font-size: 74px;
+      line-height: 1.02;
+      letter-spacing: -0.015em;
+      text-transform: uppercase;
+      text-shadow: 0 12px 36px rgba(0,0,0,0.92);
+    }
+    .rgb-red { position: absolute; inset: 0; color: #FF2A5F; opacity: 0; }
+    .rgb-cyan { position: absolute; inset: 0; color: #00E5FF; opacity: 0; }
+    .serif-accent {
+      font-family: 'InstrumentSerif', serif;
+      font-style: italic;
+      font-weight: 400;
+      text-transform: none;
+      font-size: 84px;
+      color: #F59E0B;
+      display: block;
+    }
+
+    /* 3D Perspective Specular Phone Rig */
+    .phone-rig {
+      position: relative;
+      width: 380px;
+      height: 745px;
+      margin: 22px auto 0 auto;
+      border-radius: 50px;
+      padding: 10px;
+      background: linear-gradient(145deg, rgba(255,255,255,0.42), rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.22));
+      box-shadow: 0 42px 96px rgba(0,0,0,0.92), 0 0 70px rgba(255,255,255,0.12);
+      overflow: hidden;
+      opacity: 0;
+    }
+    .phone-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 40px;
+      overflow: hidden;
+    }
+    .phone-inner img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .tv-wide-box {
+      position: absolute;
+      top: 255px;
+      left: 0;
+      right: 0;
+      width: 100%;
+      height: 495px;
+      border-radius: 26px;
+      padding: 8px;
+      background: linear-gradient(145deg, #F59E0B, rgba(255,255,255,0.15));
+      box-shadow: 0 42px 90px rgba(0,0,0,0.9);
+      opacity: 0;
+      overflow: hidden;
+    }
+    .tv-wide-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 20px;
+    }
+    .glare {
+      position: absolute;
+      inset: -40%;
+      background: linear-gradient(115deg, transparent 42%, rgba(255,255,255,0.26) 50%, transparent 58%);
+      pointer-events: none;
+    }
+
+    .extra-pill {
+      margin-top: 26px;
+      display: inline-block;
+      padding: 14px 30px;
+      border-radius: 14px;
+      background: #F59E0B;
+      color: #09090B;
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+
+    /* Viral Kinetic Highlighter Captions (Zero Boxy Cards) */
+    .sub-zone {
+      position: absolute;
+      bottom: 360px;
+      left: 68px;
+      right: 118px;
+      height: 120px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 90;
+      pointer-events: none;
+    }
+    .sub-row {
+      position: absolute;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      opacity: 0;
+    }
+    .sub-w {
+      font-family: 'Jakarta', 'Roboto', sans-serif;
+      font-size: 44px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      padding: 4px 12px;
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.45);
+      color: #FFFFFF;
+      text-shadow: 0 6px 20px rgba(0,0,0,0.95);
+    }
+  </style>
+</head>
+<body>
+  <div id="root" data-composition-id="main" data-start="0" data-duration="17.85" data-width="1080" data-height="1920" data-fps="30">
+    <!-- Layer 1: Full-bleed Vertical Cinema Footage -->
+    <div id="cinema-wrap">
+      <video id="bg-video" src="assets/clips/kalki.mp4" data-start="0" data-duration="17.85" muted playsinline></video>
+    </div>
+    <div id="scrim"></div>
+    <div class="vignette"></div>
+    <div id="halation" data-layout-allow-overflow></div>
+    <div class="bar-top"></div>
+    <div class="bar-bot"></div>
+
+    <!-- Beat 1 Stage -->
+    <div class="stage" id="b1-stage">
+      <div class="tag-chip">OFFLINE PHONE + SMART TV</div>
+      <div>
+        <div class="rgb-wrap" id="b1-title">
+          <div class="rgb-layer rgb-red" id="b1-r">POCKET YA TV<span class="serif-accent">Har Screen Pe.</span></div>
+          <div class="rgb-layer rgb-cyan" id="b1-c">POCKET YA TV<span class="serif-accent">Har Screen Pe.</span></div>
+          <div class="rgb-layer">POCKET YA TV<span class="serif-accent">Har Screen Pe.</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Beat 2 3D Phone Stage -->
+    <div class="stage" id="b2-stage" style="opacity:0;text-align:center;">
+      <div class="rgb-wrap" id="b2-title">
+        <div class="rgb-layer" style="font-size:60px;">1-CLICK<span class="serif-accent" style="font-size:70px;">Save & Cast</span></div>
+      </div>
+      <div class="phone-rig" id="phone-rig">
+        <div class="phone-inner">
+          <img src="assets/images/downloads_tab.png" id="ui-img-1" alt="App UI 1" />
+          
+          <div class="glare" id="glare"></div>
+        </div>
+      </div>
+      <div class="tv-wide-box" id="tv-box"><img src="assets/images/playing_landscape.png" alt="TV Screen" /></div>
+    </div>
+
+    <!-- Beat 3 Comment LINK Finale -->
+    <div class="stage" id="b3-stage" style="opacity:0;padding-top:110px;text-align:center;">
+      <div class="rgb-wrap" id="b3-title">
+        <div class="rgb-layer rgb-red" id="b3-r" style="font-size:80px;">SAVE REEL &<span class="serif-accent" style="font-size:90px;">Comment "LINK"</span></div>
+        <div class="rgb-layer rgb-cyan" id="b3-c" style="font-size:80px;">SAVE REEL &<span class="serif-accent" style="font-size:90px;">Comment "LINK"</span></div>
+        <div class="rgb-layer" style="font-size:80px;">SAVE REEL &<span class="serif-accent" style="font-size:90px;">Comment "LINK"</span></div>
+      </div>
+      <div><div class="extra-pill" id="b3-pill">OFFICIAL LUMEO APK IN DM</div></div>
+    </div>
+
+    <div id="impact-flash"></div>
+    <div class="sub-zone" id="sub-zone"></div>
+    <audio id="master-audio" src="assets/audio/master.wav" data-start="0" data-duration="17.85"></audio>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+  <script>
+    (function () {
+      const WORDS = [{"w": "Chahe", "s": 0.0, "e": 0.76}, {"w": "travel me", "s": 0.88, "e": 1.14}, {"w": "offline", "s": 1.14, "e": 1.48}, {"w": "movie", "s": 1.7, "e": 2.1}, {"w": "download", "s": 2.5, "e": 2.78}, {"w": "rakhni ho,", "s": 2.78, "e": 2.94}, {"w": "ya", "s": 3.52, "e": 3.76}, {"w": "ghar pe", "s": 4.1, "e": 4.44}, {"w": "Smart TV", "s": 4.44, "e": 4.78}, {"w": "screen pe", "s": 5.34, "e": 5.58}, {"w": "cinema—", "s": 5.96, "e": 6.24}, {"w": "maine", "s": 6.24, "e": 6.38}, {"w": "Lumeo", "s": 6.96, "e": 7.14}, {"w": "isi", "s": 7.64, "e": 7.8}, {"w": "liye", "s": 7.8, "e": 8.34}, {"w": "design", "s": 8.54, "e": 8.74}, {"w": "kiya hai!", "s": 9.08, "e": 9.36}, {"w": "Har", "s": 9.36, "e": 9.5}, {"w": "nayi", "s": 10.18, "e": 10.38}, {"w": "movie &", "s": 10.68, "e": 10.82}, {"w": "series", "s": 10.82, "e": 11.3}, {"w": "1 click", "s": 11.7, "e": 11.92}, {"w": "me!", "s": 12.02, "e": 12.66}, {"w": "Official", "s": 12.66, "e": 12.84}, {"w": "link", "s": 13.18, "e": 13.36}, {"w": "chahiye?", "s": 13.8, "e": 14.36}, {"w": "Reel", "s": 14.36, "e": 14.62}, {"w": "save", "s": 14.84, "e": 15.22}, {"w": "karo,", "s": 15.64, "e": 15.78}, {"w": "comment", "s": 15.76, "e": 16.16}, {"w": "LINK!", "s": 16.28, "e": 16.42}];
+      const tl = gsap.timeline({ paused: true });
+
+      // Ambient halation drift
+      tl.fromTo("#halation", { x: 0, y: 0 }, { x: -45, y: 35, duration: 3.5, yoyo: true, repeat: 5, ease: "sine.inOut" }, 0);
+
+      // Base full-bleed cinema zoom & velocity punches past any edge crop
+      tl.fromTo("#cinema-wrap", { scale: 1.24, rotationZ: -0.6 }, { scale: 1.32, rotationZ: 0.7, duration: 17.85, ease: "sine.inOut" }, 0);
+      [0.15, 6.2, 9.3, 12.55].forEach((tHit) => {
+        tl.fromTo("#impact-flash", { opacity: 0.72 }, { opacity: 0, duration: 0.24, ease: "power2.out", immediateRender: false }, tHit);
+      });
+
+      // Beat 1 Chromatic Title
+      tl.fromTo("#b1-stage", { opacity: 0 }, { opacity: 1, duration: 0.12 }, 0);
+      tl.fromTo("#b1-title", { scale: 1.22, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.36, ease: "expo.out" }, 0.15);
+      tl.fromTo("#b1-r", { x: -24, opacity: 0.75 }, { x: 0, opacity: 0, duration: 0.42, ease: "power3.out" }, 0.15);
+      tl.fromTo("#b1-c", { x: 24, opacity: 0.75 }, { x: 0, opacity: 0, duration: 0.42, ease: "power3.out" }, 0.15);
+      tl.to("#b1-stage", { opacity: 0, scale: 1.08, duration: 0.16 }, 6.04);
+
+      // Darken scrim smoothly for 3D Phone UI readability
+      tl.to("#scrim", { opacity: 0.62, duration: 0.28 }, 6.1000000000000005);
+      tl.to("#scrim", { opacity: 0.34, duration: 0.28 }, 12.450000000000001);
+
+      // Beat 2 3D Floating Device Rig + Specular Glare Sweep
+      tl.fromTo("#b2-stage", { opacity: 0 }, { opacity: 1, duration: 0.20, immediateRender: false }, 6.2);
+      tl.fromTo("#phone-rig", { y: 150, rotationY: -22, scale: 0.78, opacity: 0 }, { y: 0, rotationY: -9, scale: 1.0, opacity: 1, duration: 0.55, ease: "back.out(1.4)", immediateRender: false }, 6.2);
+      tl.to("#phone-rig", { rotationY: 9, y: -12, duration: 5.75, ease: "sine.inOut" }, 6.76);
+      tl.fromTo("#glare", { xPercent: -120 }, { xPercent: 120, duration: 2.2, repeat: 2, ease: "none" }, 6.4);
+
+      tl.to('#phone-rig', { opacity: 0, scale: 0.75, duration: 0.25 }, 9.200000000000001); tl.fromTo('#tv-box', { opacity: 0, scale: 0.80, y: 60 }, { opacity: 1, scale: 1.0, y: 0, duration: 0.48, ease: 'back.out(1.4)', immediateRender: false }, 9.3);
+
+      tl.to("#b2-stage", { opacity: 0, scale: 1.08, duration: 0.16 }, 12.39);
+
+      // Beat 3 Finale CTA
+      tl.fromTo("#b3-stage", { opacity: 0 }, { opacity: 1, duration: 0.16, immediateRender: false }, 12.55);
+      tl.fromTo("#b3-title", { scale: 1.24, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.38, ease: "back.out(1.5)", immediateRender: false }, 12.55);
+      tl.fromTo("#b3-r", { x: -24, opacity: 0.75 }, { x: 0, opacity: 0, duration: 0.45, ease: "power3.out", immediateRender: false }, 12.55);
+      tl.fromTo("#b3-c", { x: 24, opacity: 0.75 }, { x: 0, opacity: 0, duration: 0.45, ease: "power3.out", immediateRender: false }, 12.55);
+      tl.fromTo("#b3-pill", { y: 28, opacity: 0 }, { y: 0, opacity: 1, duration: 0.38, ease: "back.out(1.6)", immediateRender: false }, 12.9);
+
+      // Kinetic Viral Highlighter Captions
+      const subZone = document.getElementById("sub-zone");
+      for (let i = 0; i < WORDS.length; i += 3) {
+        const chunk = WORDS.slice(i, i + 3);
+        const s0 = chunk[0].s;
+        const e0 = chunk[chunk.length - 1].e + 0.14;
+        const row = document.createElement("div");
+        row.className = "sub-row";
+        const wels = chunk.map((w) => {
+          const sp = document.createElement("span");
+          sp.className = "sub-w";
+          sp.textContent = w.w;
+          row.appendChild(sp);
+          return { el: sp, s: w.s, e: w.e };
+        });
+        subZone.appendChild(row);
+        tl.fromTo(row, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.08 }, s0);
+        tl.to(row, { opacity: 0, duration: 0.08 }, Math.max(s0 + 0.12, e0));
+        wels.forEach((wo) => {
+          tl.to(wo.el, { backgroundColor: "#F59E0B", color: "#09090B", scale: 1.08, duration: 0.05 }, wo.s);
+          tl.to(wo.el, { backgroundColor: "rgba(0,0,0,0.45)", color: "#FFFFFF", scale: 1.0, duration: 0.05 }, wo.e);
+        });
+      }
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    })();
+  </script>
+</body>
+</html>

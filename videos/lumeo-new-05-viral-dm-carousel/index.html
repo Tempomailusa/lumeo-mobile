@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1080, height=1920" />
+  <title>lumeo-new-05-viral-dm-carousel</title>
+  <style>
+    
+@font-face {
+  font-family: 'Jakarta';
+  src: url('assets/fonts/PlusJakarta800.woff2') format('woff2');
+  font-weight: 800;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'InstrumentSerif';
+  src: url('assets/fonts/InstrumentItalic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+}
+@font-face {
+  font-family: 'RobotoBlack';
+  src: url('assets/fonts/RobotoBlack.ttf') format('truetype');
+  font-weight: 900;
+  font-style: normal;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Jakarta', 'RobotoBlack', sans-serif; }
+#root { position: relative; width: 100%; height: 100%; overflow: hidden; perspective: 1400px; }
+
+    body, #root { background: #07050C; color: #FFFFFF; }
+    .orb-bg {
+      position: absolute; top: -120px; left: 160px; width: 760px; height: 760px; border-radius: 9999px;
+      background: radial-gradient(circle, rgba(168,85,247,0.34) 0%, rgba(251,113,133,0.16) 45%, transparent 72%);
+      z-index: 2; pointer-events: none;
+    }
+    #dm-chat {
+      position: absolute; inset: 0; z-index: 22;
+      display: flex; flex-direction: column; justify-content: center; gap: 22px;
+      padding: 170px 84px 360px 84px;
+    }
+    .chat-header {
+      font-size: 26px; color: #F472B6; letter-spacing: 0.08em; margin-bottom: 6px;
+    }
+    .bubble-in {
+      align-self: flex-start; max-width: 780px; padding: 24px 30px; border-radius: 26px 26px 26px 8px;
+      background: rgba(255,255,255,0.11); border: 1.5px solid rgba(255,255,255,0.16);
+      font-size: 32px; line-height: 1.32; color: #F8FAFC;
+    }
+    .bubble-out {
+      align-self: flex-end; max-width: 760px; padding: 24px 30px; border-radius: 26px 26px 8px 26px;
+      background: linear-gradient(135deg, #9333EA, #E11D48);
+      font-size: 32px; line-height: 1.32; color: #FFFFFF;
+      box-shadow: 0 20px 50px rgba(225,29,72,0.35);
+    }
+
+    #carousel-stage {
+      position: absolute; inset: 0; z-index: 16; opacity: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+      padding: 160px 60px 350px 60px; gap: 26px;
+    }
+    .prem-vid {
+      width: 890px; height: 500px; border-radius: 28px; overflow: hidden;
+      border: 2px solid rgba(244,114,182,0.5); box-shadow: 0 30px 75px rgba(0,0,0,0.8);
+      position: relative;
+    }
+    .prem-vid video { width: 100%; height: 100%; object-fit: cover; }
+    .prem-badge {
+      position: absolute; top: 18px; left: 18px; padding: 8px 18px; border-radius: 999px;
+      background: rgba(147,51,234,0.88); color: #FFF; font-size: 21px;
+    }
+    .fan-wrap {
+      position: relative; width: 880px; height: 610px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .fan-card {
+      position: absolute; width: 290px; height: 580px; border-radius: 34px; overflow: hidden;
+      border: 3px solid rgba(255,255,255,0.22); box-shadow: 0 32px 75px rgba(0,0,0,0.8);
+    }
+    .fan-card img { width: 100%; height: 100%; object-fit: cover; }
+
+    #dm-cta {
+      position: absolute; inset: 0; z-index: 35; opacity: 0;
+      background: radial-gradient(circle at 50% 45%, rgba(45,15,58,0.96), #07050C);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 160px 80px 360px 80px; gap: 24px; text-align: center;
+    }
+    .dm-h1 { font-size: 82px; line-height: 1.02; }
+    .dm-serif { font-family: 'InstrumentSerif', serif; font-style: italic; font-weight: 400; font-size: 98px; color: #FB7185; display: block; }
+    .dm-btn { padding: 22px 54px; border-radius: 999px; background: linear-gradient(90deg, #A855F7, #FB7185); color: #FFFFFF; font-size: 36px; }
+
+    .sub-zone {
+      position: absolute; bottom: 245px; left: 70px; right: 115px; height: 110px;
+      display: flex; justify-content: center; align-items: center; z-index: 90; pointer-events: none;
+    }
+    .sub-row { position: absolute; display: flex; justify-content: center; align-items: center; gap: 12px; flex-wrap: wrap; opacity: 0; }
+    .sub-w { font-size: 42px; padding: 5px 14px; border-radius: 12px; }
+  </style>
+</head>
+<body>
+  <div id="root" data-composition-id="main" data-start="0" data-duration="15.0" data-width="1080" data-height="1920" data-fps="30">
+    <div class="orb-bg" data-layout-allow-overflow></div>
+
+    <div id="dm-chat">
+      <div class="chat-header">UNREAD DMS · TODAY</div>
+      <div class="bubble-in" id="cb1">Bhai "O Saathi Re" aaj release hui hai, free kaha dekh raha tu?</div>
+      <div class="bubble-in" id="cb2">Har site pe bas broken links mil rahe!</div>
+      <div class="bubble-out" id="cb3">Play Store pe nahi milega... ye Secret App hai, 1 click me sab chalega</div>
+    </div>
+
+    <div id="carousel-stage">
+      <div class="prem-vid" id="pvid">
+        <video id="bg-video" src="assets/clips/o_saathi_re_land.mp4" data-start="0" data-duration="15.0" muted playsinline></video>
+        <div class="prem-badge">O SAATHI RE · PREMIERE HD</div>
+      </div>
+      <div class="fan-wrap">
+        <div class="fan-card" id="fc1"><img src="assets/images/phone_search.png" alt="Search" /></div>
+        <div class="fan-card" id="fc3"><img src="assets/images/downloads_tab.png" alt="Downloads" /></div>
+        <div class="fan-card" id="fc2" style="z-index:5;"><img src="assets/images/home_clean.png" alt="Home" /></div>
+      </div>
+    </div>
+
+    <div id="dm-cta">
+      <div class="dm-h1" id="dmt">SECRET APP<span class="dm-serif">Comment "DEKHO"</span></div>
+      <div class="dm-btn" id="dmb">DIRECT LINK IN DM NOW</div>
+    </div>
+
+    <div class="sub-zone" id="sub-zone"></div>
+    <audio id="master-audio" src="assets/audio/master.wav" data-start="0" data-duration="15.0"></audio>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+  <script>
+    
+function buildKineticCaptions(tl, words, highlightBg, highlightFg, idleBg, idleFg, zoneId) {
+  const subZone = document.getElementById(zoneId || "sub-zone");
+  for (let i = 0; i < words.length; i += 3) {
+    const chunk = words.slice(i, i + 3);
+    const s0 = chunk[0].s;
+    const e0 = chunk[chunk.length - 1].e + 0.14;
+    const row = document.createElement("div");
+    row.className = "sub-row";
+    const wels = chunk.map((w) => {
+      const sp = document.createElement("span");
+      sp.className = "sub-w";
+      sp.textContent = w.w;
+      sp.style.backgroundColor = idleBg;
+      sp.style.color = idleFg;
+      row.appendChild(sp);
+      return { el: sp, s: w.s, e: w.e };
+    });
+    subZone.appendChild(row);
+    tl.fromTo(row, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.08 }, s0);
+    tl.to(row, { opacity: 0, duration: 0.08 }, Math.max(s0 + 0.12, e0));
+    wels.forEach((wo) => {
+      tl.to(wo.el, { backgroundColor: highlightBg, color: highlightFg, scale: 1.07, duration: 0.05 }, wo.s);
+      tl.to(wo.el, { backgroundColor: idleBg, color: idleFg, scale: 1.0, duration: 0.05 }, wo.e);
+    });
+  }
+}
+
+    (function () {
+      const WORDS = [{"w": "Kal se", "s": 0.0, "e": 0.22}, {"w": "10 dost", "s": 0.56, "e": 0.72}, {"w": "DM me", "s": 1.02, "e": 1.36}, {"w": "pooch", "s": 1.66, "e": 1.8}, {"w": "rahe—", "s": 1.88, "e": 2.22}, {"w": "nayi", "s": 2.34, "e": 2.52}, {"w": "series", "s": 2.78, "e": 2.92}, {"w": "free", "s": 3.08, "e": 3.42}, {"w": "kaha", "s": 3.74, "e": 4.2}, {"w": "chal rahi?", "s": 4.52, "e": 4.7}, {"w": "Sach", "s": 4.74, "e": 4.88}, {"w": "bataun—", "s": 5.34, "e": 5.58}, {"w": "ye app", "s": 6.04, "e": 6.34}, {"w": "Play Store", "s": 6.72, "e": 6.92}, {"w": "pe nahi,", "s": 7.14, "e": 7.66}, {"w": "sirf", "s": 7.84, "e": 7.98}, {"w": "DIRECT", "s": 8.2, "e": 8.34}, {"w": "LINK", "s": 8.88, "e": 9.02}, {"w": "se milta!", "s": 9.4, "e": 9.54}, {"w": "All new", "s": 9.86, "e": 10.3}, {"w": "series", "s": 10.52, "e": 10.66}, {"w": "1 click", "s": 11.16, "e": 11.3}, {"w": "me!", "s": 11.34, "e": 11.64}, {"w": "Comment", "s": 11.72, "e": 12.04}, {"w": "DEKHO!", "s": 12.08, "e": 12.32}];
+      const tl = gsap.timeline({ paused: true });
+
+      tl.fromTo("#cb1", { y: 36, opacity: 0 }, { y: 0, opacity: 1, duration: 0.34, ease: "back.out(1.5)" }, 0.25);
+      tl.fromTo("#cb2", { y: 36, opacity: 0 }, { y: 0, opacity: 1, duration: 0.34, ease: "back.out(1.5)" }, 1.45);
+      tl.fromTo("#cb3", { y: 36, opacity: 0 }, { y: 0, opacity: 1, duration: 0.38, ease: "back.out(1.5)" }, 2.90);
+      tl.to("#dm-chat", { y: -90, opacity: 0, duration: 0.3, ease: "power2.in" }, 5.65);
+
+      tl.fromTo("#carousel-stage", { opacity: 0 }, { opacity: 1, duration: 0.25, immediateRender: false }, 5.78);
+      tl.fromTo("#pvid", { scale: 0.88, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.42, ease: "back.out(1.3)", immediateRender: false }, 5.82);
+      tl.fromTo("#fc2", { y: 80, scale: 0.82, opacity: 0 }, { y: 0, scale: 1.04, opacity: 1, duration: 0.45, ease: "back.out(1.4)", immediateRender: false }, 6.02);
+      tl.fromTo("#fc1", { x: 0, y: 80, opacity: 0 }, { x: -255, y: 20, rotationZ: -10, scale: 0.92, opacity: 1, duration: 0.48, ease: "back.out(1.4)", immediateRender: false }, 6.14);
+      tl.fromTo("#fc3", { x: 0, y: 80, opacity: 0 }, { x: 255, y: 20, rotationZ: 10, scale: 0.92, opacity: 1, duration: 0.48, ease: "back.out(1.4)", immediateRender: false }, 6.14);
+
+      tl.to("#carousel-stage", { opacity: 0, duration: 0.25 }, 12.60);
+      tl.fromTo("#dm-cta", { opacity: 0 }, { opacity: 1, duration: 0.25, immediateRender: false }, 12.75);
+      tl.fromTo("#dmt", { scale: 0.86, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.36, ease: "back.out(1.5)", immediateRender: false }, 12.82);
+      tl.fromTo("#dmb", { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.34, ease: "back.out(1.6)", immediateRender: false }, 13.06);
+
+      buildKineticCaptions(tl, WORDS, "#FB7185", "#FFFFFF", "rgba(15,10,24,0.78)", "#FFFFFF");
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    })();
+  </script>
+</body>
+</html>

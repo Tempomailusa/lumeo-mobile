@@ -680,13 +680,15 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                         </Text>
                       </View>
                       <FlatList
+                        key={`search_rail_${st.value}`}
                         horizontal
                         data={st.posts}
                         keyExtractor={(post, idx) => `${st.value}_${post.link}_${idx}`}
                         getItemLayout={(_, index) => ({length: 122, offset: 122 * index, index})}
-                        initialNumToRender={4}
-                        maxToRenderPerBatch={4}
-                        windowSize={3}
+                        removeClippedSubviews={false}
+                        initialNumToRender={6}
+                        maxToRenderPerBatch={6}
+                        windowSize={5}
                         showsHorizontalScrollIndicator={false}
                         style={{marginHorizontal: -18}}
                         contentContainerStyle={{paddingHorizontal: 18, gap: 10}}

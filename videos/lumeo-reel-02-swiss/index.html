@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1080, height=1920" />
+  <title>Lumeo Reel 02 — Swiss Grid 42+ Sources</title>
+  <style>
+    @font-face {
+      font-family: 'Inter';
+      src: url('assets/fonts/Inter-Bold-slnt=0.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: 'Roboto';
+      src: url('assets/fonts/Roboto-Black.ttf') format('truetype');
+      font-weight: 900;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: 'Roboto';
+      src: url('assets/fonts/Roboto-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+      background: #0C0E14;
+      color: #F8FAFC;
+      font-family: 'Inter', 'Roboto', sans-serif;
+    }
+    #root {
+      position: relative;
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+      background: #0C0E14;
+    }
+
+    /* Surgical Swiss Grid Layer */
+    .swiss-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(37, 99, 235, 0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(37, 99, 235, 0.14) 1px, transparent 1px);
+      background-size: 90px 90px;
+      z-index: 1;
+    }
+    .blueprint-rule {
+      position: absolute;
+      left: 76px;
+      right: 140px;
+      height: 2px;
+      background: rgba(59, 130, 246, 0.55);
+      transform-origin: left center;
+      z-index: 5;
+    }
+
+    /* Top Metadata Strip */
+    .top-bar {
+      position: absolute;
+      top: 160px;
+      left: 76px;
+      right: 145px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 40;
+      font-family: 'Roboto', sans-serif;
+      font-size: 28px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+    }
+    .top-tag {
+      padding: 8px 18px;
+      background: #2563EB;
+      color: #FFFFFF;
+      border-radius: 6px;
+    }
+
+    .clip.scene {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+    }
+    .scene-stage {
+      position: absolute;
+      top: 265px;
+      left: 76px;
+      right: 145px;
+      height: 920px;
+      opacity: 0;
+    }
+
+    /* Scene 1: Fake Spam Popups */
+    .spam-box {
+      padding: 28px 30px;
+      background: #161923;
+      border: 2px solid #EF4444;
+      border-radius: 8px;
+      margin-bottom: 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 20px 44px rgba(0,0,0,0.65);
+    }
+    .spam-txt {
+      font-family: 'Roboto', sans-serif;
+      font-weight: 900;
+      font-size: 32px;
+      color: #FCA5A5;
+    }
+    .spam-btn {
+      padding: 10px 20px;
+      background: #EF4444;
+      color: #FFFFFF;
+      font-weight: 900;
+      font-size: 28px;
+      border-radius: 4px;
+    }
+    .wipe-blade {
+      position: absolute;
+      left: -20px;
+      right: -20px;
+      top: 0;
+      height: 10px;
+      background: #3B82F6;
+      box-shadow: 0 0 36px #2563EB;
+      opacity: 0;
+      z-index: 30;
+    }
+
+    /* Scene 2: Swiss 42+ Counter + Modular Grid */
+    .swiss-num-row {
+      display: flex;
+      align-items: baseline;
+      gap: 20px;
+      border-bottom: 2px solid rgba(255,255,255,0.18);
+      padding-bottom: 18px;
+      margin-bottom: 24px;
+    }
+    .big-num {
+      font-family: 'Roboto', sans-serif;
+      font-weight: 900;
+      font-size: 132px;
+      line-height: 0.95;
+      color: #3B82F6;
+    }
+    .num-side {
+      font-family: 'Roboto', sans-serif;
+      font-weight: 900;
+      font-size: 46px;
+      line-height: 1.1;
+      color: #F8FAFC;
+    }
+    .mod-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .mod-tile {
+      padding: 18px 20px;
+      background: #141824;
+      border: 2px solid rgba(59, 130, 246, 0.45);
+      border-radius: 6px;
+    }
+    .mod-name {
+      font-family: 'Roboto', sans-serif;
+      font-size: 30px;
+      font-weight: 900;
+      color: #FFFFFF;
+    }
+    .mod-spec {
+      font-size: 28px;
+      color: #60A5FA;
+      margin-top: 4px;
+    }
+    .s2-phone-peek {
+      width: 100%;
+      height: 360px;
+      border: 2px solid #3B82F6;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #090B10;
+      display: flex;
+      gap: 16px;
+      padding: 12px;
+    }
+    .s2-phone-peek img {
+      flex: 1;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+      border-radius: 12px;
+    }
+
+    /* Scene 3: CTA */
+    .cta-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding-top: 120px;
+      gap: 28px;
+    }
+    .cta-pill {
+      padding: 26px 52px;
+      background: #2563EB;
+      color: #FFFFFF;
+      font-family: 'Roboto', sans-serif;
+      font-size: 42px;
+      font-weight: 900;
+      border-radius: 8px;
+      border: 2px solid #93C5FD;
+    }
+
+    /* Kinetic Subtitles (Instagram Safe Zone) */
+    .sub-wrap {
+      position: absolute;
+      top: 1255px;
+      left: 76px;
+      right: 145px;
+      height: 110px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 60;
+    }
+    .sub-pill {
+      position: absolute;
+      padding: 14px 28px;
+      background: #111520;
+      border: 2px solid #2563EB;
+      border-radius: 10px;
+      display: flex;
+      gap: 12px;
+      opacity: 0;
+    }
+    .sub-w {
+      font-family: 'Roboto', sans-serif;
+      font-size: 38px;
+      font-weight: 900;
+      color: #E2E8F0;
+    }
+  </style>
+</head>
+<body>
+  <div id="root" data-composition-id="main" data-start="0" data-duration="19.36" data-width="1080" data-height="1920" data-fps="30">
+    <div class="swiss-grid"></div>
+    <div class="blueprint-rule" id="r-top" style="top: 245px;"></div>
+    <div class="blueprint-rule" id="r-mid" style="top: 1220px;"></div>
+
+    <div class="top-bar" data-layout-allow-safe-zone>
+      <span class="top-tag" data-layout-allow-safe-zone>LUMEO // SYS.42</span>
+      <span style="color:#93C5FD;" data-layout-allow-safe-zone>NO SPAM LINKS</span>
+    </div>
+
+    <!-- SCENE 1: SPAM LINK CHAOS -->
+    <section class="clip scene" id="sc-1" data-start="0" data-duration="6.15">
+      <div class="scene-stage" id="st-1">
+        <div style="font-family:'Roboto',sans-serif;font-weight:900;font-size:62px;line-height:1.06;margin-bottom:30px;">
+          Fake Links &amp; Telegram <span style="color:#EF4444;">Waste!</span>
+        </div>
+        <div class="spam-box" id="sp-1">
+          <span class="spam-txt">Popup_Ad_480p.apk</span>
+          <span class="spam-btn">BLOCKED</span>
+        </div>
+        <div class="spam-box" id="sp-2">
+          <span class="spam-txt">Channel Expired Link</span>
+          <span class="spam-btn">404 ERR</span>
+        </div>
+        <div class="spam-box" id="sp-3">
+          <span class="spam-txt">14 Redirect Pages...</span>
+          <span class="spam-btn">TIMEOUT</span>
+        </div>
+        <div class="wipe-blade" id="blade"></div>
+      </div>
+    </section>
+
+    <!-- SCENE 2: 42+ VERIFIED SOURCES + SEARCH -->
+    <section class="clip scene" id="sc-2" data-start="6.15" data-duration="10.25">
+      <div class="scene-stage" id="st-2">
+        <div class="swiss-num-row">
+          <div class="big-num"><span id="num-42">0</span>+</div>
+          <div class="num-side">VERIFIED<br/><span style="color:#60A5FA;">SOURCES LIVE</span></div>
+        </div>
+        <div class="mod-grid">
+          <div class="mod-tile" id="mt-1"><div class="mod-name">VMovies</div><div class="mod-spec">Hindi &amp; Dub</div></div>
+          <div class="mod-tile" id="mt-2"><div class="mod-name">MultiStream</div><div class="mod-spec">4K Servers</div></div>
+          <div class="mod-tile" id="mt-3"><div class="mod-name">MoviesDrive</div><div class="mod-spec">4K Anime</div></div>
+          <div class="mod-tile" id="mt-4"><div class="mod-name">4khdHub</div><div class="mod-spec">HDR Prints</div></div>
+        </div>
+        <div class="s2-phone-peek" id="peek-ui">
+          <img src="assets/images/phone_search.png" alt="Unified Search" />
+          <img src="assets/images/prov_list.png" alt="Providers" />
+        </div>
+      </div>
+    </section>
+
+    <!-- SCENE 3: SAVE & COMMENT LINK CTA -->
+    <section class="clip scene" id="sc-3" data-start="16.40" data-duration="2.96">
+      <div class="scene-stage" id="st-3">
+        <div class="cta-block">
+          <div style="font-family:'Roboto',sans-serif;font-size:66px;font-weight:900;line-height:1.06;">
+            SAVE REEL.<br/><span style="color:#60A5FA;">GET LUMEO.</span>
+          </div>
+          <div class="cta-pill" id="s3-cta">COMMENT "LINK" 👇</div>
+          <div style="font-size:30px;color:#93C5FD;font-weight:700;">42+ Sources Ready in DM</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="sub-wrap" id="sub-wrap"></div>
+    <audio id="master-audio" src="assets/audio/master.wav" data-start="0" data-duration="19.36"></audio>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+  <script>
+    (function () {
+      const WORDS = [
+        {"w":"Sach","s":0.0,"e":0.28},{"w":"bataun?","s":0.28,"e":0.9},{"w":"Log","s":1.18,"e":1.56},{"w":"ab bhi","s":1.56,"e":2.25},
+        {"w":"Telegram","s":2.3,"e":2.78},{"w":"fake","s":3.16,"e":3.56},{"w":"links pe","s":3.56,"e":4.08},{"w":"time waste","s":4.08,"e":5.0},
+        {"w":"karte hain.","s":5.0,"e":5.9},
+        {"w":"Jabki","s":6.08,"e":6.25},{"w":"Lumeo me","s":6.25,"e":7.4},{"w":"42+","s":7.6,"e":8.3},{"w":"verified","s":8.44,"e":8.84},{"w":"sources","s":8.84,"e":9.34},
+        {"w":"1 click me","s":9.34,"e":10.05},{"w":"connect","s":10.08,"e":11.35},{"w":"hote hain!","s":11.42,"e":12.3},
+        {"w":"Bollywood,","s":12.62,"e":12.84},{"w":"Hollywood,","s":12.84,"e":13.22},{"w":"Hindi Dub,","s":13.22,"e":14.3},
+        {"w":"4K Anime—","s":14.4,"e":15.35},{"w":"ek search me!","s":15.44,"e":16.55},
+        {"w":"Reel save karo,","s":16.72,"e":17.65},{"w":"comment LINK!","s":17.72,"e":18.55}
+      ];
+
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#r-top", { scaleX: 0 }, { scaleX: 1, duration: 0.7, ease: "expo.out" }, 0);
+      tl.fromTo("#r-mid", { scaleX: 0 }, { scaleX: 1, duration: 0.7, ease: "expo.out" }, 0.15);
+
+      const subWrap = document.getElementById("sub-wrap");
+      for (let i = 0; i < WORDS.length; i += 3) {
+        const chunk = WORDS.slice(i, i + 3);
+        const s0 = chunk[0].s;
+        const e0 = chunk[chunk.length - 1].e + 0.12;
+        const pill = document.createElement("div");
+        pill.className = "sub-pill";
+        const spans = chunk.map((w) => {
+          const sp = document.createElement("span");
+          sp.className = "sub-w";
+          sp.textContent = w.w;
+          pill.appendChild(sp);
+          return { el: sp, s: w.s, e: w.e };
+        });
+        subWrap.appendChild(pill);
+        tl.fromTo(pill, { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.12, ease: "power2.out" }, s0);
+        tl.to(pill, { opacity: 0, y: -10, duration: 0.10 }, Math.max(s0 + 0.15, e0));
+        spans.forEach((o) => {
+          tl.to(o.el, { color: "#60A5FA", duration: 0.06 }, o.s);
+          tl.to(o.el, { color: "#E2E8F0", duration: 0.06 }, o.e);
+        });
+      }
+
+      // Scene 1
+      tl.fromTo("#st-1", { opacity: 0 }, { opacity: 1, duration: 0.15 }, 0);
+      tl.fromTo("#sp-1", { x: -120, opacity: 0 }, { x: 0, opacity: 1, duration: 0.35, ease: "expo.out" }, 0.20);
+      tl.fromTo("#sp-2", { x: 120, opacity: 0 }, { x: 0, opacity: 1, duration: 0.35, ease: "expo.out" }, 1.25);
+      tl.fromTo("#sp-3", { x: -120, opacity: 0 }, { x: 0, opacity: 1, duration: 0.35, ease: "expo.out" }, 2.35);
+      tl.fromTo("#blade", { y: 0, opacity: 1 }, { y: 880, opacity: 1, duration: 0.36, ease: "power3.inOut", immediateRender: false }, 5.75);
+      tl.to("#st-1", { opacity: 0, scaleY: 0.85, duration: 0.25 }, 5.90);
+
+      // Scene 2
+      tl.fromTo("#st-2", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.35, ease: "expo.out" }, 6.15);
+      const cnt = { v: 0 };
+      const el42 = document.getElementById("num-42");
+      tl.to(cnt, {
+        v: 42, duration: 1.4, ease: "expo.out",
+        onUpdate: function () { el42.textContent = Math.round(cnt.v); }
+      }, 6.90);
+      tl.fromTo("#mt-1", { x: -60, opacity: 0 }, { x: 0, opacity: 1, duration: 0.30, ease: "back.out(1.4)" }, 8.60);
+      tl.fromTo("#mt-2", { x: 60, opacity: 0 }, { x: 0, opacity: 1, duration: 0.30, ease: "back.out(1.4)" }, 9.05);
+      tl.fromTo("#mt-3", { x: -60, opacity: 0 }, { x: 0, opacity: 1, duration: 0.30, ease: "back.out(1.4)" }, 9.50);
+      tl.fromTo("#mt-4", { x: 60, opacity: 0 }, { x: 0, opacity: 1, duration: 0.30, ease: "back.out(1.4)" }, 9.95);
+      tl.fromTo("#peek-ui", { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: "expo.out" }, 10.20);
+      tl.to("#st-2", { opacity: 0, y: -40, duration: 0.22 }, 16.18);
+
+      // Scene 3
+      tl.fromTo("#st-3", { opacity: 0, scale: 0.92 }, { opacity: 1, scale: 1, duration: 0.36, ease: "back.out(1.5)" }, 16.40);
+      tl.fromTo("#s3-cta", { scale: 0.85 }, { scale: 1.04, duration: 0.45, yoyo: true, repeat: 4, ease: "sine.inOut" }, 16.70);
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    })();
+  </script>
+</body>
+</html>

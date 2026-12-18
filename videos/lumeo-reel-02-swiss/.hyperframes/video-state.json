@@ -1,0 +1,212 @@
+{
+  "version": 1,
+  "historyId": "6165d636-fcea-4764-acf1-b51955b353ef",
+  "currentRevision": "bda46d0d-7120-4826-8aac-d0e19572bfc1",
+  "pendingChanges": false,
+  "files": {
+    "assets/fonts/Inter-Bold-slnt=0.ttf": {
+      "hash": "a328280dd0b1cb6e839d8e4c7842a9f212fee145d20178a4a6a87ff79f1005fa",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\6165d636-fcea-4764-acf1-b51955b353ef\\blobs\\a3\\a328280dd0b1cb6e839d8e4c7842a9f212fee145d20178a4a6a87ff79f1005fa"
+    },
+    "assets/fonts/Roboto-Black.ttf": {
+      "hash": "354fb9e77252254f3b3b6224cf9a131ac8ed798e13015176125a2c697a19f801",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\6165d636-fcea-4764-acf1-b51955b353ef\\blobs\\35\\354fb9e77252254f3b3b6224cf9a131ac8ed798e13015176125a2c697a19f801"
+    },
+    "assets/fonts/Roboto-Bold.ttf": {
+      "hash": "c9cc991deb5d27f267830a19f2301eb164d9e61ec08669c1a1a291c5620ff40a",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\6165d636-fcea-4764-acf1-b51955b353ef\\blobs\\c9\\c9cc991deb5d27f267830a19f2301eb164d9e61ec08669c1a1a291c5620ff40a"
+    },
+    "assets/images/after_play.png": {
+      "hash": "e2701cff0798faa79cb3e21523fa2587d65da6a49c845208e4003304ff6431cd",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\6165d636-fcea-4764-acf1-b51955b353ef\\blobs\\e2\\e2701cff0798faa79cb3e21523fa2587d65da6a49c845208e4003304ff6431cd"
+    },
+    "assets/images/downloads_tab.png": {
+      "hash": "e666c5caa763afa091597babc35fe3e1127befa09bed699b10bf2d2788fc5eb3",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\6165d636-fcea-4764-acf1-b51955b353ef\\blobs\\e6\\e666c5caa763afa091597babc35fe3e1127befa09bed699b10bf2d2788fc5eb3"
+    },
+    "assets/images/home_clean.png": {
+      "hash": "30651dc2336fd90ba1c74b083bf2f62f8fc4db30fbc305429c0d2345fae3ae0f",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\6165d636-fcea-4764-acf1-b51955b353ef\\blobs\\30\\30651dc2336fd90ba1c74b083bf2f62f8fc4db30fbc305429c0d2345fae3ae0f"
+    },
+    "assets/images/lumeo-banner.svg": {
+      "hash": "0f30ab8103e76aa0fd86f0e3ff7f3f44768de07f3391d63e00ab56cb0497821e",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\6165d636-fcea-4764-acf1-b51955b353ef\\blobs\\0f\\0f30ab8103e76aa0fd86f0e3ff7f3f44768de07f3391d63e00ab56cb0497821e"
+    },
+    "assets/images/phone_discover.png": {
+      "hash": "a735d89a05534e96f9e47238e39964f979c4f50901f94c2aa21d0d0ac09d7539",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\6165d636-fcea-4764-acf1-b51955b353ef\\blobs\\a7\\a735d89a05534e96f9e47238e39964f979c4f50901f94c2aa21d0d0ac09d7539"
+    },
+    "assets/images/phone_episodes.png": {
+      "hash": "03a399172b8109200297576edb4ed4c13e9d17a5747d60007815a3e77af528cd",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\6165d636-fcea-4764-acf1-b51955b353ef\\blobs\\03\\03a399172b8109200297576edb4ed4c13e9d17a5747d60007815a3e77af528cd"
+    },
+    "assets/images/phone_search.png": {
+      "hash": "3a4f1367ceea0f9c6856e31074c724e3e46d7ca2b67c7350094c96cdb8647a59",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\6165d636-fcea-4764-acf1-b51955b353ef\\blobs\\3a\\3a4f1367ceea0f9c6856e31074c724e3e46d7ca2b67c7350094c96cdb8647a59"
+    },
+    "assets/images/phone_settings.png": {
+      "hash": "65dd6aa0033645b8b40a539747aafa444125148f3dcb7d61f0d7a6b5f6e985a1",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\6165d636-fcea-4764-acf1-b51955b353ef\\blobs\\65\\65dd6aa0033645b8b40a539747aafa444125148f3dcb7d61f0d7a6b5f6e985a1"
+    },
+    "assets/images/phone_splash.png": {
+      "hash": "2c2d30d7947c04617770ac36668594de9d0ca7e928f858fe44b708f2c21486fd",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\6165d636-fcea-4764-acf1-b51955b353ef\\blobs\\2c\\2c2d30d7947c04617770ac36668594de9d0ca7e928f858fe44b708f2c21486fd"
+    },
+    "assets/images/play-icon-512.png": {
+      "hash": "ed2a39ac8faa54a60e8296a70e95aca908deae98ccdece1b50de68d488107b95",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\6165d636-fcea-4764-acf1-b51955b353ef\\blobs\\ed\\ed2a39ac8faa54a60e8296a70e95aca908deae98ccdece1b50de68d488107b95"
+    },
+    "assets/images/prov_list.png": {
+      "hash": "9524bca96e0c41a25e01c40e151cd8a97c99a961b95b5985c4a9f690ae28dca1",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\6165d636-fcea-4764-acf1-b51955b353ef\\blobs\\95\\9524bca96e0c41a25e01c40e151cd8a97c99a961b95b5985c4a9f690ae28dca1"
+    },
+    "hyperframes.json": {
+      "hash": "6a3875c1d769218b2288c3e010d065afe7675c2c3a26533ff41eea8f415a3d15",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\6165d636-fcea-4764-acf1-b51955b353ef\\blobs\\6a\\6a3875c1d769218b2288c3e010d065afe7675c2c3a26533ff41eea8f415a3d15"
+    },
+    "index.html": {
+      "hash": "cec410bbb490521fbf880c91bb85998095c2106b81ed64b4000692de9c13ea70",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\6165d636-fcea-4764-acf1-b51955b353ef\\blobs\\ce\\cec410bbb490521fbf880c91bb85998095c2106b81ed64b4000692de9c13ea70"
+    },
+    "package.json": {
+      "hash": "5716fbc81855bbb59d6c4cfe1b29ab8c038532c0611c701ad07d610414a43765",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\6165d636-fcea-4764-acf1-b51955b353ef\\blobs\\57\\5716fbc81855bbb59d6c4cfe1b29ab8c038532c0611c701ad07d610414a43765"
+    },
+    "assets/audio/master.wav": {
+      "hash": "8a526f7dcc44244a530134320f823336e92fcc4cced7ebb009d5ac16f6db298d",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\6165d636-fcea-4764-acf1-b51955b353ef\\blobs\\8a\\8a526f7dcc44244a530134320f823336e92fcc4cced7ebb009d5ac16f6db298d"
+    },
+    "assets/fonts/Nirmala.ttc": {
+      "hash": "ad02cdfc06e144ac45f318e8e5a64cbe04c7479d4beb91d25f5a319a466b1767",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\6165d636-fcea-4764-acf1-b51955b353ef\\blobs\\ad\\ad02cdfc06e144ac45f318e8e5a64cbe04c7479d4beb91d25f5a319a466b1767"
+    },
+    "assets/images/playing_landscape.png": {
+      "hash": "fffab85ab626120ed83c565ae53743185681fb02e7af505208a8f7cc5888b7d0",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\6165d636-fcea-4764-acf1-b51955b353ef\\blobs\\ff\\fffab85ab626120ed83c565ae53743185681fb02e7af505208a8f7cc5888b7d0"
+    }
+  },
+  "revisions": {
+    "bda46d0d-7120-4826-8aac-d0e19572bfc1": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1796021285308,
+      "endedAt": 1796021285312,
+      "files": {
+        "index.html": {
+          "before": "C:\\Users\\91958\\.cache\\hyperframes\\history\\6165d636-fcea-4764-acf1-b51955b353ef\\blobs\\97\\97dcc427826e8061c9fa0f02ea75a6752d7963ff82a297f21bf2b3e19d4e6f83",
+          "after": "C:\\Users\\91958\\.cache\\hyperframes\\history\\6165d636-fcea-4764-acf1-b51955b353ef\\blobs\\ce\\cec410bbb490521fbf880c91bb85998095c2106b81ed64b4000692de9c13ea70"
+        }
+      }
+    }
+  },
+  "checks": {
+    "latest": null,
+    "revisions": {},
+    "unversioned": []
+  },
+  "snapshots": {
+    "latest": {
+      "revision": null,
+      "id": "51c574ce-7838-46b8-b5b1-2ccc538bad92-3"
+    },
+    "revisions": {},
+    "unversioned": [
+      {
+        "scope": "full",
+        "id": "51c574ce-7838-46b8-b5b1-2ccc538bad92-0",
+        "image": "C:\\Users\\91958\\Downloads\\lumeo\\lumeo-mobile\\videos\\lumeo-reel-02-swiss\\.hyperframes\\snaps\\frame-00-at-3s.png",
+        "time": 3,
+        "metadata": {
+          "width": 1080,
+          "height": 1920,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1796021177921,
+        "contentHash": "b5004e44057848762656909ec0f411e1f9b51edfeefd3e08374d8123ac3f0f7b",
+        "revision": null,
+        "inputFingerprint": "f5647f812ad7be5551c7b0d729e572f1426c10731108d9bf13a13cbffcd85ea9",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "scope": "full",
+        "id": "51c574ce-7838-46b8-b5b1-2ccc538bad92-1",
+        "image": "C:\\Users\\91958\\Downloads\\lumeo\\lumeo-mobile\\videos\\lumeo-reel-02-swiss\\.hyperframes\\snaps\\frame-01-at-10.8s.png",
+        "time": 10.8,
+        "metadata": {
+          "width": 1080,
+          "height": 1920,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1796021177921,
+        "contentHash": "a6b7d56c789dfa5e16d9489e5b0da89b9f2d268e7e6ad85a454cb7d62177e87d",
+        "revision": null,
+        "inputFingerprint": "f5647f812ad7be5551c7b0d729e572f1426c10731108d9bf13a13cbffcd85ea9",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "scope": "full",
+        "id": "51c574ce-7838-46b8-b5b1-2ccc538bad92-2",
+        "image": "C:\\Users\\91958\\Downloads\\lumeo\\lumeo-mobile\\videos\\lumeo-reel-02-swiss\\.hyperframes\\snaps\\frame-02-at-17.2s.png",
+        "time": 17.2,
+        "metadata": {
+          "width": 1080,
+          "height": 1920,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1796021177922,
+        "contentHash": "2bdc87cabfc387d0fa36802645d9bb27b1d2ca764acb2dceb643159ba8815075",
+        "revision": null,
+        "inputFingerprint": "f5647f812ad7be5551c7b0d729e572f1426c10731108d9bf13a13cbffcd85ea9",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "scope": "full",
+        "id": "51c574ce-7838-46b8-b5b1-2ccc538bad92-3",
+        "image": "C:\\Users\\91958\\Downloads\\lumeo\\lumeo-mobile\\videos\\lumeo-reel-02-swiss\\.hyperframes\\snaps\\frame-03-at-19.11s.png",
+        "time": 19.11,
+        "metadata": {
+          "width": 1080,
+          "height": 1920,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1796021177922,
+        "contentHash": "00bf2200548bd16d3a0ea294d26647f039712256cb7ddd7543ef79bfc9427aef",
+        "revision": null,
+        "inputFingerprint": "f5647f812ad7be5551c7b0d729e572f1426c10731108d9bf13a13cbffcd85ea9",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      }
+    ]
+  },
+  "renders": {
+    "latest": {
+      "id": "9ad8b8a7-c3d8-4fa6-ab63-2e1d058314bb",
+      "completedAt": 1796021318931,
+      "output": "C:\\Users\\91958\\Downloads\\Lumeo-PlayStore-Assets\\Lumeo-Reel-02-42Sources-SwissGrid.mp4",
+      "status": "completed",
+      "revision": "bda46d0d-7120-4826-8aac-d0e19572bfc1"
+    },
+    "retainedRevisions": [
+      "bda46d0d-7120-4826-8aac-d0e19572bfc1"
+    ]
+  },
+  "pendingArtifactCleanup": []
+}

@@ -1,12 +1,21 @@
 import {create} from 'zustand';
 import {DeviceEventEmitter, NativeModules, Platform} from 'react-native';
+import * as FileSystem from 'expo-file-system';
 import * as RNFS from '@dr.pogodin/react-native-fs';
 import NetInfo from '@react-native-community/netinfo';
 import {appAnalytics} from '../analytics/appAnalytics';
 import {notificationCenter} from '../notifications/notificationCenter';
+import {providerManager} from '../providers/providerManager';
+import type {Stream} from '../providers/types';
 import {appStorage} from '../storage/mmkv';
 import {settingsStorage} from '../storage/settingsStore';
 import {buildCleanVideoFilename, saveVideoToDeviceGallery} from '../utils/mediaPermissions';
+import {
+  cancelHlsDownload,
+  DownloadPausedError,
+  downloadHlsStream,
+  pauseHlsDownload,
+} from './hlsDownloader';
 
 export type DownloadStatus = 'queued' | 'downloading' | 'paused' | 'completed' | 'failed';
 
@@ -28,6 +37,8 @@ export interface DownloadTaskItem {
   speedBps: number;
   filePath: string;
   headers?: Record<string, string>;
+  candidateStreams?: Stream[];
+  attemptedUrls?: string[];
   priority: number;
   createdAt: number;
   error?: string;
@@ -37,11 +48,30 @@ export interface DownloadTaskItem {
 }
 
 const DOWNLOADS_KEY = 'lumeo.downloads.v1';
-const {HttpDownloadModule, TorrentModule} = NativeModules;
+const {HttpDownloadModule, SafCopyModule, TorrentModule} = NativeModules;
 const activeRnfsJobIds = new Map<string, number>();
 const activeNativeJobs = new Set<string>();
 const lastProgressTickAt = new Map<string, number>();
 let nativeListenersRegistered = false;
+
+const DEFAULT_DL_USER_AGENT =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+const normalizeDownloadHeaders = (raw?: Record<string, string>): Record<string, string> => {
+  const clean: Record<string, string> = {};
+  let hasUa = false;
+  for (const [k, v] of Object.entries(raw || {})) {
+    if (typeof k === 'string' && k.trim() && typeof v === 'string' && v.trim()) {
+      clean[k.trim()] = v.trim();
+      if (k.trim().toLowerCase() === 'user-agent') hasUa = true;
+    }
+  }
+  if (!hasUa) clean['User-Agent'] = DEFAULT_DL_USER_AGENT;
+  return clean;
+};
+
+const isHlsTarget = (url: string, streamType?: string) =>
+  (streamType || '').toLowerCase() === 'm3u8' || /\.m3u8(\?|$)/i.test(url);
 
 const defaultDir = () => {
   const custom = settingsStorage.getDownloadFolderUri();
@@ -97,19 +127,21 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
     const isSaf = customDir.startsWith('content://');
     const existingPaths = new Set(get().items.map(i => i.filePath));
     let candidate = `${defaultDir()}/${safeBase}.${ext}`;
-    if (!isSaf && existingPaths.has(candidate)) {
+    if (existingPaths.has(candidate)) {
       candidate = `${defaultDir()}/${safeBase}_${Date.now().toString().slice(-4)}.${ext}`;
     }
-    const filePath = isSaf ? customDir : candidate;
+    const filePath = candidate;
+    const safTreeUri = isSaf ? customDir : undefined;
 
     const task: DownloadTaskItem = {
       ...payload,
+      attemptedUrls: payload.streamUrl ? [payload.streamUrl] : [],
       status: settingsStorage.isWifiOnlyDownloads() && !get().isWifiConnected ? 'paused' : 'queued',
       progress: 0,
       downloadedBytes: 0,
       totalBytes: 0,
       speedBps: 0,
-      filePath,
+      filePath: safTreeUri && !filePath ? safTreeUri : filePath,
       priority: get().items.length,
       createdAt: Date.now(),
     };
@@ -146,7 +178,10 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
       HttpDownloadModule?.pause?.(id)?.catch?.(() => {
         activeNativeJobs.delete(id);
       });
+      void pauseHlsDownload(id).catch(() => {});
       TorrentModule?.pauseTorrent?.(id)?.catch?.(() => {});
+    } else {
+      void pauseHlsDownload(id).catch(() => {});
     }
     const next = get().items.map(i =>
       i.id === id ? {...i, status: 'paused' as const, speedBps: 0} : i,
@@ -195,6 +230,7 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
     }
     activeNativeJobs.delete(id);
     if (target) {
+      await cancelHlsDownload(id).catch(() => {});
       await HttpDownloadModule?.cancel?.(id, true)?.catch?.(() => {});
       if (target.filePath && !target.filePath.startsWith('content://')) {
         try {
@@ -370,7 +406,7 @@ export const useDownloadStore = create<DownloadStoreState>((set, get) => ({
       });
       DeviceEventEmitter.addListener('VegaHttpDownloadState', ev => {
         if (!ev?.downloadId) return;
-        if (ev.state === 'failed') {
+        if (ev.state === 'failed' && !activeNativeJobs.has(ev.downloadId)) {
           get().markFailed(ev.downloadId, ev.message || 'Download failed');
         }
       });
@@ -415,33 +451,132 @@ async function startNextQueued(
     void notificationCenter.syncDownloadForeground(updated);
   }
 
+  const connections = Math.max(1, Math.min(16, settingsStorage.getDownloadConnections() || 4));
+
+  const tryPickFallbackStream = async (task: DownloadTaskItem, failedUrl: string): Promise<Stream | undefined> => {
+    const tried = new Set([...(task.attemptedUrls || []), failedUrl]);
+    const pickFromList = (list: Stream[]) =>
+      list.find(
+        s =>
+          s?.link &&
+          !s.drm &&
+          !/^magnet:/i.test(s.link) &&
+          s.type !== 'torrent' &&
+          !tried.has(s.link),
+      );
+    const localNext = Array.isArray(task.candidateStreams) ? pickFromList(task.candidateStreams) : undefined;
+    if (localNext) return localNext;
+    if (task.provider && /^https?:/i.test(task.link || '')) {
+      try {
+        const fresh = await providerManager.getStreams({
+          providerValue: task.provider,
+          link: task.link,
+          type: task.kind,
+          isDownload: true,
+          forceRefresh: true,
+        });
+        const freshNext = pickFromList(fresh);
+        if (freshNext) {
+          const merged = get().items.map(i =>
+            i.id === task.id ? {...i, candidateStreams: fresh} : i,
+          );
+          persist(merged);
+          set({items: merged});
+          return freshNext;
+        }
+      } catch {}
+    }
+    return undefined;
+  };
+
   try {
+    const activeHeaders = normalizeDownloadHeaders(nextTask.headers);
+    let localDestPath = nextTask.filePath;
+    if (localDestPath.startsWith('content://')) {
+      const cleanName = buildCleanVideoFilename(
+        nextTask.title,
+        nextTask.seriesTitle,
+        nextTask.quality,
+        nextTask.streamType,
+      );
+      localDestPath = `${defaultDir()}/${cleanName.replace(/[^a-zA-Z0-9._ -]/g, '_')}`;
+    }
+
+    if (isHlsTarget(nextTask.streamUrl, nextTask.streamType)) {
+      await RNFS.mkdir(defaultDir()).catch(() => {});
+      const hlsRes = await downloadHlsStream({
+        videoUrl: nextTask.streamUrl,
+        downloadId: nextTask.id,
+        outputPath: localDestPath,
+        title: nextTask.seriesTitle || nextTask.title,
+        headers: activeHeaders,
+        connections,
+        onProgress: (_done, _total, approxBytes, speedBps) => {
+          get().updateProgress(nextTask.id, approxBytes, Math.max(approxBytes, 1), speedBps);
+        },
+      });
+      if (nextTask.filePath.startsWith('content://') && SafCopyModule?.copyFileToUri) {
+        const saf = (FileSystem as any).StorageAccessFramework;
+        const cleanName = buildCleanVideoFilename(
+          nextTask.title,
+          nextTask.seriesTitle,
+          nextTask.quality,
+          'mp4',
+        );
+        const destDocUri = nextTask.filePath.includes('/document/')
+          ? nextTask.filePath
+          : await saf?.createFileAsync?.(nextTask.filePath, cleanName, 'video/mp4');
+        if (destDocUri) {
+          await SafCopyModule.copyFileToUri(localDestPath, destDocUri);
+        }
+      }
+      get().markCompleted(nextTask.id, hlsRes.totalBytes);
+      return;
+    }
+
     if (Platform.OS === 'android' && HttpDownloadModule?.start) {
       if (activeNativeJobs.has(nextTask.id) && HttpDownloadModule?.resume) {
         await HttpDownloadModule.resume(nextTask.id);
         return;
       }
-      let targetUri = nextTask.filePath;
-      if (!targetUri.startsWith('content://')) {
-        await RNFS.mkdir(defaultDir()).catch(() => {});
-        const exists = await RNFS.exists(targetUri).catch(() => false);
-        if (!exists) {
-          await RNFS.writeFile(targetUri, '', 'utf8').catch(() => {});
-        }
-        targetUri = targetUri.startsWith('file://') ? targetUri : `file://${targetUri}`;
+      await RNFS.mkdir(defaultDir()).catch(() => {});
+      const exists = await RNFS.exists(localDestPath).catch(() => false);
+      if (!exists) {
+        await RNFS.writeFile(localDestPath, '', 'utf8').catch(() => {});
       }
+      const targetUri = localDestPath.startsWith('file://') ? localDestPath : `file://${localDestPath}`;
+
       activeNativeJobs.add(nextTask.id);
       try {
         const res = await HttpDownloadModule.start(
           nextTask.id,
           nextTask.streamUrl,
           targetUri,
-          nextTask.headers || {},
+          activeHeaders,
+          connections,
         );
-        get().markCompleted(
-          nextTask.id,
-          Number(res?.totalBytes || res?.downloadedBytes) || 0,
-        );
+        const finalSize = Number(res?.totalBytes || res?.downloadedBytes) || 0;
+        if (nextTask.filePath.startsWith('content://') && SafCopyModule?.copyFileToUri) {
+          const saf = (FileSystem as any).StorageAccessFramework;
+          const ext = (nextTask.streamType || '').toLowerCase() === 'mkv' ? 'mkv' : 'mp4';
+          const cleanName = buildCleanVideoFilename(
+            nextTask.title,
+            nextTask.seriesTitle,
+            nextTask.quality,
+            ext,
+          );
+          const destDocUri = nextTask.filePath.includes('/document/')
+            ? nextTask.filePath
+            : await saf?.createFileAsync?.(
+                nextTask.filePath,
+                cleanName,
+                ext === 'mkv' ? 'video/x-matroska' : 'video/mp4',
+              );
+          if (destDocUri) {
+            await SafCopyModule.copyFileToUri(localDestPath, destDocUri);
+          }
+        }
+        get().markCompleted(nextTask.id, finalSize);
       } finally {
         activeNativeJobs.delete(nextTask.id);
       }
@@ -449,8 +584,8 @@ async function startNextQueued(
       await RNFS.mkdir(defaultDir()).catch(() => {});
       const dl = RNFS.downloadFile({
         fromUrl: nextTask.streamUrl,
-        toFile: nextTask.filePath,
-        headers: nextTask.headers || {},
+        toFile: localDestPath,
+        headers: activeHeaders,
         progressInterval: 300,
         progressDivider: 2,
         progress: res => {
@@ -460,15 +595,55 @@ async function startNextQueued(
       activeRnfsJobIds.set(nextTask.id, dl.jobId);
       const result = await dl.promise;
       activeRnfsJobIds.delete(nextTask.id);
-      if (result.statusCode >= 200 && result.statusCode < 400) {
+      if (result.statusCode >= 200 && result.statusCode < 400 && result.bytesWritten > 0) {
         get().markCompleted(nextTask.id, result.bytesWritten);
       } else {
-        get().markFailed(nextTask.id, `HTTP ${result.statusCode}`);
+        throw new Error(`HTTP ${result.statusCode}`);
       }
     }
   } catch (err: any) {
     activeRnfsJobIds.delete(nextTask.id);
-    if (String(err?.code || '') === 'DOWNLOAD_CANCELLED') return;
-    get().markFailed(nextTask.id, err?.message || 'Download failed');
+    if (err instanceof DownloadPausedError || String(err?.code || '') === 'DOWNLOAD_CANCELLED') return;
+    if (/paused/i.test(String(err?.message || ''))) return;
+
+    const latestItem = get().items.find(i => i.id === nextTask.id) || nextTask;
+    const isBelowOnePct =
+      latestItem.downloadedBytes === 0 ||
+      (latestItem.totalBytes > 0 && latestItem.downloadedBytes * 100 < latestItem.totalBytes);
+    const errMsg = String(err?.message || 'Download failed');
+    const isPermissionOrDisk = /ENOSPC|no space|EACCES|EPERM|permission|cancelled|canceled/i.test(errMsg);
+
+    if (isBelowOnePct && !isPermissionOrDisk) {
+      const nextFallback = await tryPickFallbackStream(latestItem, nextTask.streamUrl);
+      if (nextFallback) {
+        if (!latestItem.filePath.startsWith('content://')) {
+          await RNFS.unlink(latestItem.filePath.replace(/^file:\/\//, '')).catch(() => {});
+        }
+        const requeued = get().items.map(i =>
+          i.id === nextTask.id
+            ? {
+                ...i,
+                streamUrl: nextFallback.link,
+                streamType: nextFallback.type || 'mp4',
+                quality: nextFallback.quality || i.quality,
+                headers: nextFallback.headers,
+                attemptedUrls: [...new Set([...(i.attemptedUrls || []), nextTask.streamUrl, nextFallback.link])],
+                status: 'queued' as const,
+                downloadedBytes: 0,
+                totalBytes: 0,
+                progress: 0,
+                speedBps: 0,
+                error: undefined,
+              }
+            : i,
+        );
+        persist(requeued);
+        set({items: requeued});
+        void startNextQueued(get, set);
+        return;
+      }
+    }
+
+    get().markFailed(nextTask.id, errMsg);
   }
 }

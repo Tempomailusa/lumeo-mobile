@@ -1,0 +1,580 @@
+[
+  {
+    "id": "vo_01_hook",
+    "text": "महंगे ओटीटी सब्सक्रिप्शन से परेशान हो? अब सारी नई मूवीज़ और वेब सीरीज़, एक ही ऐप में — बिल्कुल फ्री!",
+    "wav": "c:\\Users\\91958\\Downloads\\lumeo\\lumeo-mobile\\videos\\lumeo-reel\\assets\\audio\\vo_01_hook.wav",
+    "duration_s": 6.768,
+    "words": [
+      {
+        "text": "महंगे",
+        "offset_ms": 0.0,
+        "duration_ms": 395.8
+      },
+      {
+        "text": "ओटीटी",
+        "offset_ms": 401.3,
+        "duration_ms": 375.0
+      },
+      {
+        "text": "सब्सक्रिप्शन",
+        "offset_ms": 776.3,
+        "duration_ms": 677.1
+      },
+      {
+        "text": "से",
+        "offset_ms": 1453.4,
+        "duration_ms": 145.8
+      },
+      {
+        "text": "परेशान",
+        "offset_ms": 1599.2,
+        "duration_ms": 437.5
+      },
+      {
+        "text": "हो",
+        "offset_ms": 2036.7,
+        "duration_ms": 229.2
+      },
+      {
+        "text": "अब",
+        "offset_ms": 2997.1,
+        "duration_ms": 156.2
+      },
+      {
+        "text": "सारी",
+        "offset_ms": 3163.8,
+        "duration_ms": 343.8
+      },
+      {
+        "text": "नई",
+        "offset_ms": 3507.5,
+        "duration_ms": 239.6
+      },
+      {
+        "text": "मूवीज़",
+        "offset_ms": 3767.9,
+        "duration_ms": 416.7
+      },
+      {
+        "text": "और",
+        "offset_ms": 4205.5,
+        "duration_ms": 177.1
+      },
+      {
+        "text": "वेब",
+        "offset_ms": 4382.5,
+        "duration_ms": 250.0
+      },
+      {
+        "text": "सीरीज़",
+        "offset_ms": 4632.5,
+        "duration_ms": 458.3
+      },
+      {
+        "text": "एक",
+        "offset_ms": 5236.7,
+        "duration_ms": 208.3
+      },
+      {
+        "text": "ही",
+        "offset_ms": 5445.0,
+        "duration_ms": 135.4
+      },
+      {
+        "text": "ऐप",
+        "offset_ms": 5642.9,
+        "duration_ms": 218.8
+      },
+      {
+        "text": "में",
+        "offset_ms": 5861.7,
+        "duration_ms": 197.9
+      },
+      {
+        "text": "बिल्कुल",
+        "offset_ms": 6101.3,
+        "duration_ms": 364.6
+      },
+      {
+        "text": "फ्री",
+        "offset_ms": 6465.9,
+        "duration_ms": 281.2
+      }
+    ]
+  },
+  {
+    "id": "vo_02_intro",
+    "text": "मिलिए लूमियो से। बिना एक भी विज्ञापन के, प्रीमियम ग्लास डिज़ाइन वाला सबसे तेज़ मीडिया प्लेयर।",
+    "wav": "c:\\Users\\91958\\Downloads\\lumeo\\lumeo-mobile\\videos\\lumeo-reel\\assets\\audio\\vo_02_intro.wav",
+    "duration_s": 6.278,
+    "words": [
+      {
+        "text": "मिलिए",
+        "offset_ms": 0.0,
+        "duration_ms": 322.9
+      },
+      {
+        "text": "लूमियो",
+        "offset_ms": 317.8,
+        "duration_ms": 354.2
+      },
+      {
+        "text": "से",
+        "offset_ms": 672.0,
+        "duration_ms": 250.0
+      },
+      {
+        "text": "बिना",
+        "offset_ms": 1694.9,
+        "duration_ms": 291.7
+      },
+      {
+        "text": "एक",
+        "offset_ms": 2080.3,
+        "duration_ms": 197.9
+      },
+      {
+        "text": "भी",
+        "offset_ms": 2278.2,
+        "duration_ms": 208.3
+      },
+      {
+        "text": "विज्ञापन",
+        "offset_ms": 2486.6,
+        "duration_ms": 500.0
+      },
+      {
+        "text": "के",
+        "offset_ms": 3028.2,
+        "duration_ms": 197.9
+      },
+      {
+        "text": "प्रीमियम",
+        "offset_ms": 3413.7,
+        "duration_ms": 427.1
+      },
+      {
+        "text": "ग्लास",
+        "offset_ms": 3840.8,
+        "duration_ms": 322.9
+      },
+      {
+        "text": "डिज़ाइन",
+        "offset_ms": 4163.7,
+        "duration_ms": 395.8
+      },
+      {
+        "text": "वाला",
+        "offset_ms": 4569.9,
+        "duration_ms": 302.1
+      },
+      {
+        "text": "सबसे",
+        "offset_ms": 4872.0,
+        "duration_ms": 375.0
+      },
+      {
+        "text": "तेज़",
+        "offset_ms": 5247.0,
+        "duration_ms": 281.2
+      },
+      {
+        "text": "मीडिया",
+        "offset_ms": 5528.2,
+        "duration_ms": 343.8
+      },
+      {
+        "text": "प्लेयर",
+        "offset_ms": 5872.0,
+        "duration_ms": 364.6
+      }
+    ]
+  },
+  {
+    "id": "vo_03_plugins",
+    "text": "एक क्लिक में बयालीस से ज़्यादा सोर्स जोड़ें — बॉलीवुड, हॉलीवुड, हिंदी डब्ड और फ़ोर के एनीमे सब कुछ!",
+    "wav": "c:\\Users\\91958\\Downloads\\lumeo\\lumeo-mobile\\videos\\lumeo-reel\\assets\\audio\\vo_03_plugins.wav",
+    "duration_s": 5.659,
+    "words": [
+      {
+        "text": "एक",
+        "offset_ms": 0.0,
+        "duration_ms": 187.5
+      },
+      {
+        "text": "क्लिक",
+        "offset_ms": 157.7,
+        "duration_ms": 229.2
+      },
+      {
+        "text": "में",
+        "offset_ms": 386.9,
+        "duration_ms": 156.2
+      },
+      {
+        "text": "बयालीस",
+        "offset_ms": 543.1,
+        "duration_ms": 520.8
+      },
+      {
+        "text": "से",
+        "offset_ms": 1063.9,
+        "duration_ms": 156.2
+      },
+      {
+        "text": "ज़्यादा",
+        "offset_ms": 1220.2,
+        "duration_ms": 375.0
+      },
+      {
+        "text": "सोर्स",
+        "offset_ms": 1595.2,
+        "duration_ms": 322.9
+      },
+      {
+        "text": "जोड़ें",
+        "offset_ms": 1918.1,
+        "duration_ms": 333.3
+      },
+      {
+        "text": "बॉलीवुड",
+        "offset_ms": 2324.3,
+        "duration_ms": 500.0
+      },
+      {
+        "text": "हॉलीवुड",
+        "offset_ms": 2949.3,
+        "duration_ms": 458.3
+      },
+      {
+        "text": "हिंदी",
+        "offset_ms": 3501.4,
+        "duration_ms": 260.4
+      },
+      {
+        "text": "डब्ड",
+        "offset_ms": 3772.3,
+        "duration_ms": 291.7
+      },
+      {
+        "text": "और",
+        "offset_ms": 4084.8,
+        "duration_ms": 156.2
+      },
+      {
+        "text": "फ़ोर",
+        "offset_ms": 4251.4,
+        "duration_ms": 260.4
+      },
+      {
+        "text": "के",
+        "offset_ms": 4522.3,
+        "duration_ms": 166.7
+      },
+      {
+        "text": "एनीमे",
+        "offset_ms": 4709.8,
+        "duration_ms": 375.0
+      },
+      {
+        "text": "सब",
+        "offset_ms": 5084.8,
+        "duration_ms": 239.6
+      },
+      {
+        "text": "कुछ",
+        "offset_ms": 5345.2,
+        "duration_ms": 312.5
+      }
+    ]
+  },
+  {
+    "id": "vo_04_search",
+    "text": "कोई भी मूवी या सीरीज़ सर्च करें — सारे सर्वर्स, सारे एपिसोड और एचडी क्वालिटी तुरंत मिल जाएगी!",
+    "wav": "c:\\Users\\91958\\Downloads\\lumeo\\lumeo-mobile\\videos\\lumeo-reel\\assets\\audio\\vo_04_search.wav",
+    "duration_s": 6.049,
+    "words": [
+      {
+        "text": "कोई",
+        "offset_ms": 0.0,
+        "duration_ms": 208.3
+      },
+      {
+        "text": "भी",
+        "offset_ms": 182.4,
+        "duration_ms": 177.1
+      },
+      {
+        "text": "मूवी",
+        "offset_ms": 359.5,
+        "duration_ms": 322.9
+      },
+      {
+        "text": "या",
+        "offset_ms": 703.3,
+        "duration_ms": 166.7
+      },
+      {
+        "text": "सीरीज़",
+        "offset_ms": 869.9,
+        "duration_ms": 416.7
+      },
+      {
+        "text": "सर्च",
+        "offset_ms": 1286.6,
+        "duration_ms": 218.8
+      },
+      {
+        "text": "करें",
+        "offset_ms": 1536.6,
+        "duration_ms": 364.6
+      },
+      {
+        "text": "सारे",
+        "offset_ms": 2109.5,
+        "duration_ms": 312.5
+      },
+      {
+        "text": "सर्वर्स",
+        "offset_ms": 2422.0,
+        "duration_ms": 479.2
+      },
+      {
+        "text": "सारे",
+        "offset_ms": 3088.7,
+        "duration_ms": 322.9
+      },
+      {
+        "text": "एपिसोड",
+        "offset_ms": 3463.7,
+        "duration_ms": 510.4
+      },
+      {
+        "text": "और",
+        "offset_ms": 4057.4,
+        "duration_ms": 145.8
+      },
+      {
+        "text": "एचडी",
+        "offset_ms": 4297.0,
+        "duration_ms": 322.9
+      },
+      {
+        "text": "क्वालिटी",
+        "offset_ms": 4619.9,
+        "duration_ms": 427.1
+      },
+      {
+        "text": "तुरंत",
+        "offset_ms": 5057.4,
+        "duration_ms": 322.9
+      },
+      {
+        "text": "मिल",
+        "offset_ms": 5390.8,
+        "duration_ms": 197.9
+      },
+      {
+        "text": "जाएगी",
+        "offset_ms": 5599.1,
+        "duration_ms": 427.1
+      }
+    ]
+  },
+  {
+    "id": "vo_05_speed",
+    "text": "बफ़रिंग का नामोनिशान नहीं! इनबिल्ट एंटी डीपीआई, ऑफ़लाइन डाउनलोड और डायरेक्ट टीवी कास्ट के साथ।",
+    "wav": "c:\\Users\\91958\\Downloads\\lumeo\\lumeo-mobile\\videos\\lumeo-reel\\assets\\audio\\vo_05_speed.wav",
+    "duration_s": 6.483,
+    "words": [
+      {
+        "text": "बफ़रिंग",
+        "offset_ms": 0.0,
+        "duration_ms": 375.0
+      },
+      {
+        "text": "का",
+        "offset_ms": 329.5,
+        "duration_ms": 156.2
+      },
+      {
+        "text": "नामोनिशान",
+        "offset_ms": 485.7,
+        "duration_ms": 593.8
+      },
+      {
+        "text": "नहीं",
+        "offset_ms": 1079.5,
+        "duration_ms": 364.6
+      },
+      {
+        "text": "इनबिल्ट",
+        "offset_ms": 2258.6,
+        "duration_ms": 354.2
+      },
+      {
+        "text": "एंटी",
+        "offset_ms": 2675.3,
+        "duration_ms": 260.4
+      },
+      {
+        "text": "डीपीआई",
+        "offset_ms": 2977.4,
+        "duration_ms": 614.6
+      },
+      {
+        "text": "ऑफ़लाइन",
+        "offset_ms": 3779.5,
+        "duration_ms": 427.1
+      },
+      {
+        "text": "डाउनलोड",
+        "offset_ms": 4206.6,
+        "duration_ms": 510.4
+      },
+      {
+        "text": "और",
+        "offset_ms": 4789.9,
+        "duration_ms": 145.8
+      },
+      {
+        "text": "डायरेक्ट",
+        "offset_ms": 4935.7,
+        "duration_ms": 406.2
+      },
+      {
+        "text": "टीवी",
+        "offset_ms": 5373.2,
+        "duration_ms": 250.0
+      },
+      {
+        "text": "कास्ट",
+        "offset_ms": 5633.6,
+        "duration_ms": 302.1
+      },
+      {
+        "text": "के",
+        "offset_ms": 5956.6,
+        "duration_ms": 125.0
+      },
+      {
+        "text": "साथ",
+        "offset_ms": 6081.6,
+        "duration_ms": 322.9
+      }
+    ]
+  },
+  {
+    "id": "vo_06_cta",
+    "text": "अगर आपको भी ये सीक्रेट ऐप चाहिए, तो वीडियो सेव करें और कॉमेंट में लिंक लिखें — मैं अभी डीएम भेज दूंगा!",
+    "wav": "c:\\Users\\91958\\Downloads\\lumeo\\lumeo-mobile\\videos\\lumeo-reel\\assets\\audio\\vo_06_cta.wav",
+    "duration_s": 6.373,
+    "words": [
+      {
+        "text": "अगर",
+        "offset_ms": 0.0,
+        "duration_ms": 208.3
+      },
+      {
+        "text": "आपको",
+        "offset_ms": 230.5,
+        "duration_ms": 385.4
+      },
+      {
+        "text": "भी",
+        "offset_ms": 615.9,
+        "duration_ms": 177.1
+      },
+      {
+        "text": "ये",
+        "offset_ms": 793.0,
+        "duration_ms": 208.3
+      },
+      {
+        "text": "सीक्रेट",
+        "offset_ms": 1001.3,
+        "duration_ms": 447.9
+      },
+      {
+        "text": "ऐप",
+        "offset_ms": 1480.5,
+        "duration_ms": 197.9
+      },
+      {
+        "text": "चाहिए",
+        "offset_ms": 1688.8,
+        "duration_ms": 427.1
+      },
+      {
+        "text": "तो",
+        "offset_ms": 2251.3,
+        "duration_ms": 187.5
+      },
+      {
+        "text": "वीडियो",
+        "offset_ms": 2438.8,
+        "duration_ms": 375.0
+      },
+      {
+        "text": "सेव",
+        "offset_ms": 2813.8,
+        "duration_ms": 260.4
+      },
+      {
+        "text": "करें",
+        "offset_ms": 3074.2,
+        "duration_ms": 385.4
+      },
+      {
+        "text": "और",
+        "offset_ms": 3543.0,
+        "duration_ms": 166.7
+      },
+      {
+        "text": "कॉमेंट",
+        "offset_ms": 3730.5,
+        "duration_ms": 354.2
+      },
+      {
+        "text": "में",
+        "offset_ms": 4084.7,
+        "duration_ms": 156.2
+      },
+      {
+        "text": "लिंक",
+        "offset_ms": 4251.3,
+        "duration_ms": 177.1
+      },
+      {
+        "text": "लिखें",
+        "offset_ms": 4438.8,
+        "duration_ms": 385.4
+      },
+      {
+        "text": "मैं",
+        "offset_ms": 4876.3,
+        "duration_ms": 218.8
+      },
+      {
+        "text": "अभी",
+        "offset_ms": 5126.3,
+        "duration_ms": 250.0
+      },
+      {
+        "text": "डीएम",
+        "offset_ms": 5397.2,
+        "duration_ms": 302.1
+      },
+      {
+        "text": "भेज",
+        "offset_ms": 5699.2,
+        "duration_ms": 260.4
+      },
+      {
+        "text": "दूंगा",
+        "offset_ms": 5990.9,
+        "duration_ms": 354.2
+      }
+    ]
+  }
+]

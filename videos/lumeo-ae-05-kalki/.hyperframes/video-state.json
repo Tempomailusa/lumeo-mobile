@@ -1,0 +1,172 @@
+{
+  "version": 1,
+  "historyId": "443ce0da-f696-4033-bcd7-725bb9fc36bf",
+  "currentRevision": "14c021a8-858d-4f48-83c7-e2b241202aca",
+  "pendingChanges": false,
+  "files": {
+    "assets/fonts/InstrumentItalic.woff2": {
+      "hash": "5a51946dfffa82972bc98745359c46761515641fda557c25116459a9f83da4a7",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\443ce0da-f696-4033-bcd7-725bb9fc36bf\\blobs\\5a\\5a51946dfffa82972bc98745359c46761515641fda557c25116459a9f83da4a7"
+    },
+    "assets/fonts/PlusJakarta800.woff2": {
+      "hash": "5f301a8ef9c266c8b596e6793d3cc826daeff9849c5af035f5386439137955ad",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\443ce0da-f696-4033-bcd7-725bb9fc36bf\\blobs\\5f\\5f301a8ef9c266c8b596e6793d3cc826daeff9849c5af035f5386439137955ad"
+    },
+    "assets/fonts/RobotoBlack.ttf": {
+      "hash": "354fb9e77252254f3b3b6224cf9a131ac8ed798e13015176125a2c697a19f801",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\443ce0da-f696-4033-bcd7-725bb9fc36bf\\blobs\\35\\354fb9e77252254f3b3b6224cf9a131ac8ed798e13015176125a2c697a19f801"
+    },
+    "assets/images/downloads_tab.png": {
+      "hash": "e666c5caa763afa091597babc35fe3e1127befa09bed699b10bf2d2788fc5eb3",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\443ce0da-f696-4033-bcd7-725bb9fc36bf\\blobs\\e6\\e666c5caa763afa091597babc35fe3e1127befa09bed699b10bf2d2788fc5eb3"
+    },
+    "hyperframes.json": {
+      "hash": "61153c6f06150f46572f78833e12ee65d1a5fb9845f08106689404581df8aa02",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\443ce0da-f696-4033-bcd7-725bb9fc36bf\\blobs\\61\\61153c6f06150f46572f78833e12ee65d1a5fb9845f08106689404581df8aa02"
+    },
+    "index.html": {
+      "hash": "776ecbc7ae8fbc7fa4d5353d361f1674f120393405e6a60ae74b42789b76d7d4",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\443ce0da-f696-4033-bcd7-725bb9fc36bf\\blobs\\77\\776ecbc7ae8fbc7fa4d5353d361f1674f120393405e6a60ae74b42789b76d7d4"
+    },
+    "package.json": {
+      "hash": "cbd420b9b676d00e4aabd64a3225575da74a92b8ad939d691139155bbffa588d",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\443ce0da-f696-4033-bcd7-725bb9fc36bf\\blobs\\cb\\cbd420b9b676d00e4aabd64a3225575da74a92b8ad939d691139155bbffa588d"
+    },
+    "assets/audio/master.wav": {
+      "hash": "8af48c66d123e53f00da5aba4a8548b485990558648ca8385d4a8a18c7d69045",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\443ce0da-f696-4033-bcd7-725bb9fc36bf\\blobs\\8a\\8af48c66d123e53f00da5aba4a8548b485990558648ca8385d4a8a18c7d69045"
+    },
+    "assets/clips/kalki.mp4": {
+      "hash": "1c6578a5d346a44d0041ab5c9cb05f47dbe490ec5c9997a6f23db14765a718f8",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\443ce0da-f696-4033-bcd7-725bb9fc36bf\\blobs\\1c\\1c6578a5d346a44d0041ab5c9cb05f47dbe490ec5c9997a6f23db14765a718f8"
+    },
+    "assets/images/playing_landscape.png": {
+      "hash": "fffab85ab626120ed83c565ae53743185681fb02e7af505208a8f7cc5888b7d0",
+      "content": "C:\\Users\\91958\\.cache\\hyperframes\\history\\443ce0da-f696-4033-bcd7-725bb9fc36bf\\blobs\\ff\\fffab85ab626120ed83c565ae53743185681fb02e7af505208a8f7cc5888b7d0"
+    }
+  },
+  "revisions": {
+    "14c021a8-858d-4f48-83c7-e2b241202aca": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1796027463958,
+      "endedAt": 1796027463962,
+      "files": {
+        "index.html": {
+          "before": "C:\\Users\\91958\\.cache\\hyperframes\\history\\443ce0da-f696-4033-bcd7-725bb9fc36bf\\blobs\\f8\\f86d1f2e8f2018151252f17381cbbd1911a343b9cd9293c4f5440aae8ae412e7",
+          "after": "C:\\Users\\91958\\.cache\\hyperframes\\history\\443ce0da-f696-4033-bcd7-725bb9fc36bf\\blobs\\77\\776ecbc7ae8fbc7fa4d5353d361f1674f120393405e6a60ae74b42789b76d7d4"
+        }
+      }
+    }
+  },
+  "checks": {
+    "latest": null,
+    "revisions": {},
+    "unversioned": []
+  },
+  "snapshots": {
+    "latest": {
+      "revision": null,
+      "id": "10a5d182-03fa-4819-b921-7ec14fc9571f-3"
+    },
+    "revisions": {},
+    "unversioned": [
+      {
+        "scope": "full",
+        "id": "10a5d182-03fa-4819-b921-7ec14fc9571f-0",
+        "image": "C:\\Users\\91958\\Downloads\\lumeo\\lumeo-mobile\\videos\\lumeo-ae-05-kalki\\.hyperframes\\snaps\\frame-00-at-2.5s.png",
+        "time": 2.5,
+        "metadata": {
+          "width": 1080,
+          "height": 1920,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1796026978339,
+        "contentHash": "06546b8fbed38eeed292add40aec5bfe5e2649aeb672007880d209bea5812ca9",
+        "revision": null,
+        "inputFingerprint": "aabd6e42393fd29ccaf93f5b5d50cc21abe3421be9bcf85138e18dc829f6a6dc",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "scope": "full",
+        "id": "10a5d182-03fa-4819-b921-7ec14fc9571f-1",
+        "image": "C:\\Users\\91958\\Downloads\\lumeo\\lumeo-mobile\\videos\\lumeo-ae-05-kalki\\.hyperframes\\snaps\\frame-01-at-7.8s.png",
+        "time": 7.8,
+        "metadata": {
+          "width": 1080,
+          "height": 1920,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1796026978339,
+        "contentHash": "d42e010bc5d97a70787cb3948946a35e5053056e88ff288079b6b33134caecf5",
+        "revision": null,
+        "inputFingerprint": "aabd6e42393fd29ccaf93f5b5d50cc21abe3421be9bcf85138e18dc829f6a6dc",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "scope": "full",
+        "id": "10a5d182-03fa-4819-b921-7ec14fc9571f-2",
+        "image": "C:\\Users\\91958\\Downloads\\lumeo\\lumeo-mobile\\videos\\lumeo-ae-05-kalki\\.hyperframes\\snaps\\frame-02-at-10.8s.png",
+        "time": 10.8,
+        "metadata": {
+          "width": 1080,
+          "height": 1920,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1796026978340,
+        "contentHash": "e56cbfb7e6a2da36f5e5e7bc1aaf6f4c331f6cedcd0e89265710a5e792ac26d4",
+        "revision": null,
+        "inputFingerprint": "aabd6e42393fd29ccaf93f5b5d50cc21abe3421be9bcf85138e18dc829f6a6dc",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "scope": "full",
+        "id": "10a5d182-03fa-4819-b921-7ec14fc9571f-3",
+        "image": "C:\\Users\\91958\\Downloads\\lumeo\\lumeo-mobile\\videos\\lumeo-ae-05-kalki\\.hyperframes\\snaps\\frame-03-at-17.6s.png",
+        "time": 17.6,
+        "metadata": {
+          "width": 1080,
+          "height": 1920,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1796026978340,
+        "contentHash": "ced5bf3e656de1ae36e765da1523d14ec7473444934c29470104cdb7186c0fad",
+        "revision": null,
+        "inputFingerprint": "aabd6e42393fd29ccaf93f5b5d50cc21abe3421be9bcf85138e18dc829f6a6dc",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      }
+    ]
+  },
+  "renders": {
+    "latest": {
+      "id": "59b03ea1-a9a4-4dd5-b590-3d2ab51035f3",
+      "completedAt": 1796027532163,
+      "output": "C:\\Users\\91958\\Downloads\\Lumeo-PlayStore-Assets\\Lumeo-AE-Reel-05-Kalki-Offline-TV.mp4",
+      "status": "completed",
+      "revision": "14c021a8-858d-4f48-83c7-e2b241202aca"
+    },
+    "retainedRevisions": [
+      "14c021a8-858d-4f48-83c7-e2b241202aca"
+    ]
+  },
+  "pendingArtifactCleanup": []
+}
