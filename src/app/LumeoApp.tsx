@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
-import {StatusBar, Text, View} from 'react-native';
+import {AppState, StatusBar, Text, View} from 'react-native';
 import {Bookmark, Download, Home, Radio, Search, Settings} from 'lucide-react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
@@ -33,7 +33,9 @@ import {SandboxHost} from '../engine/sandbox/SandboxHost';
 import {WafModal} from '../engine/sandbox/WafModal';
 import {settingsStorage} from '../engine/storage/settingsStore';
 import {isTV} from '../engine/utils/isTv';
-import {ADS_ENABLED} from '../features/ads/adManager';
+import {ADS_ENABLED, maybeShowAppOpenAd, preloadAppOpenAd} from '../features/ads/adManager';
+import {NoAdsModal} from '../features/ads/NoAdsModal';
+import {useBillingStore} from '../engine/billing/billingStore';
 import {AnimatedPressable} from '../design-system/components/AnimatedPressable';
 import {HomeScreen} from '../features/home/HomeScreen';
 import {WelcomeScreen} from '../features/onboarding/WelcomeScreen';
@@ -360,8 +362,12 @@ const LumeoShell: React.FC = () => {
                 if (cancelled) return;
                 setTimeout(() => {
                   void checkFollowedShowsForUpdates(false);
+                  void useBillingStore.getState().refreshEntitlements();
                   if (ADS_ENABLED) {
-                    mobileAds().initialize().catch(() => {});
+                    mobileAds()
+                      .initialize()
+                      .then(() => preloadAppOpenAd())
+                      .catch(() => {});
                   }
                 }, 250);
               });
@@ -370,8 +376,20 @@ const LumeoShell: React.FC = () => {
         });
     }
 
+    let lastAppState = AppState.currentState;
+    const appStateSub = AppState.addEventListener('change', nextState => {
+      if (lastAppState === 'background' && nextState === 'active') {
+        const currentRoute = navRef.isReady() ? navRef.getCurrentRoute()?.name : undefined;
+        if (currentRoute !== 'Player') {
+          maybeShowAppOpenAd();
+        }
+      }
+      lastAppState = nextState;
+    });
+
     return () => {
       cancelled = true;
+      appStateSub.remove();
       void import('./navigationBridge').then(m => m.registerProviderNavigator(null));
     };
   }, [nativeSplashActive]);
@@ -575,6 +593,7 @@ const LumeoShell: React.FC = () => {
         onOpenManager={() => navRef.navigate('ProviderManager')}
       />
       <ProfileLockModal visible={showProfiles} onClose={() => setShowProfiles(false)} />
+      <NoAdsModal />
       <WafModal />
       <SandboxHost />
       {TrailerModalComp ? <TrailerModalComp /> : null}
@@ -588,8 +607,12 @@ const LumeoShell: React.FC = () => {
             setShowSplash(false);
             setTimeout(() => {
               void checkFollowedShowsForUpdates(false);
+              void useBillingStore.getState().refreshEntitlements();
               if (ADS_ENABLED) {
-                mobileAds().initialize().catch(() => {});
+                mobileAds()
+                  .initialize()
+                  .then(() => preloadAppOpenAd())
+                  .catch(() => {});
               }
             }, 150);
           }}

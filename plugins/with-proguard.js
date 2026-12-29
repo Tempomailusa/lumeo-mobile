@@ -16,6 +16,9 @@ const RULES = `
 # Keep custom native modules (both com.omedvasi.lumeo and dynamic package)
 -keep class com.omedvasi.lumeo.** { *; }
 
+# Google Play Billing Library
+-keep class com.android.billingclient.** { *; }
+
 # Video player, Media3, FFmpeg decoder, Orientation, Volume, Brightness & Cast
 -keep class com.brentvatne.** { *; }
 -keep class androidx.media3.** { *; }

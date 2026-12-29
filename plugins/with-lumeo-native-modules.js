@@ -81,6 +81,7 @@ function withCustomNativeModules(config) {
       'AnimatedSplashPackage()',
       'LiquidGlassPackage()',
       'GallerySavePackage()',
+      'PlayBillingPackage()',
     ];
 
     for (const pkg of packagesToAdd) {
@@ -145,6 +146,14 @@ function withCustomNativeModules(config) {
     let contents = cfg.modResults.contents;
 
     // Add okhttp-dnsoverhttps if not present
+    if (!contents.includes('com.android.billingclient:billing-ktx')) {
+      contents = contents.replace(
+        /dependencies\s*\{/,
+        match =>
+          `${match}\n    implementation 'com.android.billingclient:billing-ktx:8.3.0'\n`,
+      );
+    }
+
     if (!contents.includes('okhttp-dnsoverhttps')) {
       // Find the dependencies block
       contents = contents.replace(

@@ -44,6 +44,11 @@ import {providerManager} from '../../engine/providers/providerManager';
 import type {Post, ProviderExtension} from '../../engine/providers/types';
 import {recordTasteSignal} from '../../engine/recommendations/smartPicker';
 import {runProviderSearches} from '../../engine/search/runProviderSearches';
+import {
+  cleanReleaseNoise,
+  extractBaseSearchTitle,
+  scoreSearchResult,
+} from '../../engine/search/searchRelevance';
 import {appStorage} from '../../engine/storage/mmkv';
 import {NonIntrusiveBanner} from '../ads/adManager';
 
@@ -68,58 +73,14 @@ interface ProviderSearchState {
   posts: SearchHit[];
 }
 
-const NOISE_STRIP_RE =
-  /\b(download|free|watch|online|full|movie|movies|web-?dl|web-?rip|blu-?ray|hdrip|hdcam|camrip|dvdrip|480p|720p|1080p|2160p|4k|10bit|hevc|x264|x265|hindi|english|tamil|telugu|malayalam|kannada|punjabi|korean|japanese|dual|multi|audio|dubbed|org|esub|esubs|hc|subbed|unrated)\b/gi;
-
-const cleanComparableTitle = (raw: string): string =>
-  raw
-    .toLowerCase()
-    .replace(/\(\d{4}\)|\[\d{4}\]/g, ' ')
-    .replace(NOISE_STRIP_RE, ' ')
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
 const normalizeGroupKey = (title: string, year?: string) => {
-  const cleanTitle = cleanComparableTitle(title).replace(/\s+/g, '');
+  const cleanTitle = cleanReleaseNoise(title).replace(/\s+/g, '');
   const fallback = title
     .toLowerCase()
     .replace(/\(\d{4}\)/g, '')
     .replace(/[^a-z0-9]/g, '');
   const cleanYear = year ? String(year).slice(0, 4) : '';
   return `${cleanTitle || fallback}_${cleanYear}`;
-};
-
-const scoreSearchMatch = (title: string, query: string): number => {
-  const qClean = cleanComparableTitle(query) || query.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').trim();
-  const tClean = cleanComparableTitle(title) || title.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').trim();
-  if (!qClean || !tClean) return 0;
-  if (tClean === qClean) return 1000;
-  let score = 0;
-  if (tClean.startsWith(`${qClean} `)) score += 700;
-  else if (tClean.includes(` ${qClean} `) || tClean.endsWith(` ${qClean}`) || tClean.includes(qClean)) {
-    score += 500;
-  }
-  const qTokens = qClean.split(' ').filter(Boolean);
-  const tTokens = tClean.split(' ').filter(Boolean);
-  if (qTokens.length > 0 && tTokens.length > 0) {
-    let matched = 0;
-    let lastPos = -1;
-    let inOrder = true;
-    for (const qt of qTokens) {
-      const idx = tTokens.findIndex((tt, pos) => pos > lastPos && (tt === qt || tt.startsWith(qt)));
-      if (idx >= 0) {
-        matched++;
-        lastPos = idx;
-      } else if (tTokens.some(tt => tt === qt || tt.startsWith(qt) || tt.includes(qt))) {
-        matched++;
-        inOrder = false;
-      }
-    }
-    score += Math.round((matched / qTokens.length) * 350);
-    if (matched === qTokens.length && inOrder) score += 150;
-  }
-  return score;
 };
 
 const SearchGroupRow: React.FC<{
@@ -304,12 +265,20 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
             );
             return;
           }
-          const mapped: SearchHit[] = outcome.posts.map(h => ({
-            ...h,
-            provider: h.provider || p.value,
-            providerValue: h.provider || p.value,
-            providerName: p.display_name,
-          }));
+          // Filter out broken-provider homepage/trending fallback garbage that has 0 token overlap
+          const mapped: SearchHit[] = outcome.posts
+            .filter(h => scoreSearchResult(h.title || '', cleanQuery) > 0)
+            .sort(
+              (a, b) =>
+                scoreSearchResult(b.title || '', cleanQuery) -
+                scoreSearchResult(a.title || '', cleanQuery),
+            )
+            .map(h => ({
+              ...h,
+              provider: h.provider || p.value,
+              providerValue: h.provider || p.value,
+              providerName: p.display_name,
+            }));
           totalFound += mapped.length;
           setProviderStates(prev =>
             prev.map(st =>
@@ -466,7 +435,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
     const queryStr = submittedQuery || query;
     if (sourceFilter !== 'All') {
       return [...filteredResults]
-        .sort((a, b) => scoreSearchMatch(b.title, queryStr) - scoreSearchMatch(a.title, queryStr))
+        .sort((a, b) => scoreSearchResult(b.title, queryStr) - scoreSearchResult(a.title, queryStr))
         .map((r, i) => ({
           key: `${r.providerValue}_${r.link}_${i}`,
           title: r.title,
@@ -498,16 +467,21 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
     });
     return Array.from(map.values()).sort((a, b) => {
       const relA =
-        scoreSearchMatch(a.title, queryStr) +
+        scoreSearchResult(a.title, queryStr) +
         Math.min(a.sources.length, 6) * 35 +
         (a.sources.some(s => s.providerValue === activeProviderValue) ? 25 : 0);
       const relB =
-        scoreSearchMatch(b.title, queryStr) +
+        scoreSearchResult(b.title, queryStr) +
         Math.min(b.sources.length, 6) * 35 +
         (b.sources.some(s => s.providerValue === activeProviderValue) ? 25 : 0);
       return relB - relA;
     });
   }, [filteredResults, sourceFilter, submittedQuery, query, activeProviderValue]);
+
+  const baseTitleSuggestion = useMemo(
+    () => (submittedQuery ? extractBaseSearchTitle(submittedQuery) : ''),
+    [submittedQuery],
+  );
 
   const trTitleMap = useAutoTranslatedMap(
     useMemo(
@@ -608,6 +582,28 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                 {providerStates.filter(p => p.isLoading).length > 3 ? '...' : ''}
               </Text>
             </View>
+          ) : null}
+
+          {baseTitleSuggestion ? (
+            <Pressable
+              onPress={() => void runSearch(baseTitleSuggestion)}
+              style={{alignSelf: 'flex-start', marginBottom: 12}}>
+              <GlassSurface
+                radius={14}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                  borderColor: theme.amberEnd,
+                }}>
+                <Search size={13} color={theme.amberEnd} />
+                <Text style={{color: theme.text, fontSize: 12.5, fontWeight: '700'}}>
+                  Search base title: “{baseTitleSuggestion}”
+                </Text>
+              </GlassSurface>
+            </Pressable>
           ) : null}
 
           {results.length > 0 ? (

@@ -4,7 +4,7 @@ const path = require('path');
 const tmdbApiKey =
   process.env.TMDB_API_KEY || process.env.EXPO_PUBLIC_TMDB_API_KEY || '';
 const admobAndroidAppId =
-  process.env.ADMOB_ANDROID_APP_ID || 'ca-app-pub-3940256099942544~3347511713';
+  process.env.ADMOB_ANDROID_APP_ID || 'ca-app-pub-8041889196861713~4505408407';
 
 module.exports = () => {
   const IS_PLAYSTORE = process.env.APP_VARIANT === 'playstore';
@@ -143,14 +143,14 @@ module.exports = () => {
       autolinking: {exclude: ['expo-splash-screen']},
       plugins,
       slug: 'lumeo',
-      version: '1.0.23',
+      version: '1.0.24',
       userInterfaceStyle: 'automatic',
       experiments: {
         reactCompiler: true,
       },
       android: {
         package: PACKAGE_NAME,
-        versionCode: 123,
+        versionCode: 125,
         permissions: [
           'FOREGROUND_SERVICE',
           'FOREGROUND_SERVICE_DATA_SYNC',
@@ -164,6 +164,7 @@ module.exports = () => {
           'POST_NOTIFICATIONS',
           'USE_BIOMETRIC',
           'USE_FINGERPRINT',
+          'com.android.vending.BILLING',
           'com.google.android.gms.permission.AD_ID',
           ...(!IS_PLAYSTORE
             ? [

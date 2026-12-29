@@ -37,7 +37,13 @@
     },
     "production": {
       "env": {
-        "APP_VARIANT": "playstore"
+        "APP_VARIANT": "playstore",
+        "EXPO_PUBLIC_ADS_ENABLED": "true",
+        "ADMOB_ANDROID_APP_ID": "ca-app-pub-8041889196861713~4505408407",
+        "EXPO_PUBLIC_ADMOB_BANNER_ID": "ca-app-pub-8041889196861713/6422171484",
+        "EXPO_PUBLIC_ADMOB_INTERSTITIAL_ID": "ca-app-pub-8041889196861713/6968966390",
+        "EXPO_PUBLIC_ADMOB_REWARDED_ID": "ca-app-pub-8041889196861713/1555811433",
+        "EXPO_PUBLIC_ADMOB_APP_OPEN_ID": "ca-app-pub-8041889196861713/9020414667"
       },
       "android": {
         "buildType": "app-bundle"
@@ -46,6 +52,7 @@
     "production_tv": {
       "env": {
         "APP_VARIANT": "playstore",
+        "EXPO_PUBLIC_ADS_ENABLED": "false",
         "EXPO_TV": "1"
       },
       "android": {

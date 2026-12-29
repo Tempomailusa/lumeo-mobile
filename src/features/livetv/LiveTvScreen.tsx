@@ -45,6 +45,7 @@ import {
 import type {EpisodeLink, Stream} from '../../engine/providers/types';
 import {settingsStorage} from '../../engine/storage/settingsStore';
 import {isTV} from '../../engine/utils/isTv';
+import {NonIntrusiveBanner} from '../ads/adManager';
 
 interface LiveTvScreenProps {
   onBack?: () => void;
@@ -541,6 +542,7 @@ export const LiveTvScreen: React.FC<LiveTvScreenProps> = ({
                 tintColor={theme.amberEnd}
               />
             }
+            ListFooterComponent={<NonIntrusiveBanner />}
             ListEmptyComponent={
               <View style={{alignItems: 'center', paddingVertical: 56, gap: 10}}>
                 <SlidersHorizontal size={28} color={theme.muted} />

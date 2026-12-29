@@ -10,6 +10,7 @@ import {useLumeoTheme} from '../../design-system/ThemeProvider';
 import {useLibraryStore} from '../../engine/library/libraryStore';
 import {providerManager} from '../../engine/providers/providerManager';
 import type {Post} from '../../engine/providers/types';
+import {NonIntrusiveBanner} from '../ads/adManager';
 
 const FILTERS = ['All', 'Movies', 'Series', '4K', 'Top Rated'] as const;
 
@@ -158,7 +159,10 @@ export const CatalogGridScreen: React.FC<CatalogGridScreenProps> = ({
         onEndReached={handleEndReached}
         onEndReachedThreshold={0.5}
         ListFooterComponent={
-          loading ? <ActivityIndicator size="small" color={theme.amberEnd} style={{marginTop: 14}} /> : null
+          <View>
+            {loading ? <ActivityIndicator size="small" color={theme.amberEnd} style={{marginTop: 14}} /> : null}
+            <NonIntrusiveBanner />
+          </View>
         }
         renderItem={renderGridItem}
       />

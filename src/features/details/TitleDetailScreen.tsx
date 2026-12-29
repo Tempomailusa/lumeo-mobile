@@ -71,7 +71,7 @@ import {recordTasteSignal} from '../../engine/recommendations/smartPicker';
 import {scheduleWhenIdle} from '../../engine/performance/idleWork';
 import {settingsStorage} from '../../engine/storage/settingsStore';
 import {ensureGalleryDownloadPermission} from '../../engine/utils/mediaPermissions';
-import {maybeShowDownloadInterstitial} from '../ads/adManager';
+import {maybeShowDownloadInterstitial, NonIntrusiveBanner} from '../ads/adManager';
 
 const fmtDurationShort = (sec: number) => {
   const s = Math.max(0, Math.floor(sec));
@@ -622,12 +622,23 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
     });
   };
 
+  const downloadGroupScope = activeGroup?.title?.trim()
+    ? activeGroup.title.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_')
+    : `g${safeGroupIdx}`;
+
+  const getEpisodeDownloadId = useCallback(
+    (epLink: string) => `${provider}_${downloadGroupScope}_${epLink}`,
+    [provider, downloadGroupScope],
+  );
+
   const findDownloadTask = useCallback(
-    (epLink: string) =>
-      useDownloadStore.getState().items.find(
-        d => d.id === `${provider}_${epLink}` || d.link === epLink,
-      ),
-    [provider],
+    (epLink: string) => {
+      const scopedId = getEpisodeDownloadId(epLink);
+      return useDownloadStore.getState().items.find(
+        d => d.id === scopedId || d.id === `${provider}_${epLink}`,
+      );
+    },
+    [provider, getEpisodeDownloadId],
   );
 
   const handleDownloadEpisode = async (ep: EpisodeLink) => {
@@ -682,7 +693,7 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
         }
       }
       enqueueDownload({
-        id: `${provider}_${ep.link}`,
+        id: getEpisodeDownloadId(ep.link),
         title: episodes.length > 1 ? `${displayTitle} - ${ep.title}` : displayTitle,
         seriesTitle: episodes.length > 1 ? displayTitle : undefined,
         poster: ep.image || displayPoster || '',
@@ -1337,7 +1348,11 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={detailHeader}
-        ListFooterComponent={<View style={{height: 120}} />}
+        ListFooterComponent={
+          <View style={{paddingHorizontal: 18, paddingTop: 12, paddingBottom: 110}}>
+            <NonIntrusiveBanner />
+          </View>
+        }
         renderItem={({item: ep, index: idx}) => {
           const epWatched = isWatched(ep.link);
           const epHist = historyByEpLink.get(ep.link);

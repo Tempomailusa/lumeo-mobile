@@ -27,6 +27,7 @@ import {
   Cloud,
   Copy,
   CreditCard,
+  Crown,
   Database,
   Download,
   ExternalLink,
@@ -63,7 +64,8 @@ import {RadioPickerSheet} from '../../design-system/components/RadioPickerSheet'
 import {showToast} from '../../design-system/components/ToastHost';
 import {useThemeStore, useLumeoTheme} from '../../design-system/ThemeProvider';
 import {ACCENT_PRESETS, type AccentName} from '../../design-system/tokens';
-import {APP_VERSION} from '../../config/appInfo';
+import {APP_VERSION, IS_PLAY_STORE_BUILD} from '../../config/appInfo';
+import {useBillingStore} from '../../engine/billing/billingStore';
 import {useDownloadStore} from '../../engine/downloader/downloadStore';
 import {useAppUpdateStore} from '../../engine/updater/appUpdater';
 import {checkFollowedShowsForUpdates} from '../../engine/library/followedCheckService';
@@ -247,6 +249,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const setAutoTranslateContent = useI18nStore(s => s.setAutoTranslateContent);
   const setAutoTranslateTitles = useI18nStore(s => s.setAutoTranslateTitles);
   const activeLangMeta = getLanguageMeta(lang);
+  const isProAdFree = useBillingStore(s => s.isProAdFree);
+  const adFreeUntil = useBillingStore(s => s.adFreeUntil);
+  const openNoAdsModal = useBillingStore(s => s.openNoAdsModal);
+  const hasRewardPass = Date.now() < adFreeUntil;
   const [showLangPicker, setShowLangPicker] = useState(false);
   const [showGuideModal, setShowGuideModal] = useState(false);
   const [langSearch, setLangSearch] = useState('');
@@ -459,6 +465,50 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 </Pressable>
               ) : null}
             </GlassSurface>
+
+            {/* Lumeo Ad-Free Pass Card */}
+            {!q ? (
+              <AnimatedPressable scaleTo={0.98} onPress={openNoAdsModal} style={{marginBottom: 20}}>
+                <GlassSurface
+                  radius={24}
+                  style={{
+                    padding: 15,
+                    borderWidth: 1.2,
+                    borderColor: isProAdFree ? theme.amberEnd : `${theme.amberEnd}66`,
+                    backgroundColor: isProAdFree ? theme.accentSoft : theme.glassStrong,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 13,
+                  }}>
+                  <View
+                    style={{
+                      width: 44,
+                      height: 44,
+                      borderRadius: 22,
+                      backgroundColor: theme.amberEnd,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                    <Crown size={21} color={theme.amberInk} />
+                  </View>
+                  <View style={{flex: 1}}>
+                    <Text style={{color: theme.text, fontSize: 16, fontWeight: '800'}}>
+                      {isProAdFree
+                        ? 'Lumeo Ad-Free Pass Active'
+                        : hasRewardPass
+                          ? '24h Ad-Free Pass Active'
+                          : 'Go Ad-Free with Lumeo Pro'}
+                    </Text>
+                    <Text style={{color: theme.muted, fontSize: 12, marginTop: 2}}>
+                      {isProAdFree
+                        ? 'Zero banners or popups enabled for your Google Play account'
+                        : 'Monthly, Yearly & Lifetime plans — or watch 1 ad for 24h free'}
+                    </Text>
+                  </View>
+                  <ChevronRight size={18} color={theme.amberEnd} />
+                </GlassSurface>
+              </AnimatedPressable>
+            ) : null}
 
             {/* Content Provider */}
             {!q ? (
@@ -2003,7 +2053,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               </View>
             </GlassSurface>
 
-            {/* Support & Donate (UPI App Chooser + Website Pay) */}
+            {/* Support & Donate (Hidden in Google Play Store builds for Payments Policy compliance) */}
+            {!IS_PLAY_STORE_BUILD ? (
+              <>
             <Text style={{color: theme.muted, fontSize: 13, fontWeight: '700', marginBottom: 8, marginLeft: 4}}>
               Support & Donate
             </Text>
@@ -2094,6 +2146,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 </Text>
               </AnimatedPressable>
             </GlassSurface>
+              </>
+            ) : null}
 
             {/* Star on GitHub Card (Vega GitHubStarButton inspired) */}
             <GlassSurface radius={26} style={{overflow: 'hidden', marginBottom: 18, borderColor: `${theme.amberEnd}55`, borderWidth: 1}}>
