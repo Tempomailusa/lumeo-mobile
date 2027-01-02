@@ -35,7 +35,7 @@ import {useLumeoTheme} from '../../design-system/ThemeProvider';
 import {useDownloadStore, type DownloadTaskItem} from '../../engine/downloader/downloadStore';
 import {useT} from '../../engine/i18n/i18nStore';
 import {useLibraryStore} from '../../engine/library/libraryStore';
-import {NonIntrusiveBanner} from '../ads/adManager';
+import {SectionAdCard} from '../ads/adManager';
 
 const fmtBytes = (b: number) => {
   if (!b || b <= 0) return '0 MB';
@@ -522,7 +522,7 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
         ) : null}
 
         <View style={{marginTop: 18}}>
-          <NonIntrusiveBanner />
+          <SectionAdCard variant="card" />
         </View>
       </ScrollView>
 

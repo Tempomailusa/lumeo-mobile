@@ -45,7 +45,7 @@ import {
 import type {EpisodeLink, Stream} from '../../engine/providers/types';
 import {settingsStorage} from '../../engine/storage/settingsStore';
 import {isTV} from '../../engine/utils/isTv';
-import {NonIntrusiveBanner} from '../ads/adManager';
+import {ADS_ENABLED, SectionAdCard, useIsAdFree} from '../ads/adManager';
 
 interface LiveTvScreenProps {
   onBack?: () => void;
@@ -236,6 +236,8 @@ export const LiveTvScreen: React.FC<LiveTvScreenProps> = ({
   const [countryQuery, setCountryQuery] = useState('');
 
   const numColumns = isTV ? 4 : width >= 900 ? 4 : width >= 600 ? 3 : 2;
+  const adFree = useIsAdFree();
+  const adsActive = ADS_ENABLED && !adFree;
 
   const loadData = useCallback(
     async (force = false) => {
@@ -299,6 +301,21 @@ export const LiveTvScreen: React.FC<LiveTvScreenProps> = ({
 
   const filteredChannelsRef = useRef(filteredChannels);
   filteredChannelsRef.current = filteredChannels;
+
+  const liveEntries = useMemo<
+    Array<{kind: 'channel'; key: string; channel: LiveChannel} | {kind: 'ad'; key: string}>
+  >(() => {
+    const out: Array<
+      {kind: 'channel'; key: string; channel: LiveChannel} | {kind: 'ad'; key: string}
+    > = [];
+    filteredChannels.forEach((ch, idx) => {
+      out.push({kind: 'channel', key: ch.id, channel: ch});
+      if (adsActive && (idx + 1) % 8 === 0 && idx < filteredChannels.length - 1) {
+        out.push({kind: 'ad', key: `ltv_ad_${idx}`});
+      }
+    });
+    return out;
+  }, [filteredChannels, adsActive]);
 
   const handlePlayChannel = useCallback(
     (ch: LiveChannel) => {
@@ -522,16 +539,20 @@ export const LiveTvScreen: React.FC<LiveTvScreenProps> = ({
         ) : (
           <FlashList
             key={`cols-${numColumns}`}
-            data={filteredChannels}
+            data={liveEntries}
             numColumns={numColumns}
-            keyExtractor={item => item.id}
+            keyExtractor={item => item.key}
+            getItemType={item => item.kind}
+            overrideItemLayout={(layout, item) => {
+              if (item.kind === 'ad') layout.span = numColumns;
+            }}
             drawDistance={760}
             maxItemsInRecyclePool={18}
             overScrollMode="never"
             removeClippedSubviews
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{paddingHorizontal: 9, paddingBottom: 110}}
-            extraData={favorites.length}
+            extraData={`${favorites.length}_${adsActive ? 1 : 0}`}
             refreshControl={
               <RefreshControl
                 refreshing={refreshing}
@@ -542,7 +563,11 @@ export const LiveTvScreen: React.FC<LiveTvScreenProps> = ({
                 tintColor={theme.amberEnd}
               />
             }
-            ListFooterComponent={<NonIntrusiveBanner />}
+            ListFooterComponent={
+              <View style={{paddingHorizontal: 9}}>
+                <SectionAdCard variant="card" />
+              </View>
+            }
             ListEmptyComponent={
               <View style={{alignItems: 'center', paddingVertical: 56, gap: 10}}>
                 <SlidersHorizontal size={28} color={theme.muted} />
@@ -554,22 +579,31 @@ export const LiveTvScreen: React.FC<LiveTvScreenProps> = ({
                 </Text>
               </View>
             }
-            renderItem={({item}) => (
-              <LiveChannelTile
-                item={item}
-                isFav={favoriteSet.has(item.id)}
-                cardBg={theme.glass}
-                tileLogoBg={theme.glassStrong}
-                borderColor={theme.border}
-                topHighlight={theme.topHighlight}
-                textColor={theme.text}
-                mutedColor={theme.muted}
-                amberEnd={theme.amberEnd}
-                amberInk={theme.amberInk}
-                onPress={handlePlayChannel}
-                onToggleFavorite={toggleFavorite}
-              />
-            )}
+            renderItem={({item}) => {
+              if (item.kind === 'ad') {
+                return (
+                  <View style={{width: '100%', paddingHorizontal: 9}}>
+                    <SectionAdCard variant="card" />
+                  </View>
+                );
+              }
+              return (
+                <LiveChannelTile
+                  item={item.channel}
+                  isFav={favoriteSet.has(item.channel.id)}
+                  cardBg={theme.glass}
+                  tileLogoBg={theme.glassStrong}
+                  borderColor={theme.border}
+                  topHighlight={theme.topHighlight}
+                  textColor={theme.text}
+                  mutedColor={theme.muted}
+                  amberEnd={theme.amberEnd}
+                  amberInk={theme.amberInk}
+                  onPress={handlePlayChannel}
+                  onToggleFavorite={toggleFavorite}
+                />
+              );
+            }}
           />
         )}
       </View>

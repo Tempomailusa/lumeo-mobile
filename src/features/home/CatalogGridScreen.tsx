@@ -10,9 +10,13 @@ import {useLumeoTheme} from '../../design-system/ThemeProvider';
 import {useLibraryStore} from '../../engine/library/libraryStore';
 import {providerManager} from '../../engine/providers/providerManager';
 import type {Post} from '../../engine/providers/types';
-import {NonIntrusiveBanner} from '../ads/adManager';
+import {ADS_ENABLED, SectionAdCard, useIsAdFree} from '../ads/adManager';
 
 const FILTERS = ['All', 'Movies', 'Series', '4K', 'Top Rated'] as const;
+
+type GridEntry =
+  | {kind: 'post'; key: string; post: Post}
+  | {kind: 'ad'; key: string};
 
 interface CatalogGridScreenProps {
   title: string;
@@ -36,6 +40,7 @@ export const CatalogGridScreen: React.FC<CatalogGridScreenProps> = ({
   const theme = useLumeoTheme();
   const insets = useSafeAreaInsets();
   const isWatched = useLibraryStore(s => s.isWatched);
+  const adFree = useIsAdFree();
 
   const [posts, setPosts] = useState<Post[]>(initialPosts);
   const [page, setPage] = useState(1);
@@ -70,35 +75,57 @@ export const CatalogGridScreen: React.FC<CatalogGridScreenProps> = ({
     return list;
   }, [posts, activeFilter]);
 
+  /** Insert a full-width Ad section after every 6 poster cards */
+  const gridEntries = useMemo<GridEntry[]>(() => {
+    const out: GridEntry[] = [];
+    filteredPosts.forEach((post, idx) => {
+      out.push({kind: 'post', key: `${post.link}_${idx}`, post});
+      if (ADS_ENABLED && !adFree && (idx + 1) % 6 === 0 && idx < filteredPosts.length - 1) {
+        out.push({kind: 'ad', key: `grid_ad_${idx}`});
+      }
+    });
+    return out;
+  }, [filteredPosts, adFree]);
+
   const handleEndReached = useCallback(() => {
     if (!isVirtualList && !loading && posts.length >= 10) setPage(p => p + 1);
   }, [isVirtualList, loading, posts.length]);
 
   const renderGridItem = useCallback(
-    ({item}: {item: Post}) => (
-      <View style={{flex: 1, marginBottom: 14, alignItems: 'center'}}>
-        <PosterCard
-          width={108}
-          title={item.title}
-          image={item.image}
-          rating={item.rating}
-          subtitle={item.year}
-          watched={isWatched(item.link)}
-          onPress={() => {
-            if ((item.provider || provider) === '__discovery__') {
-              onSearchTitle?.(item.title);
-            } else {
-              onOpenTitle({
-                link: item.link,
-                provider: item.provider || provider,
-                poster: item.image,
-                title: item.title,
-              });
-            }
-          }}
-        />
-      </View>
-    ),
+    ({item}: {item: GridEntry}) => {
+      if (item.kind === 'ad') {
+        return (
+          <View style={{width: '100%', paddingHorizontal: 4}}>
+            <SectionAdCard variant="card" />
+          </View>
+        );
+      }
+      const post = item.post;
+      return (
+        <View style={{flex: 1, marginBottom: 14, alignItems: 'center'}}>
+          <PosterCard
+            width={108}
+            title={post.title}
+            image={post.image}
+            rating={post.rating}
+            subtitle={post.year}
+            watched={isWatched(post.link)}
+            onPress={() => {
+              if ((post.provider || provider) === '__discovery__') {
+                onSearchTitle?.(post.title);
+              } else {
+                onOpenTitle({
+                  link: post.link,
+                  provider: post.provider || provider,
+                  poster: post.image,
+                  title: post.title,
+                });
+              }
+            }}
+          />
+        </View>
+      );
+    },
     [isWatched, onOpenTitle, onSearchTitle, provider],
   );
 
@@ -149,10 +176,16 @@ export const CatalogGridScreen: React.FC<CatalogGridScreenProps> = ({
       </View>
 
       <FlashList
-        data={filteredPosts}
+        data={gridEntries}
         numColumns={3}
-        keyExtractor={(item, i) => `${item.link}_${i}`}
-        extraData={`${filter}_${provider}_${filteredPosts.length}_${loading}`}
+        keyExtractor={item => item.key}
+        getItemType={item => item.kind}
+        overrideItemLayout={(layout, item) => {
+          if (item.kind === 'ad') {
+            layout.span = 3;
+          }
+        }}
+        extraData={`${filter}_${provider}_${filteredPosts.length}_${loading}_${adFree ? 1 : 0}`}
         removeClippedSubviews={false}
         contentContainerStyle={{paddingHorizontal: 14, paddingBottom: 110}}
         drawDistance={400}
@@ -161,7 +194,7 @@ export const CatalogGridScreen: React.FC<CatalogGridScreenProps> = ({
         ListFooterComponent={
           <View>
             {loading ? <ActivityIndicator size="small" color={theme.amberEnd} style={{marginTop: 14}} /> : null}
-            <NonIntrusiveBanner />
+            <SectionAdCard variant="banner" />
           </View>
         }
         renderItem={renderGridItem}

@@ -8,6 +8,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  Share,
   StatusBar,
   StyleSheet,
   Text,
@@ -61,6 +62,7 @@ import {
   Sparkles,
   Subtitles,
   Unlock,
+  Users,
   X,
 } from 'lucide-react-native';
 import {LumeoStreamLoader} from '../../design-system/components/LumeoStreamLoader';
@@ -93,6 +95,7 @@ import {providerManager} from '../../engine/providers/providerManager';
 import type {EpisodeLink, Stream} from '../../engine/providers/types';
 import {recordTasteSignal} from '../../engine/recommendations/smartPicker';
 import {settingsStorage} from '../../engine/storage/settingsStore';
+import {useWatchTogetherStore} from '../../engine/watchTogether/watchTogetherService';
 import {
   extractStreamLanguageOptions,
   formatAudioTrackLabel,
@@ -361,6 +364,84 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
   const streamLoadedRef = useRef(false);
   const controlsVisibleRef = useRef(controlsVisible);
   controlsVisibleRef.current = controlsVisible;
+
+  const partyRole = useWatchTogetherStore(s => s.role);
+  const partyStatus = useWatchTogetherStore(s => s.status);
+  const partyPeersCount = useWatchTogetherStore(s => s.peersCount);
+  const partyShareUrl = useWatchTogetherStore(s => s.shareUrl);
+  const partyRoom = useWatchTogetherStore(s => s.room);
+  const partyCode = useWatchTogetherStore(s => s.code);
+  const partyRemoteState = useWatchTogetherStore(s => s.remoteState);
+  const partyRemoteCommand = useWatchTogetherStore(s => s.remoteCommand);
+  const publishHostState = useWatchTogetherStore(s => s.publishHostState);
+  const startHostParty = useWatchTogetherStore(s => s.startHostParty);
+  const leaveParty = useWatchTogetherStore(s => s.leaveParty);
+  const lastRemoteStateAtRef = useRef(0);
+  const lastRemoteCmdAtRef = useRef(0);
+
+  // Watch Together Host -> publish pause/resume/episode changes immediately
+  useEffect(() => {
+    if (partyRole !== 'host' || partyStatus !== 'connected') return;
+    publishHostState({
+      playing: !paused,
+      positionSec: positionRef.current,
+      episodeLink,
+      episodeTitle,
+      infoLink,
+      provider,
+      title,
+      poster,
+      type,
+    });
+  }, [partyRole, partyStatus, paused, episodeLink, episodeTitle, infoLink, provider, title, poster, type, publishHostState]);
+
+  // Watch Together Host -> handle remote guest commands
+  useEffect(() => {
+    if (partyRole !== 'host' || !partyRemoteCommand) return;
+    if (partyRemoteCommand.issuedAt <= lastRemoteCmdAtRef.current) return;
+    lastRemoteCmdAtRef.current = partyRemoteCommand.issuedAt;
+    if (partyRemoteCommand.action === 'play') {
+      setPaused(false);
+      showToast('Watch Party resumed');
+    } else if (partyRemoteCommand.action === 'pause') {
+      setPaused(true);
+      showToast('Watch Party paused');
+    } else if (partyRemoteCommand.action === 'seek') {
+      try {
+        videoRef.current?.seek(partyRemoteCommand.positionSec);
+        positionRef.current = partyRemoteCommand.positionSec;
+        setPosition(partyRemoteCommand.positionSec);
+      } catch {}
+    }
+  }, [partyRole, partyRemoteCommand, showToast]);
+
+  // Watch Together Guest -> follow host play/pause/seek/episode state
+  useEffect(() => {
+    if (partyRole !== 'guest' || partyStatus !== 'connected' || !partyRemoteState) return;
+    if (partyRemoteState.updatedAt <= lastRemoteStateAtRef.current) return;
+    lastRemoteStateAtRef.current = partyRemoteState.updatedAt;
+
+    if (
+      partyRemoteState.episodeLink &&
+      partyRemoteState.episodeLink !== episodeLink
+    ) {
+      const matchEp = allEpisodes.find(e => e.link === partyRemoteState.episodeLink);
+      if (matchEp) {
+        onSwitchEpisode(matchEp);
+        return;
+      }
+    }
+
+    setPaused(!partyRemoteState.playing);
+    const drift = Math.abs(positionRef.current - partyRemoteState.positionSec);
+    if (drift > 2.8) {
+      try {
+        videoRef.current?.seek(partyRemoteState.positionSec);
+        positionRef.current = partyRemoteState.positionSec;
+        setPosition(partyRemoteState.positionSec);
+      } catch {}
+    }
+  }, [partyRole, partyStatus, partyRemoteState, episodeLink, allEpisodes, onSwitchEpisode]);
 
   // Immersive landscape lifecycle
   useFocusEffect(
@@ -1372,6 +1453,19 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                     setPosition(cur);
                     if (typeof p?.playableDuration === 'number') setBufferedPos(p.playableDuration);
                   }
+                  if (partyRole === 'host' && partyStatus === 'connected') {
+                    publishHostState({
+                      playing: !paused,
+                      positionSec: cur,
+                      episodeLink,
+                      episodeTitle,
+                      infoLink,
+                      provider,
+                      title,
+                      poster,
+                      type,
+                    });
+                  }
                   const sec = Math.floor(cur);
                   if (sec % 5 === 0 && lastSavedSecRef.current !== sec) {
                     lastSavedSecRef.current = sec;
@@ -1640,6 +1734,27 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
               paddingHorizontal: 6,
               gap: 6,
             }}>
+            {partyRole !== 'idle' ? (
+              <Pressable onPress={() => setActiveSheet('more')} hitSlop={6}>
+                <View
+                  style={{
+                    height: 28,
+                    paddingHorizontal: 8,
+                    borderRadius: 14,
+                    backgroundColor: 'rgba(52, 211, 153, 0.22)',
+                    borderWidth: 1,
+                    borderColor: 'rgba(52, 211, 153, 0.5)',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 4,
+                  }}>
+                  <Users size={13} color="#34D399" />
+                  <Text style={{color: '#34D399', fontSize: 10.5, fontWeight: '800'}}>
+                    {partyPeersCount + 1}
+                  </Text>
+                </View>
+              </Pressable>
+            ) : null}
             {showCtrl('sleep') ? (
               <Pressable onPress={() => setActiveSheet('sleep')} hitSlop={6}>
                 <View
@@ -2381,6 +2496,115 @@ export const PlayerScreen: React.FC<PlayerScreenProps> = ({
                     </View>
                   ) : activeSheet === 'more' ? (
                     <>
+                      <PlayerSheetSectionLabel label="Watch Together" />
+                      <PlayerSheetCard
+                        style={{
+                          paddingHorizontal: 13,
+                          paddingVertical: 11,
+                          marginBottom: 8,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 10,
+                        }}>
+                        <View style={{flex: 1}}>
+                          <Text style={{color: '#FFF', fontWeight: '800', fontSize: 13}}>
+                            {partyRole === 'host'
+                              ? `Hosting Party (${partyPeersCount + 1} watching)`
+                              : partyRole === 'guest'
+                                ? 'Synced to Watch Party Host'
+                                : 'Start Watch Party'}
+                          </Text>
+                          <Text numberOfLines={1} style={{color: 'rgba(255,255,255,0.56)', fontSize: 11}}>
+                            {partyRole !== 'idle' && partyRoom && partyCode
+                              ? `Code: WT:${partyRoom}:${partyCode}`
+                              : 'Invite friends to watch in real-time sync'}
+                          </Text>
+                        </View>
+                        {partyRole === 'host' && partyShareUrl ? (
+                          <View style={{flexDirection: 'row', gap: 6}}>
+                            <Pressable
+                              onPress={() => {
+                                void Share.share({
+                                  title: `Watch Together: ${title}`,
+                                  message: `Join my Lumeo Watch Party for "${title}"!\n${partyShareUrl}\n\nCode: WT:${partyRoom}:${partyCode}`,
+                                }).catch(() => {});
+                              }}
+                              style={{
+                                paddingHorizontal: 11,
+                                paddingVertical: 6,
+                                borderRadius: 12,
+                                backgroundColor: '#F59E0B',
+                              }}>
+                              <Text style={{color: '#111', fontWeight: '900', fontSize: 11.5}}>
+                                Invite
+                              </Text>
+                            </Pressable>
+                            <Pressable
+                              onPress={() => {
+                                leaveParty();
+                                showToast('Watch Party ended');
+                              }}
+                              style={{
+                                paddingHorizontal: 10,
+                                paddingVertical: 6,
+                                borderRadius: 12,
+                                backgroundColor: 'rgba(239,68,68,0.22)',
+                              }}>
+                              <Text style={{color: '#FCA5A5', fontWeight: '800', fontSize: 11.5}}>
+                                End
+                              </Text>
+                            </Pressable>
+                          </View>
+                        ) : partyRole === 'guest' ? (
+                          <Pressable
+                            onPress={() => {
+                              leaveParty();
+                              showToast('Left Watch Party');
+                            }}
+                            style={{
+                              paddingHorizontal: 11,
+                              paddingVertical: 6,
+                              borderRadius: 12,
+                              backgroundColor: 'rgba(239,68,68,0.22)',
+                            }}>
+                            <Text style={{color: '#FCA5A5', fontWeight: '800', fontSize: 11.5}}>
+                              Leave
+                            </Text>
+                          </Pressable>
+                        ) : (
+                          <Pressable
+                            onPress={async () => {
+                              const res = await startHostParty({
+                                provider,
+                                infoLink,
+                                episodeLink,
+                                title,
+                                episodeTitle,
+                                poster,
+                                type,
+                              });
+                              if (res.ok && res.shareUrl) {
+                                void Share.share({
+                                  title: `Watch Together: ${title}`,
+                                  message: `Join my Lumeo Watch Party for "${title}"!\n${res.shareUrl}\n\nCode: ${res.compactCode}`,
+                                }).catch(() => {});
+                              } else {
+                                showToast(res.error || 'Could not create Watch Party');
+                              }
+                            }}
+                            style={{
+                              paddingHorizontal: 12,
+                              paddingVertical: 6,
+                              borderRadius: 12,
+                              backgroundColor: '#F59E0B',
+                            }}>
+                            <Text style={{color: '#111', fontWeight: '900', fontSize: 11.5}}>
+                              Create & Invite
+                            </Text>
+                          </Pressable>
+                        )}
+                      </PlayerSheetCard>
                       <PlayerSheetSectionLabel label="Controls & Visuals" />
                       <View style={{flexDirection: winW > winH ? 'row' : 'column', flexWrap: 'wrap', gap: 8}}>
                         <PlayerSheetCard

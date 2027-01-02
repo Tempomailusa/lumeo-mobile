@@ -496,13 +496,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       {isProAdFree
                         ? 'Lumeo Ad-Free Pass Active'
                         : hasRewardPass
-                          ? '24h Ad-Free Pass Active'
+                          ? '30 Min Ad-Free Pass Active'
                           : 'Go Ad-Free with Lumeo Pro'}
                     </Text>
                     <Text style={{color: theme.muted, fontSize: 12, marginTop: 2}}>
                       {isProAdFree
                         ? 'Zero banners or popups enabled for your Google Play account'
-                        : 'Monthly, Yearly & Lifetime plans — or watch 1 ad for 24h free'}
+                        : 'Monthly, Yearly & Lifetime plans — or watch 1 ad for 30 min free'}
                     </Text>
                   </View>
                   <ChevronRight size={18} color={theme.amberEnd} />

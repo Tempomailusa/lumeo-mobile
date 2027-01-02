@@ -16,7 +16,8 @@
     },
     "preview": {
       "env": {
-        "APP_VARIANT": "standalone"
+        "APP_VARIANT": "standalone",
+        "EXPO_PUBLIC_ADS_ENABLED": "true"
       },
       "distribution": "internal",
       "android": {
@@ -43,7 +44,8 @@
         "EXPO_PUBLIC_ADMOB_BANNER_ID": "ca-app-pub-8041889196861713/6422171484",
         "EXPO_PUBLIC_ADMOB_INTERSTITIAL_ID": "ca-app-pub-8041889196861713/6968966390",
         "EXPO_PUBLIC_ADMOB_REWARDED_ID": "ca-app-pub-8041889196861713/1555811433",
-        "EXPO_PUBLIC_ADMOB_APP_OPEN_ID": "ca-app-pub-8041889196861713/9020414667"
+        "EXPO_PUBLIC_ADMOB_APP_OPEN_ID": "ca-app-pub-8041889196861713/9020414667",
+        "EXPO_PUBLIC_ADMOB_NATIVE_ID": "ca-app-pub-8041889196861713/3563005593"
       },
       "android": {
         "buildType": "app-bundle"

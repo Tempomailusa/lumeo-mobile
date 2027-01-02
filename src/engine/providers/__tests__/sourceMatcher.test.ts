@@ -2,6 +2,7 @@ import {
   cleanMediaTitle,
   extractSearchIdentity,
   MIN_SWITCH_SOURCE_SCORE,
+  sanitizeDisplayTitle,
   scoreSourceMatch,
 } from '../sourceMatcher';
 
@@ -44,5 +45,14 @@ describe('sourceMatcher', () => {
     const id = extractSearchIdentity('[18+] The Good Doctor (2017) Season 1 1080p WEB-DL Dual Audio');
     expect(cleanMediaTitle(id.query)).toBe('The Good Doctor');
     expect(id.year).toBe('2017');
+  });
+
+  it('never leaves dangling open parentheses or brackets on titles like Black Doves (', () => {
+    expect(cleanMediaTitle('Black Doves (Season 1)')).toBe('Black Doves');
+    expect(cleanMediaTitle('Black Doves (Hindi Dubbed)')).toBe('Black Doves');
+    expect(cleanMediaTitle('Black Doves (2024 Hindi)')).toBe('Black Doves');
+    expect(cleanMediaTitle('Black Doves (')).toBe('Black Doves');
+    expect(sanitizeDisplayTitle('Black Doves (')).toBe('Black Doves');
+    expect(sanitizeDisplayTitle('Black Doves (2024) [')).toBe('Black Doves (2024)');
   });
 });

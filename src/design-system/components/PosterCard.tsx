@@ -3,6 +3,7 @@ import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {Image} from 'expo-image';
 import {Check, Film, Star} from 'lucide-react-native';
 import {useLumeoTheme} from '../ThemeProvider';
+import {sanitizeDisplayTitle} from '../../engine/providers/sourceMatcher';
 import {RADIUS} from '../tokens';
 
 const styles = StyleSheet.create({
@@ -106,6 +107,7 @@ export const PosterCard: React.FC<PosterCardProps> = React.memo(
     const theme = useLumeoTheme();
     const cardHeight = Math.round(width * 1.5);
     const [imgFailed, setImgFailed] = useState(false);
+    const safeTitle = sanitizeDisplayTitle(title) || title;
 
     useEffect(() => {
       setImgFailed(false);
@@ -183,7 +185,7 @@ export const PosterCard: React.FC<PosterCardProps> = React.memo(
           numberOfLines={1}
           ellipsizeMode="tail"
           style={[styles.title, {color: theme.text, width, maxWidth: width}]}>
-          {title}
+          {safeTitle}
         </Text>
         {subtitle ? (
           <Text

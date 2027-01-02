@@ -114,12 +114,28 @@ export function extractYear(raw?: string): string | undefined {
   return m ? m[1] : undefined;
 }
 
+export function sanitizeDisplayTitle(raw?: string): string {
+  if (!raw) return '';
+  return raw
+    .replace(/\(\s*\)|\[\s*\]|\{\s*\}/g, ' ')
+    .replace(/\(\s*(?:[^()]*)$/g, ' ')
+    .replace(/\[\s*(?:[^[\]]*)$/g, ' ')
+    .replace(/\{\s*(?:[^{}]*)$/g, ' ')
+    .replace(/[:\-–|/([{]+$/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function cleanMediaTitle(raw?: string): string {
   if (!raw) return '';
   let cleaned = raw
     .replace(/^\s*(?:\[\s*18\+\s*\]|download|watch)\s+/gi, '')
     .replace(/\{[^}]*\}?/g, ' ')
     .replace(/\[[^\]]*\]?/g, ' ')
+    .replace(
+      /\(\s*(?:(?:19[5-9]\d|20[0-3]\d)\s*(?:[-–|/,\s]+)?\s*)?(?:hindi|english|tamil|telugu|malayalam|kannada|punjabi|bengali|marathi|dual|multi|season|complete|subbed|dubbed|1080p|720p|480p|4k|web-?dl)[^)]*(?:\)|$)/gi,
+      ' ',
+    )
     .replace(
       /\b(?:1080p|720p|480p|360p|2160p|4K|UHD|FHD|WEB-?DL|WEBRip|BluRay|BRRip|HDRip|DVDRip|HDCAM|CAMRip|x264|x265|HEVC|10bit|AAC|ESub|MSub|Dual\s*Audio|Multi\s*Audio|Hindi\s*Dubbed|South\s*Hindi|Full\s*Movie|Original\s*Series|WEB\s*Series|Season\s*\d+(?:\s*[-–to]+\s*\d+)?|S\d{1,2}(?:E\d{1,3}(?:[-–]\d{1,3})?)?|Episode\s*\d+(?:\s*[-–]\d+)?|Added|Complete)\b.*$/i,
       ' ',
@@ -128,14 +144,12 @@ export function cleanMediaTitle(raw?: string): string {
       /\s+(?:Hindi|English|Tamil|Telugu|Malayalam|Kannada|Punjabi|Bengali|Marathi)(?:\s*(?:Dubbed|Subbed|Audio|Movie|Full|HQ|\+|[-–/]|$)).*$/i,
       ' ',
     )
-    .replace(/\(\s*(?:hindi|english|tamil|telugu|dual|multi|season|complete|subbed|dubbed)[^)]*\)/gi, ' ')
-    .replace(/\(\s*\)/g, ' ')
-    .replace(/[:\-–|]+$/g, ' ')
-    .replace(/\s+/g, ' ')
     .trim();
 
+  cleaned = sanitizeDisplayTitle(cleaned);
+
   if (!cleaned) {
-    cleaned = raw.replace(/\[[^\]]*\]|\{[^}]*\}/g, ' ').replace(/\s+/g, ' ').trim();
+    cleaned = sanitizeDisplayTitle(raw.replace(/\[[^\]]*\]|\{[^}]*\}/g, ' '));
   }
   return cleaned || raw.trim();
 }

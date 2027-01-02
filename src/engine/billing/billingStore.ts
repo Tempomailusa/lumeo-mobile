@@ -102,7 +102,7 @@ export const useBillingStore = create<BillingStoreState>((set, get) => {
 
     hasAnyAdFree: () => get().isProAdFree || Date.now() < get().adFreeUntil,
 
-    grantRewardedPass: (durationMs = 24 * 60 * 60 * 1000) => {
+    grantRewardedPass: (durationMs = 30 * 60 * 1000) => {
       const nextUntil = Date.now() + durationMs;
       settingsStorage.setAdFreeUntil(nextUntil);
       set({adFreeUntil: nextUntil});

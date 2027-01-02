@@ -41,6 +41,7 @@ import {
 } from '../../engine/metadata/publicMetadata';
 import {useProviderStore} from '../../engine/providers/activeProviderStore';
 import {providerManager} from '../../engine/providers/providerManager';
+import {sanitizeDisplayTitle} from '../../engine/providers/sourceMatcher';
 import type {Post, ProviderExtension} from '../../engine/providers/types';
 import {recordTasteSignal} from '../../engine/recommendations/smartPicker';
 import {runProviderSearches} from '../../engine/search/runProviderSearches';
@@ -50,7 +51,12 @@ import {
   scoreSearchResult,
 } from '../../engine/search/searchRelevance';
 import {appStorage} from '../../engine/storage/mmkv';
-import {NonIntrusiveBanner} from '../ads/adManager';
+import {
+  ADS_ENABLED,
+  NativePosterAdCard,
+  SectionAdCard,
+  useIsAdFree,
+} from '../ads/adManager';
 
 const SEARCH_HISTORY_KEY = 'lumeo.searchHistory.v1';
 
@@ -130,7 +136,7 @@ const SearchGroupRow: React.FC<{
         </View>
         <View style={{flex: 1, minWidth: 0}}>
           <Text numberOfLines={1} style={{color: textColor, fontSize: 15.5, fontWeight: '700'}}>
-            {displayTitle}
+            {sanitizeDisplayTitle(displayTitle) || displayTitle}
           </Text>
           <Text numberOfLines={1} style={{color: mutedColor, fontSize: 12.5, marginTop: 2}}>
             {g.year || g.tag || 'Available'}
@@ -494,11 +500,24 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
     'title',
   );
 
+  const adFree = useIsAdFree();
+  const adsActive = ADS_ENABLED && !adFree;
   const inResultsView = Boolean(submittedQuery);
-  const unifiedListData = useMemo(
-    () => (inResultsView && viewMode === 'unified' && results.length > 0 ? groupedResults : []),
-    [inResultsView, viewMode, results.length, groupedResults],
-  );
+  type SearchFeedRow =
+    | {kind: 'result'; key: string; item: GroupedSearchItem}
+    | {kind: 'ad'; key: string};
+
+  const unifiedFeedRows = useMemo<SearchFeedRow[]>(() => {
+    if (!inResultsView || viewMode !== 'unified' || results.length === 0) return [];
+    const out: SearchFeedRow[] = [];
+    groupedResults.forEach((item, idx) => {
+      out.push({kind: 'result', key: item.key, item});
+      if (adsActive && (idx + 1) % 6 === 0 && idx < groupedResults.length - 1) {
+        out.push({kind: 'ad', key: `search_ad_${idx}`});
+      }
+    });
+    return out;
+  }, [inResultsView, viewMode, results.length, groupedResults, adsActive]);
 
   const handleOpenSourceChooser = useCallback(
     (item: GroupedSearchItem) => {
@@ -678,8 +697,18 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                       <FlatList
                         key={`search_rail_${st.value}`}
                         horizontal
-                        data={st.posts}
-                        keyExtractor={(post, idx) => `${st.value}_${post.link}_${idx}`}
+                        data={
+                          adsActive && st.posts.length >= 4
+                            ? st.posts.flatMap((p, idx) =>
+                                (idx + 1) % 4 === 0 && idx < 8 && idx < st.posts.length - 1
+                                  ? [p, {__adKey: `sr_ad_${st.value}_${idx}`} as any]
+                                  : [p],
+                              )
+                            : st.posts
+                        }
+                        keyExtractor={(post, idx) =>
+                          '__adKey' in post ? (post as any).__adKey : `${st.value}_${post.link}_${idx}`
+                        }
                         getItemLayout={(_, index) => ({length: 122, offset: 122 * index, index})}
                         removeClippedSubviews={false}
                         initialNumToRender={6}
@@ -688,16 +717,19 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
                         showsHorizontalScrollIndicator={false}
                         style={{marginHorizontal: -18}}
                         contentContainerStyle={{paddingHorizontal: 18, gap: 10}}
-                        renderItem={({item: post}) => (
-                          <PosterCard
-                            width={112}
-                            title={trTitleMap[post.title] || post.title}
-                            image={post.image}
-                            subtitle={post.year || post.tag}
-                            rating={post.rating}
-                            onPress={() => handleOpenHit(post)}
-                          />
-                        )}
+                        renderItem={({item: post}) => {
+                          if ('__adKey' in post) return <NativePosterAdCard width={112} />;
+                          return (
+                            <PosterCard
+                              width={112}
+                              title={trTitleMap[post.title] || post.title}
+                              image={post.image}
+                              subtitle={post.year || post.tag}
+                              rating={post.rating}
+                              onPress={() => handleOpenHit(post)}
+                            />
+                          );
+                        }}
                       />
                     </View>
                   ))}
@@ -856,7 +888,7 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
         </View>
       ) : null}
 
-      <NonIntrusiveBanner />
+      <SectionAdCard variant="card" />
     </>
   );
 
@@ -966,8 +998,10 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
       </View>
 
       <FlashList
-        data={unifiedListData}
-        keyExtractor={g => g.key}
+        data={unifiedFeedRows}
+        keyExtractor={row => row.key}
+        getItemType={row => row.kind}
+        extraData={adsActive ? 1 : 0}
         drawDistance={450}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -977,19 +1011,23 @@ export const SearchScreen: React.FC<SearchScreenProps> = ({
         }}
         ListHeaderComponent={searchListHeader}
         ListFooterComponent={searchListFooter}
-        renderItem={({item: g}) => (
-          <SearchGroupRow
-            item={g}
-            displayTitle={trTitleMap[g.title] || g.title}
-            sourcesLabel={t('sourcesAvailable')}
-            textColor={theme.text}
-            mutedColor={theme.muted}
-            glassStrong={theme.glassStrong}
-            accentSoft={theme.accentSoft}
-            onPress={handleOpenSourceChooser}
-            onOpenHit={handleOpenHit}
-          />
-        )}
+        renderItem={({item: row}) => {
+          if (row.kind === 'ad') return <SectionAdCard variant="card" />;
+          const g = row.item;
+          return (
+            <SearchGroupRow
+              item={g}
+              displayTitle={trTitleMap[g.title] || g.title}
+              sourcesLabel={t('sourcesAvailable')}
+              textColor={theme.text}
+              mutedColor={theme.muted}
+              glassStrong={theme.glassStrong}
+              accentSoft={theme.accentSoft}
+              onPress={handleOpenSourceChooser}
+              onOpenHit={handleOpenHit}
+            />
+          );
+        }}
       />
 
       {/* Multi-Source Chooser Sheet */}

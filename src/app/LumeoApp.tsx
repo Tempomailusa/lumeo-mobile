@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
-import {AppState, StatusBar, Text, View} from 'react-native';
+import {AppState, Linking, StatusBar, Text, View} from 'react-native';
 import {Bookmark, Download, Home, Radio, Search, Settings} from 'lucide-react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
@@ -21,19 +21,33 @@ enableFreeze(true);
 import {LumeoThemeProvider, useLumeoTheme} from '../design-system/ThemeProvider';
 import {FloatingPillNav} from '../design-system/components/FloatingPillNav';
 import {LumeoSplashOverlay} from '../design-system/components/LumeoSplashOverlay';
-import {ToastHost} from '../design-system/components/ToastHost';
+import {showToast, ToastHost} from '../design-system/components/ToastHost';
 import {appAnalytics} from '../engine/analytics/appAnalytics';
 import {useDownloadStore} from '../engine/downloader/downloadStore';
 import {checkFollowedShowsForUpdates} from '../engine/library/followedCheckService';
 import {initializeNetworkStack} from '../engine/network/networkReady';
 import {useMiniPlayerStore} from '../engine/player/playbackPrefsStore';
+import {useProviderStore} from '../engine/providers/activeProviderStore';
 import {extensionManager} from '../engine/providers/extensionManager';
+import {extensionStorage} from '../engine/providers/extensionStorage';
 import type {EpisodeLink, Post, Stream} from '../engine/providers/types';
+import {
+  consumePendingDeepLink,
+  parseLumeoDeepLink,
+  savePendingDeepLink,
+  type ParsedLumeoDeepLink,
+} from '../engine/sharing/deepLinkService';
+import {useWatchTogetherStore} from '../engine/watchTogether/watchTogetherService';
 import {SandboxHost} from '../engine/sandbox/SandboxHost';
 import {WafModal} from '../engine/sandbox/WafModal';
 import {settingsStorage} from '../engine/storage/settingsStore';
 import {isTV} from '../engine/utils/isTv';
-import {ADS_ENABLED, maybeShowAppOpenAd, preloadAppOpenAd} from '../features/ads/adManager';
+import {
+  ADS_ENABLED,
+  maybeShowActionInterstitial,
+  maybeShowAppOpenAd,
+  warmupAllAdFormats,
+} from '../features/ads/adManager';
 import {NoAdsModal} from '../features/ads/NoAdsModal';
 import {useBillingStore} from '../engine/billing/billingStore';
 import {AnimatedPressable} from '../design-system/components/AnimatedPressable';
@@ -137,7 +151,10 @@ const TabsNavigator: React.FC<TabsNavigatorProps> = React.memo(
       [],
     );
     const handleOpenProviders = useCallback(() => navRef.navigate('ProviderManager'), []);
-    const handleOpenLiveTv = useCallback(() => navRef.navigate('LiveTv'), []);
+    const handleOpenLiveTv = useCallback(() => {
+      maybeShowActionInterstitial('livetv_start');
+      navRef.navigate('LiveTv');
+    }, []);
     const handlePlayLocal = useCallback(
       (params: {infoLink: string; episodeLink: string; provider: string; title: string; type: string}) =>
         navRef.navigate('Player', params),
@@ -366,7 +383,7 @@ const LumeoShell: React.FC = () => {
                   if (ADS_ENABLED) {
                     mobileAds()
                       .initialize()
-                      .then(() => preloadAppOpenAd())
+                      .then(() => warmupAllAdFormats())
                       .catch(() => {});
                   }
                 }, 250);
@@ -396,6 +413,7 @@ const LumeoShell: React.FC = () => {
 
   const openTitle = useCallback(
     (params: {link: string; provider: string; poster?: string; title?: string}) => {
+      maybeShowActionInterstitial('title_open');
       navRef.navigate('TitleDetail', params);
     },
     [],
@@ -405,6 +423,139 @@ const LumeoShell: React.FC = () => {
     setSearchSeed(query);
     (navRef as any).navigate('Tabs', {screen: 'SearchTab'});
   }, []);
+
+  const ensureProviderInstalled = useCallback(async (providerValue: string): Promise<boolean> => {
+    if (!providerValue) return false;
+    const installed = useProviderStore.getState().installed;
+    if (installed.some(p => p.value === providerValue)) {
+      useProviderStore.getState().setActive(providerValue);
+      return true;
+    }
+    for (const src of extensionStorage.getSources()) {
+      const cached = extensionStorage.getAvailableProviders(src.author);
+      const match = cached.find(p => p.value === providerValue && !p.disabled);
+      if (match) {
+        try {
+          await extensionManager.installProvider(match);
+          useProviderStore.getState().refresh();
+          useProviderStore.getState().setActive(providerValue);
+          return true;
+        } catch {}
+      }
+    }
+    return false;
+  }, []);
+
+  const dispatchParsedDeepLink = useCallback(
+    async (parsed: ParsedLumeoDeepLink) => {
+      if (!navRef.isReady()) return;
+
+      if (parsed.kind === 'add_source') {
+        try {
+          const {source} = await extensionManager.addAndSyncSource(parsed.url);
+          useProviderStore.getState().refresh();
+          showToast(`Connected source: ${source.author}`);
+          navRef.navigate('ProviderManager');
+        } catch {
+          showToast('Could not connect shared source');
+        }
+        return;
+      }
+
+      if (parsed.kind === 'title') {
+        const ready = await ensureProviderInstalled(parsed.provider);
+        if (ready || useProviderStore.getState().installed.some(p => p.value === parsed.provider)) {
+          navRef.navigate('TitleDetail', {
+            link: parsed.link,
+            provider: parsed.provider,
+            title: parsed.title,
+            poster: parsed.poster,
+          });
+          return;
+        }
+        if (parsed.title && useProviderStore.getState().installed.length > 0) {
+          showToast(`Searching your sources for "${parsed.title}"`);
+          openSearchWith(parsed.title);
+        } else {
+          showToast('Install a source to open the shared title');
+          navRef.navigate('ProviderManager');
+        }
+        return;
+      }
+
+      if (parsed.kind === 'watch') {
+        if (parsed.provider) {
+          await ensureProviderInstalled(parsed.provider);
+        }
+        showToast('Joining Watch Party...');
+        const joinRes = await useWatchTogetherStore.getState().joinGuestParty({
+          room: parsed.room,
+          code: parsed.code,
+          fallbackMedia: {
+            provider: parsed.provider,
+            infoLink: parsed.link,
+            episodeLink: parsed.episodeLink || parsed.link,
+            title: parsed.title || 'Watch Party',
+            episodeTitle: parsed.episodeTitle,
+            poster: parsed.poster,
+            type: parsed.type || 'movie',
+          },
+        });
+        if (!joinRes.ok) {
+          showToast(joinRes.error || 'Watch Party expired or host is offline');
+          return;
+        }
+        const liveState = useWatchTogetherStore.getState().remoteState;
+        const targetInfo = parsed.link || liveState?.infoLink;
+        const targetEp = parsed.episodeLink || liveState?.episodeLink || targetInfo;
+        const targetProvider = parsed.provider || liveState?.provider || '';
+        if (targetInfo && targetEp && targetProvider) {
+          navRef.navigate('Player', {
+            infoLink: targetInfo,
+            episodeLink: targetEp,
+            provider: targetProvider,
+            title: parsed.title || liveState?.title || 'Watch Party',
+            episodeTitle: parsed.episodeTitle || liveState?.episodeTitle,
+            poster: parsed.poster || liveState?.poster,
+            type: parsed.type || liveState?.type || 'movie',
+          });
+        } else {
+          showToast('Joined Watch Party! Waiting for host stream...');
+        }
+      }
+    },
+    [ensureProviderInstalled, openSearchWith],
+  );
+
+  const handleIncomingUrl = useCallback(
+    (rawUrl?: string | null) => {
+      if (!rawUrl) return;
+      const parsed = parseLumeoDeepLink(rawUrl);
+      if (!parsed) return;
+      if (!settingsStorage.hasCompletedOnboarding()) {
+        savePendingDeepLink(rawUrl);
+        showToast('Complete quick setup to open your shared title');
+        return;
+      }
+      setTimeout(() => {
+        void dispatchParsedDeepLink(parsed);
+      }, 260);
+    },
+    [dispatchParsedDeepLink],
+  );
+
+  useEffect(() => {
+    void Linking.getInitialURL()
+      .then(initialUrl => {
+        if (initialUrl) handleIncomingUrl(initialUrl);
+      })
+      .catch(() => {});
+
+    const sub = Linking.addEventListener('url', ({url}) => {
+      handleIncomingUrl(url);
+    });
+    return () => sub.remove();
+  }, [handleIncomingUrl]);
 
   const openSources = useCallback(() => setShowSources(true), []);
   const openProfiles = useCallback(() => setShowProfiles(true), []);
@@ -466,7 +617,12 @@ const LumeoShell: React.FC = () => {
               <WelcomeScreen
                 onComplete={openSetup => {
                   navigation.replace('Tabs');
-                  if (openSetup) {
+                  const pending = consumePendingDeepLink();
+                  if (pending) {
+                    setTimeout(() => {
+                      void dispatchParsedDeepLink(pending);
+                    }, openSetup ? 900 : 320);
+                  } else if (openSetup) {
                     setTimeout(() => navRef.navigate('ProviderManager'), 180);
                   }
                 }}
@@ -611,7 +767,7 @@ const LumeoShell: React.FC = () => {
               if (ADS_ENABLED) {
                 mobileAds()
                   .initialize()
-                  .then(() => preloadAppOpenAd())
+                  .then(() => warmupAllAdFormats())
                   .catch(() => {});
               }
             }, 150);

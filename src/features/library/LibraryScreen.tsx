@@ -25,7 +25,7 @@ import {useT} from '../../engine/i18n/i18nStore';
 import {useLibraryStore} from '../../engine/library/libraryStore';
 import {getCachedDiscoveryHome} from '../../engine/home/homePreloadService';
 import {fetchTrendingTop10} from '../../engine/metadata/publicMetadata';
-import {NonIntrusiveBanner} from '../ads/adManager';
+import {SectionAdCard} from '../ads/adManager';
 
 interface LibraryScreenProps {
   onOpenTitle: (params: {link: string; provider: string; poster?: string; title?: string}) => void;
@@ -365,7 +365,7 @@ export const LibraryScreen: React.FC<LibraryScreenProps> = ({
           </View>
         )}
 
-        <NonIntrusiveBanner />
+        <SectionAdCard variant="card" />
       </ScrollView>
 
       <Modal visible={showNewCol} transparent animationType="none" statusBarTranslucent onRequestClose={() => setShowNewCol(false)}>

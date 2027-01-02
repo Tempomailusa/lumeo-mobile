@@ -49,6 +49,7 @@ import {useAutoTranslatedMap, useT} from '../../engine/i18n/i18nStore';
 import {type PublicMetaItem} from '../../engine/metadata/publicMetadata';
 import {useLibraryStore, type HistoryEntry} from '../../engine/library/libraryStore';
 import {useProviderStore} from '../../engine/providers/activeProviderStore';
+import {sanitizeDisplayTitle} from '../../engine/providers/sourceMatcher';
 import type {Catalog, Post} from '../../engine/providers/types';
 import {buildSmartPicks, type SmartPickCandidate} from '../../engine/recommendations/smartPicker';
 import {useProfilesStore} from '../../engine/storage/profilesStore';
@@ -62,7 +63,32 @@ import {
 } from '../../engine/home/homePreloadService';
 import {beginUIInteraction, endUIInteraction} from '../../engine/performance/idleWork';
 import {useAppUpdateStore} from '../../engine/updater/appUpdater';
-import {NonIntrusiveBanner} from '../ads/adManager';
+import {
+  ADS_ENABLED,
+  NativePosterAdCard,
+  SectionAdCard,
+  useIsAdFree,
+} from '../ads/adManager';
+
+type RailEntry<T> = T | {__adKey: string};
+
+function injectHorizontalAds<T>(
+  items: T[],
+  railPrefix: string,
+  adsActive: boolean,
+): RailEntry<T>[] {
+  if (!adsActive || items.length < 4) return items;
+  const out: RailEntry<T>[] = [];
+  let adsAdded = 0;
+  for (let i = 0; i < items.length; i++) {
+    out.push(items[i]);
+    if ((i + 1) % 4 === 0 && adsAdded < 2 && i < items.length - 1) {
+      out.push({__adKey: `${railPrefix}_had_${i}`});
+      adsAdded += 1;
+    }
+  }
+  return out;
+}
 
 const useHomeBackdropStore = create<{heroUri?: string; setHeroUri: (uri?: string) => void}>(
   set => ({
@@ -313,6 +339,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   currentProviderRef.current = activeProviderValue;
   const homeLoadAbortRef = useRef<AbortController | null>(null);
   const checkForAppUpdates = useAppUpdateStore(s => s.checkForUpdates);
+  const adFree = useIsAdFree();
+  const adsActive = ADS_ENABLED && !adFree;
 
   useEffect(() => {
     void checkForAppUpdates();
@@ -686,10 +714,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     | {kind: 'smart_picks'; key: string; movieOfTheDay: SmartPickCandidate | null; picks: SmartPickCandidate[]}
     | {kind: 'top10'; key: string}
     | {kind: 'anime'; key: string}
-    | {kind: 'collection'; key: string; id: string; name: string; items: typeof saved};
+    | {kind: 'collection'; key: string; id: string; name: string; items: typeof saved}
+    | {kind: 'ad'; key: string; variant: 'card' | 'banner'};
 
   const homeSections = useMemo<HomeRailSection[]>(() => {
     const out: HomeRailSection[] = [];
+    if (adsActive && activeProvider && settingsStorage.isShowContinueWatching() && history.length > 0) {
+      out.push({kind: 'ad', key: 'ad_after_cw', variant: 'banner'});
+    }
     if (moodMatches.length > 0) {
       out.push({
         kind: 'mood',
@@ -700,6 +732,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     }
     let smartInserted = false;
     const hasSmartContent = Boolean(smartPicks.movieOfTheDay || smartPicks.picks.length > 0);
+    let renderedCatCount = 0;
     filteredCatalogs.forEach((cat, idx) => {
       const posts = rows[cat.filter] || [];
       if (posts.length > 0) {
@@ -710,6 +743,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           filter: cat.filter,
           posts,
         });
+        renderedCatCount += 1;
+        if (idx === 0 && adsActive) {
+          // Place Ad card directly below Latest/New section (and Continue Watching)
+          out.push({kind: 'ad', key: `ad_after_first_${activeProviderValue}`, variant: 'card'});
+        }
         if (idx === 0 && hasSmartContent && !smartInserted) {
           out.push({
             kind: 'smart_picks',
@@ -717,7 +755,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             movieOfTheDay: smartPicks.movieOfTheDay,
             picks: smartPicks.picks,
           });
+          if (adsActive) {
+            out.push({kind: 'ad', key: 'ad_after_smart', variant: 'card'});
+          }
           smartInserted = true;
+        } else if (adsActive && renderedCatCount >= 2 && renderedCatCount % 2 === 1) {
+          out.push({
+            kind: 'ad',
+            key: `ad_cat_${activeProviderValue}_${cat.filter}`,
+            variant: renderedCatCount % 4 === 1 ? 'banner' : 'card',
+          });
         }
       }
     });
@@ -728,12 +775,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         movieOfTheDay: smartPicks.movieOfTheDay,
         picks: smartPicks.picks,
       });
+      if (adsActive) {
+        out.push({kind: 'ad', key: 'ad_after_smart_tail', variant: 'card'});
+      }
     }
     if (activeProvider && top10Movies.length > 0) {
       out.push({kind: 'top10', key: 'top10'});
+      if (adsActive) {
+        out.push({kind: 'ad', key: 'ad_after_top10', variant: 'card'});
+      }
     }
     if (activeProvider && (chip === 'All' || chip === 'Anime') && animeTrending.length > 0) {
       out.push({kind: 'anime', key: 'anime'});
+      if (adsActive) {
+        out.push({kind: 'ad', key: 'ad_after_anime', variant: 'banner'});
+      }
     }
     for (const col of pinnedCollections) {
       const items = saved.filter(s => col.itemLinks.includes(s.link));
@@ -749,6 +805,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     }
     return out;
   }, [
+    adsActive,
+    history.length,
     moodMatches,
     homeChipLabel,
     filteredCatalogs,
@@ -1109,7 +1167,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         data={homeSections}
         keyExtractor={item => item.key}
         getItemType={item => item.kind}
-        extraData={`${activeProviderValue}_${chip}_${Object.keys(rows).length}_${heroItems.length}_${loadingRows}`}
+        extraData={`${activeProviderValue}_${chip}_${Object.keys(rows).length}_${heroItems.length}_${loadingRows}_${adsActive ? 1 : 0}`}
         removeClippedSubviews={false}
         drawDistance={420}
         maxItemsInRecyclePool={8}
@@ -1132,9 +1190,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           paddingHorizontal: 18,
         }}
         ListHeaderComponent={renderHomeHeader}
-        ListFooterComponent={<NonIntrusiveBanner />}
+        ListFooterComponent={<SectionAdCard variant="card" />}
         renderItem={({item: sec}) => {
+          if (sec.kind === 'ad') {
+            return (
+              <View style={{marginTop: 14}}>
+                <SectionAdCard variant={sec.variant} slotKey={sec.key} />
+              </View>
+            );
+          }
+
           if (sec.kind === 'mood') {
+            const railData = injectHorizontalAds(sec.items, sec.key, adsActive);
             return (
               <View style={{marginTop: 28}}>
                 <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12}}>
@@ -1148,8 +1215,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <FlatList
                   key={`rail_${sec.key}`}
                   horizontal
-                  data={sec.items}
-                  keyExtractor={m => `${sec.key}_${m.id}`}
+                  data={railData}
+                  keyExtractor={m => ('__adKey' in m ? m.__adKey : `${sec.key}_${m.id}`)}
                   getItemLayout={posterItemLayout}
                   showsHorizontalScrollIndicator={false}
                   overScrollMode="never"
@@ -1160,31 +1227,35 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   windowSize={5}
                   style={{marginHorizontal: -18}}
                   contentContainerStyle={{paddingHorizontal: 18, gap: 13}}
-                  renderItem={({item: m}) => (
-                    <PosterCard
-                      title={visiblePostTitleMap[m.title] || m.title}
-                      image={m.poster}
-                      rating={m.rating}
-                      subtitle={m.runtimeMinutes ? `${m.runtimeMinutes}m · ${m.year || ''}` : m.genres?.[0] || m.year}
-                      onPress={() => onSearchTitle(m.title)}
-                      onLongPress={() =>
-                        openCardPreview({
-                          title: visiblePostTitleMap[m.title] || m.title,
-                          poster: m.poster,
-                          subtitle: m.genres?.slice(0, 2).join(' · ') || m.year,
-                          rating: m.rating,
-                          isDiscovery: true,
-                        })
-                      }
-                      onPressOut={dismissHoldPreview}
-                    />
-                  )}
+                  renderItem={({item: m}) => {
+                    if ('__adKey' in m) return <NativePosterAdCard />;
+                    return (
+                      <PosterCard
+                        title={visiblePostTitleMap[m.title] || m.title}
+                        image={m.poster}
+                        rating={m.rating}
+                        subtitle={m.runtimeMinutes ? `${m.runtimeMinutes}m · ${m.year || ''}` : m.genres?.[0] || m.year}
+                        onPress={() => onSearchTitle(m.title)}
+                        onLongPress={() =>
+                          openCardPreview({
+                            title: visiblePostTitleMap[m.title] || m.title,
+                            poster: m.poster,
+                            subtitle: m.genres?.slice(0, 2).join(' · ') || m.year,
+                            rating: m.rating,
+                            isDiscovery: true,
+                          })
+                        }
+                        onPressOut={dismissHoldPreview}
+                      />
+                    );
+                  }}
                 />
               </View>
             );
           }
 
           if (sec.kind === 'catalog') {
+            const catRailData = injectHorizontalAds(sec.posts, sec.key, adsActive);
             return (
               <View style={{marginTop: 28}}>
                 <View
@@ -1215,8 +1286,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <FlatList
                   key={`rail_${sec.key}`}
                   horizontal
-                  data={sec.posts}
-                  keyExtractor={(p, idx) => `${sec.key}_${p.link}_${idx}`}
+                  data={catRailData}
+                  keyExtractor={(p, idx) => ('__adKey' in p ? p.__adKey : `${sec.key}_${p.link}_${idx}`)}
                   getItemLayout={posterItemLayout}
                   showsHorizontalScrollIndicator={false}
                   overScrollMode="never"
@@ -1241,34 +1312,37 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       }
                     />
                   }
-                  renderItem={({item: p}) => (
-                    <PosterCard
-                      title={visiblePostTitleMap[p.title] || p.title}
-                      image={p.image}
-                      rating={p.rating}
-                      subtitle={p.year || p.tag}
-                      watched={isWatched(p.link)}
-                      onPress={() =>
-                        onOpenTitle({
-                          link: p.link,
-                          provider: p.provider || activeProviderValue,
-                          poster: p.image,
-                          title: p.title,
-                        })
-                      }
-                      onLongPress={() =>
-                        openCardPreview({
-                          title: visiblePostTitleMap[p.title] || p.title,
-                          poster: p.image,
-                          subtitle: p.year || p.tag,
-                          rating: p.rating,
-                          link: p.link,
-                          provider: p.provider || activeProviderValue,
-                        })
-                      }
-                      onPressOut={dismissHoldPreview}
-                    />
-                  )}
+                  renderItem={({item: p}) => {
+                    if ('__adKey' in p) return <NativePosterAdCard />;
+                    return (
+                      <PosterCard
+                        title={visiblePostTitleMap[p.title] || p.title}
+                        image={p.image}
+                        rating={p.rating}
+                        subtitle={p.year || p.tag}
+                        watched={isWatched(p.link)}
+                        onPress={() =>
+                          onOpenTitle({
+                            link: p.link,
+                            provider: p.provider || activeProviderValue,
+                            poster: p.image,
+                            title: p.title,
+                          })
+                        }
+                        onLongPress={() =>
+                          openCardPreview({
+                            title: visiblePostTitleMap[p.title] || p.title,
+                            poster: p.image,
+                            subtitle: p.year || p.tag,
+                            rating: p.rating,
+                            link: p.link,
+                            provider: p.provider || activeProviderValue,
+                          })
+                        }
+                        onPressOut={dismissHoldPreview}
+                      />
+                    );
+                  }}
                 />
               </View>
             );
@@ -1361,7 +1435,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                             </Text>
                           </View>
                           <Text numberOfLines={2} style={{color: theme.text, fontSize: 16.5, fontWeight: '800', letterSpacing: -0.2}}>
-                            {visiblePostTitleMap[spot.title] || spot.cleanTitle}
+                            {sanitizeDisplayTitle(visiblePostTitleMap[spot.title] || spot.cleanTitle) || spot.cleanTitle}
                           </Text>
                           <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
                             {spot.rating ? (
@@ -1412,8 +1486,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     <FlatList
                       key={`rail_${sec.key}`}
                       horizontal
-                      data={sec.picks}
-                      keyExtractor={p => `smart_${p.id}`}
+                      data={injectHorizontalAds(sec.picks, sec.key, adsActive)}
+                      keyExtractor={p => ('__adKey' in p ? p.__adKey : `smart_${p.id}`)}
                       getItemLayout={posterItemLayout}
                       showsHorizontalScrollIndicator={false}
                       overScrollMode="never"
@@ -1424,28 +1498,31 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       windowSize={5}
                       style={{marginHorizontal: -18}}
                       contentContainerStyle={{paddingHorizontal: 18, gap: 13}}
-                      renderItem={({item: pick}) => (
-                        <PosterCard
-                          title={visiblePostTitleMap[pick.title] || pick.cleanTitle}
-                          image={pick.poster}
-                          rating={pick.rating}
-                          subtitle={pick.reason}
-                          watched={isWatched(pick.link)}
-                          onPress={() => openPick(pick, 'selected_for_you')}
-                          onLongPress={() =>
-                            openCardPreview({
-                              title: visiblePostTitleMap[pick.title] || pick.cleanTitle,
-                              poster: pick.poster,
-                              subtitle: pick.reason,
-                              rating: pick.rating,
-                              link: pick.isDiscovery ? undefined : pick.link,
-                              provider: pick.isDiscovery ? undefined : pick.provider,
-                              isDiscovery: pick.isDiscovery,
-                            })
-                          }
-                          onPressOut={dismissHoldPreview}
-                        />
-                      )}
+                      renderItem={({item: pick}) => {
+                        if ('__adKey' in pick) return <NativePosterAdCard />;
+                        return (
+                          <PosterCard
+                            title={visiblePostTitleMap[pick.title] || pick.cleanTitle}
+                            image={pick.poster}
+                            rating={pick.rating}
+                            subtitle={pick.reason}
+                            watched={isWatched(pick.link)}
+                            onPress={() => openPick(pick, 'selected_for_you')}
+                            onLongPress={() =>
+                              openCardPreview({
+                                title: visiblePostTitleMap[pick.title] || pick.cleanTitle,
+                                poster: pick.poster,
+                                subtitle: pick.reason,
+                                rating: pick.rating,
+                                link: pick.isDiscovery ? undefined : pick.link,
+                                provider: pick.isDiscovery ? undefined : pick.provider,
+                                isDiscovery: pick.isDiscovery,
+                              })
+                            }
+                            onPressOut={dismissHoldPreview}
+                          />
+                        );
+                      }}
                     />
                   </View>
                 ) : null}
@@ -1611,8 +1688,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <FlatList
                   key={`rail_${sec.key}`}
                   horizontal
-                  data={animeTrending}
-                  keyExtractor={a => a.id}
+                  data={injectHorizontalAds(animeTrending, sec.key, adsActive)}
+                  keyExtractor={a => ('__adKey' in a ? a.__adKey : a.id)}
                   getItemLayout={posterItemLayout}
                   showsHorizontalScrollIndicator={false}
                   overScrollMode="never"
@@ -1644,25 +1721,28 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       }
                     />
                   }
-                  renderItem={({item: a}) => (
-                    <PosterCard
-                      title={a.title}
-                      image={a.poster}
-                      rating={a.rating}
-                      subtitle={a.year}
-                      onPress={() => onSearchTitle(a.title)}
-                      onLongPress={() =>
-                        openCardPreview({
-                          title: a.title,
-                          poster: a.poster,
-                          subtitle: a.year,
-                          rating: a.rating,
-                          isDiscovery: true,
-                        })
-                      }
-                      onPressOut={dismissHoldPreview}
-                    />
-                  )}
+                  renderItem={({item: a}) => {
+                    if ('__adKey' in a) return <NativePosterAdCard />;
+                    return (
+                      <PosterCard
+                        title={a.title}
+                        image={a.poster}
+                        rating={a.rating}
+                        subtitle={a.year}
+                        onPress={() => onSearchTitle(a.title)}
+                        onLongPress={() =>
+                          openCardPreview({
+                            title: a.title,
+                            poster: a.poster,
+                            subtitle: a.year,
+                            rating: a.rating,
+                            isDiscovery: true,
+                          })
+                        }
+                        onPressOut={dismissHoldPreview}
+                      />
+                    );
+                  }}
                 />
               </View>
             );

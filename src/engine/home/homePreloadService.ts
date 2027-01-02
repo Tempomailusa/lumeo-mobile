@@ -58,7 +58,7 @@ export function saveCachedProviderHome(
   if (!providerValue || catalogs.length === 0) return;
   const slimRows: Record<string, Post[]> = {};
   let totalPosts = 0;
-  for (const c of catalogs.slice(0, 8)) {
+  for (const c of catalogs.slice(0, 10)) {
     const list = rows[c.filter];
     if (Array.isArray(list) && list.length > 0) {
       slimRows[c.filter] = list.slice(0, 16);
@@ -145,7 +145,7 @@ export async function prefetchProviderHome(
       if (controller.signal.aborted) return null;
       options?.onCatalogLoaded?.(catalog);
       const nextRows: Record<string, Post[]> = {};
-      const slice = catalog.slice(0, 6);
+      const slice = catalog.slice(0, 10);
       let cursor = 0;
       let anySuccess = false;
 

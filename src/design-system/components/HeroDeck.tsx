@@ -18,6 +18,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import {Bookmark, Play} from 'lucide-react-native';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
 import {useT} from '../../engine/i18n/i18nStore';
+import {sanitizeDisplayTitle} from '../../engine/providers/sourceMatcher';
 import {useLumeoTheme} from '../ThemeProvider';
 import {settingsStorage} from '../../engine/storage/settingsStore';
 import {AnimatedPressable} from './AnimatedPressable';
@@ -221,7 +222,7 @@ const DeckCardLayer: React.FC<DeckCardLayerProps> = React.memo(
                 textAlign: 'center',
                 textTransform: 'uppercase',
               }}>
-              {item.title}
+              {sanitizeDisplayTitle(item.title) || item.title}
             </Text>
             <Text
               numberOfLines={1}

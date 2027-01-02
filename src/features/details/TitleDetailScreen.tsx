@@ -28,6 +28,7 @@ import {
   Play,
   RefreshCw,
   Search,
+  Share2,
   Star,
   X,
 } from 'lucide-react-native';
@@ -71,7 +72,15 @@ import {recordTasteSignal} from '../../engine/recommendations/smartPicker';
 import {scheduleWhenIdle} from '../../engine/performance/idleWork';
 import {settingsStorage} from '../../engine/storage/settingsStore';
 import {ensureGalleryDownloadPermission} from '../../engine/utils/mediaPermissions';
-import {maybeShowDownloadInterstitial, NonIntrusiveBanner} from '../ads/adManager';
+import {parseLumeoDeepLink} from '../../engine/sharing/deepLinkService';
+import {useWatchTogetherStore} from '../../engine/watchTogether/watchTogetherService';
+import {
+  ADS_ENABLED,
+  maybeShowDownloadInterstitial,
+  SectionAdCard,
+  useIsAdFree,
+} from '../ads/adManager';
+import {ShareWatchPartyModal} from './ShareWatchPartyModal';
 
 const fmtDurationShort = (sec: number) => {
   const s = Math.max(0, Math.floor(sec));
@@ -270,6 +279,9 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
   const [switchSearchTarget, setSwitchSearchTarget] = useState('');
   const [loadingSwitch, setLoadingSwitch] = useState(false);
   const [showCollectionModal, setShowCollectionModal] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
+  const adFree = useIsAdFree();
+  const joinGuestParty = useWatchTogetherStore(s => s.joinGuestParty);
 
   // Reset per-title transient state cleanly when switching source/title via router
   useEffect(() => {
@@ -852,6 +864,29 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
     });
   }, [loadingEpisodes, showEpisodesSection, episodes, episodeQuery, epTrMap]);
 
+  type EpisodeFeedRow =
+    | {kind: 'episode'; key: string; ep: EpisodeLink; epIndex: number}
+    | {kind: 'ad'; key: string};
+
+  const episodeFeedRows = useMemo<EpisodeFeedRow[]>(() => {
+    const out: EpisodeFeedRow[] = [];
+    filteredEpisodes.forEach((ep, idx) => {
+      out.push({
+        kind: 'episode',
+        key: `${safeGroupIdx}_${ep.link}_${idx}`,
+        ep,
+        epIndex: idx,
+      });
+      if (ADS_ENABLED && !adFree && (idx + 1) % 4 === 0 && idx < filteredEpisodes.length - 1) {
+        out.push({
+          kind: 'ad',
+          key: `ep_ad_${safeGroupIdx}_${idx}`,
+        });
+      }
+    });
+    return out;
+  }, [filteredEpisodes, safeGroupIdx, adFree]);
+
   const dropdownOptions = linkGroups.map((g, i) => ({
     label: g.title || (info?.type === 'series' ? `Season ${i + 1}` : `Option ${i + 1}`),
     value: i,
@@ -901,28 +936,46 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
               }}>
               <ArrowLeft size={20} color="#FFF" />
             </AnimatedPressable>
-            <AnimatedPressable
-              scaleTo={0.94}
-              onPress={() => {
-                markWatched(link, !watched, displayTitle, displayPoster, provider);
-                showToast(!watched ? 'Marked as watched' : 'Marked as unwatched');
-              }}
-              style={{
-                height: 42,
-                paddingHorizontal: 14,
-                borderRadius: 21,
-                backgroundColor: watched ? theme.navActiveBg : 'rgba(0,0,0,0.48)',
-                borderWidth: 1,
-                borderColor: watched ? 'transparent' : 'rgba(255,255,255,0.16)',
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 6,
-              }}>
-              <Check size={16} color={watched ? theme.navActiveText : '#FFF'} />
-              <Text style={{color: watched ? theme.navActiveText : '#FFF', fontWeight: '700', fontSize: 12.5}}>
-                {watched ? 'Watched' : 'Mark Watched'}
-              </Text>
-            </AnimatedPressable>
+            <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>
+              <AnimatedPressable
+                scaleTo={0.92}
+                accessibilityLabel="Share or Watch Together"
+                onPress={() => setShowShareModal(true)}
+                style={{
+                  width: 42,
+                  height: 42,
+                  borderRadius: 21,
+                  backgroundColor: 'rgba(0,0,0,0.48)',
+                  borderWidth: 1,
+                  borderColor: 'rgba(255,255,255,0.16)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <Share2 size={18} color="#FFF" />
+              </AnimatedPressable>
+              <AnimatedPressable
+                scaleTo={0.94}
+                onPress={() => {
+                  markWatched(link, !watched, displayTitle, displayPoster, provider);
+                  showToast(!watched ? 'Marked as watched' : 'Marked as unwatched');
+                }}
+                style={{
+                  height: 42,
+                  paddingHorizontal: 14,
+                  borderRadius: 21,
+                  backgroundColor: watched ? theme.navActiveBg : 'rgba(0,0,0,0.48)',
+                  borderWidth: 1,
+                  borderColor: watched ? 'transparent' : 'rgba(255,255,255,0.16)',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                }}>
+                <Check size={16} color={watched ? theme.navActiveText : '#FFF'} />
+                <Text style={{color: watched ? theme.navActiveText : '#FFF', fontWeight: '700', fontSize: 12.5}}>
+                  {watched ? 'Watched' : 'Mark Watched'}
+                </Text>
+              </AnimatedPressable>
+            </View>
           </View>
 
           {displayPoster ? (
@@ -1101,6 +1154,11 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
             ))}
           </View>
 
+          {/* Ad right below title / action buttons */}
+          <View style={{marginTop: 10}}>
+            <SectionAdCard variant="banner" />
+          </View>
+
           {loading ? (
             <View style={{marginTop: 20, gap: 10}}>
               <ShimmerBox width="95%" height={14} borderRadius={7} />
@@ -1190,6 +1248,7 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
                   <ChevronDown size={18} color={theme.muted} />
                 </GlassSurface>
               </AnimatedPressable>
+              <SectionAdCard variant="banner" />
             </View>
           ) : null}
 
@@ -1341,19 +1400,29 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
   return (
     <AmbientCanvas>
       <FlashList
-        data={filteredEpisodes}
-        keyExtractor={(ep, idx) => `${safeGroupIdx}_${ep.link}_${idx}`}
-        extraData={`${safeGroupIdx}_${episodes.length}_${loadingEpisodes}_${Object.keys(resolvingEpLinks).length}_${history.length}_${episodeQuery}_${extraVideos.length}`}
+        data={episodeFeedRows}
+        keyExtractor={item => item.key}
+        getItemType={item => item.kind}
+        extraData={`${safeGroupIdx}_${episodes.length}_${loadingEpisodes}_${Object.keys(resolvingEpLinks).length}_${history.length}_${episodeQuery}_${extraVideos.length}_${adFree ? 1 : 0}`}
         drawDistance={420}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={detailHeader}
         ListFooterComponent={
           <View style={{paddingHorizontal: 18, paddingTop: 12, paddingBottom: 110}}>
-            <NonIntrusiveBanner />
+            <SectionAdCard variant="card" />
           </View>
         }
-        renderItem={({item: ep, index: idx}) => {
+        renderItem={({item: row}) => {
+          if (row.kind === 'ad') {
+            return (
+              <View style={{paddingHorizontal: 18, paddingTop: 8}}>
+                <SectionAdCard variant="card" />
+              </View>
+            );
+          }
+          const ep = row.ep;
+          const idx = row.epIndex;
           const epWatched = isWatched(ep.link);
           const epHist = historyByEpLink.get(ep.link);
           const epPct =
@@ -1784,6 +1853,84 @@ export const TitleDetailScreen: React.FC<TitleDetailScreenProps> = ({
           </Animated.View>
         </Pressable>
       </Modal>
+      <ShareWatchPartyModal
+        visible={showShareModal}
+        onClose={() => setShowShareModal(false)}
+        title={displayTitle}
+        provider={provider}
+        infoLink={link}
+        poster={displayPoster}
+        mediaForParty={
+          episodes[0] || activeGroup?.directLinks?.[0] || listForTitle[0]
+            ? {
+                provider,
+                infoLink: link,
+                episodeLink:
+                  (matchedResumeEp || episodes[0] || activeGroup?.directLinks?.[0] || listForTitle[0])!
+                    .link,
+                title: displayTitle,
+                episodeTitle:
+                  listForTitle.length > 1
+                    ? (matchedResumeEp || episodes[0] || listForTitle[0])?.title
+                    : undefined,
+                poster: displayPoster,
+                type: info?.type || 'movie',
+              }
+            : null
+        }
+        onStartHostedPlayback={media =>
+          onPlay({
+            infoLink: media.infoLink,
+            episodeLink: media.episodeLink,
+            provider: media.provider,
+            title: media.title,
+            episodeTitle: media.episodeTitle,
+            poster: media.poster,
+            type: media.type,
+            allEpisodes: listForTitle.length > 0 ? listForTitle : episodes,
+            initialPosition: titleHistory?.position || 0,
+          })
+        }
+        onJoinPartyUrl={async rawInput => {
+          const parsed = parseLumeoDeepLink(rawInput);
+          if (!parsed || parsed.kind !== 'watch') {
+            showToast('Invalid Watch Party invite');
+            return;
+          }
+          showToast('Joining Watch Party...');
+          const res = await joinGuestParty({
+            room: parsed.room,
+            code: parsed.code,
+            fallbackMedia: {
+              provider: parsed.provider || provider,
+              infoLink: parsed.link || link,
+              episodeLink: parsed.episodeLink || parsed.link || episodes[0]?.link || link,
+              title: parsed.title || displayTitle,
+              episodeTitle: parsed.episodeTitle,
+              poster: parsed.poster || displayPoster,
+              type: parsed.type || info?.type || 'movie',
+            },
+          });
+          if (!res.ok) {
+            showToast(res.error || 'Could not join Watch Party');
+            return;
+          }
+          const targetProvider = parsed.provider || provider;
+          const targetInfo = parsed.link || link;
+          const targetEp = parsed.episodeLink || parsed.link || episodes[0]?.link || targetInfo;
+          onPlay({
+            infoLink: targetInfo,
+            episodeLink: targetEp,
+            provider: targetProvider,
+            title: parsed.title || displayTitle,
+            episodeTitle: parsed.episodeTitle,
+            poster: parsed.poster || displayPoster,
+            type: parsed.type || info?.type || 'movie',
+            allEpisodes: listForTitle.length > 0 ? listForTitle : episodes,
+            initialPosition: 0,
+          });
+        }}
+      />
     </AmbientCanvas>
   );
 };

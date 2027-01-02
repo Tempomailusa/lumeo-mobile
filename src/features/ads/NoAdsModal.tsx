@@ -5,7 +5,7 @@ import {GlassSurface} from '../../design-system/components/GlassSurface';
 import {showToast} from '../../design-system/components/ToastHost';
 import {useLumeoTheme} from '../../design-system/ThemeProvider';
 import {useBillingStore, type PlayBillingPlan} from '../../engine/billing/billingStore';
-import {unlock24HourAdFreePass} from './adManager';
+import {unlockShortAdFreePass} from './adManager';
 
 const PLAN_DETAILS: Record<
   string,
@@ -217,13 +217,13 @@ export const NoAdsModal: React.FC = () => {
                 })
               )}
 
-              {/* Free 24h Rewarded Pass Option */}
+              {/* Short 30-Min Rewarded Pass Option */}
               {!isProAdFree ? (
                 <Pressable
                   onPress={async () => {
-                    const earned = await unlock24HourAdFreePass();
+                    const earned = await unlockShortAdFreePass();
                     if (earned) {
-                      showToast('24 hours Ad-Free unlocked!');
+                      showToast('30 minutes Ad-Free unlocked!');
                       close();
                     } else {
                       showToast('Rewarded ad not ready right now, try again shortly');
@@ -243,7 +243,7 @@ export const NoAdsModal: React.FC = () => {
                   }}>
                   <Video size={16} color={theme.amberEnd} />
                   <Text style={{color: theme.text, fontSize: 13.5, fontWeight: '800'}}>
-                    Or Watch 1 Short Ad → 24h Ad-Free
+                    Or Watch 1 Short Ad → 30 Min Ad-Free
                   </Text>
                 </Pressable>
               ) : null}
